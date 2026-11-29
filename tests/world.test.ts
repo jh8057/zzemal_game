@@ -4,7 +4,9 @@ import { key, parseMap } from '../src/logic/grid';
 import { buildWave, normalCount } from '../src/logic/waves';
 import { World } from '../src/logic/world';
 
-const [CH1, CH2, CH3, CH4, CH5] = CHAPTERS;
+const [CH1_REAL, CH2, CH3, CH4, CH5] = CHAPTERS;
+// 일반 규칙 테스트용 1챕터: 칸 모양 범위(23차 시험)를 끈 원형 사거리 방식
+const CH1 = { ...CH1_REAL, shapes: undefined };
 
 function runWave(w: World, maxSeconds = 900): void {
   let t = 0;
@@ -656,5 +658,41 @@ describe('갈림길·라운드 사건(2026-11-29 컨셉 방향 20차, 바리케�
     const ch = CHAPTERS.find((c) => [2, 3, 5, 6].some((r) => roundEvent(c, r) === 'elite'))!;
     const r = [2, 3, 5, 6].find((x) => roundEvent(ch, x) === 'elite')!;
     expect(buildWave(ch, r, 2).some((s) => s.elite)).toBe(true);
+  });
+});
+
+describe('공격 범위 모양(2026-11-29 컨셉 방향 23차, 1챕터 시험)', () => {
+  it('아처 타워는 보는 방향 앞쪽 3칸 폭 띠만 맞히고, 돌리면 모양도 돈다', () => {
+    const w = new World(CH1_REAL);
+    w.gold = 999;
+    expect(w.placeTower('arrow', { x: 6, y: 8 }, 3).ok).toBe(true); // 위를 본다
+    const t = w.towers[0];
+    const keys = new Set(w.shapeOfTower(t)!.map(key));
+    expect(keys.has('6,7')).toBe(true);
+    expect(keys.has('6,4')).toBe(true);
+    expect(keys.has('6,9')).toBe(false);
+    expect(w.rotateTower(t.id).ok).toBe(true);
+    expect(t.dir).toBe(0);
+    expect(new Set(w.shapeOfTower(t)!.map(key)).has('7,8')).toBe(true);
+  });
+
+  it('모양 밖의 적은 맞히지 않는다', () => {
+    const w = new World(CH1_REAL);
+    w.gold = 999;
+    const path = w.map.paths[0];
+    const mid = path[Math.floor(path.length / 2)];
+    // 길 옆 칸에 두되, 길과 반대쪽을 보게 한다
+    const dirs = [{ x: 1, y: 0, face: 0 }, { x: -1, y: 0, face: 2 }, { x: 0, y: 1, face: 1 }, { x: 0, y: -1, face: 3 }];
+    const d = dirs.find((o) => w.placeTower('arrow', { x: mid.x + o.x, y: mid.y + o.y }, o.face).ok)!;
+    expect(d).toBeTruthy();
+    w.phase = 'wave';
+    (w as unknown as { spawnEnemy: (k: string, l: number, dd: number) => void }).spawnEnemy('mushroom', 0, path.indexOf(mid) + 1);
+    w.enemies[0].hp = w.enemies[0].maxHp = 1e6;
+    w.step(1 / 60);
+    expect(w.projectiles).toHaveLength(0);
+  });
+
+  it('다른 챕터는 원형 사거리 그대로다', () => {
+    expect(new World(CH2).usesShape('arrow')).toBe(false);
   });
 });

@@ -7,7 +7,7 @@
 //   - arrow(아처 타워만 봇): 자리는 잘 고르지만 아처 타워만 짓는다 → 져야 한다(특정 타워가 필요).
 //   - naive(단순 봇): 모든 타워를 쓰지만 지형·상성을 모르고 기본 사거리로 길을 많이 덮는 곳에 짓는다 → 져야 한다.
 // 봇은 매 정비 시간에 "길을 덮는 정도 × 화력 ÷ 비용"이 가장 큰 행동(새로 짓기 또는 강화)을 고른다. 무작위 요소는 없다.
-import { BRIDGE_SLOW, CRYSTAL_DAMAGE_BONUS, ICE_FAST, SWAMP_SLOW, ENEMIES, PEDESTAL_DAMAGE_BONUS, SPRING_COOLDOWN, GROUND_ONLY, MAX_LEVEL, TOWERS, type Chapter, type EnemyKind, type TowerKind } from '../src/config';
+import { DIRECTIONAL, BRIDGE_SLOW, CRYSTAL_DAMAGE_BONUS, ICE_FAST, SWAMP_SLOW, ENEMIES, PEDESTAL_DAMAGE_BONUS, SPRING_COOLDOWN, GROUND_ONLY, MAX_LEVEL, TOWERS, type Chapter, type EnemyKind, type TowerKind } from '../src/config';
 import { key, type Point } from '../src/logic/grid';
 import { World } from '../src/logic/world';
 
@@ -69,7 +69,14 @@ function spotFactor(bot: BotKind, w: World, p: Point): number {
   return dmg * (w.nearSpring(p) ? 1 / SPRING_COOLDOWN : 1);
 }
 
-function coverage(bot: BotKind, w: World, weight: Map<string, number>, kind: TowerKind, level: number, p: Point): number {
+function coverage(bot: BotKind, w: World, weight: Map<string, number>, kind: TowerKind, level: number, p: Point, dir = 0): number {
+  // 칸 모양 범위(23차): 모양 안의 길 칸 가치를 더한다
+  const shape = w.shapeOfTower({ kind, level, x: p.x, y: p.y, dir });
+  if (shape) {
+    let s = 0;
+    for (const q of shape) if (w.isPath(q) && w.terrainAt(q) !== 'tunnel') s += weight.get(key(q)) ?? 1;
+    return s;
+  }
   // 단순 봇은 언덕·받침돌 사거리 보너스를 모르고 기본 사거리로 판단한다
   const r = bot === 'naive' ? TOWERS[kind].levels[level - 1].range : w.rangeAt(kind, level, p);
   const min = TOWERS[kind].levels[level - 1].minRange ?? 0;
@@ -132,20 +139,27 @@ function buildPhase(bot: BotKind, w: World, baseWeight: Map<string, number>): vo
       const cost = TOWERS[kind].levels[0].cost;
       if (w.gold < cost) continue;
       let spot: Point | null = null;
+      let spotDir = 0;
       let cov = 0;
+      // 방향을 고르는 타워는 네 방향을 다 따져 본다(단순 봇은 늘 오른쪽)
+      const dirs = DIRECTIONAL.includes(kind) && w.usesShape(kind) && bot !== 'naive' ? [0, 1, 2, 3] : [0];
       for (let y = 0; y < w.map.height; y++)
         for (let x = 0; x < w.map.width; x++) {
           const p = { x, y };
           if (!w.checkTower(kind, p).ok) continue;
-          const c = kind === 'drum' ? drumValue(bot, w, weight, th, 1, p) : coverage(bot, w, weight, kind, 1, p) * spotFactor(bot, w, p);
-          if (c > cov) {
-            cov = c;
-            spot = p;
+          for (const d of dirs) {
+            const c = kind === 'drum' ? drumValue(bot, w, weight, th, 1, p) : coverage(bot, w, weight, kind, 1, p, d) * spotFactor(bot, w, p);
+            if (c > cov) {
+              cov = c;
+              spot = p;
+              spotDir = d;
+            }
           }
         }
       if (spot) {
         const s = spot;
-        consider((kind === 'drum' ? cov : cov * power(bot, kind, 1, th)) / cost, () => w.placeTower(kind, s));
+        const sd = spotDir;
+        consider((kind === 'drum' ? cov : cov * power(bot, kind, 1, th)) / cost, () => w.placeTower(kind, s, sd));
       }
     }
     for (const t of w.towers) {
@@ -156,7 +170,7 @@ function buildPhase(bot: BotKind, w: World, baseWeight: Map<string, number>): vo
       const gain =
         t.kind === 'drum'
           ? drumValue(bot, w, weight, th, t.level + 1, t, t.id)
-          : (coverage(bot, w, weight, t.kind, t.level + 1, t) * power(bot, t.kind, t.level + 1, th) - coverage(bot, w, weight, t.kind, t.level, t) * power(bot, t.kind, t.level, th)) * sf;
+          : (coverage(bot, w, weight, t.kind, t.level + 1, t, t.dir) * power(bot, t.kind, t.level + 1, th) - coverage(bot, w, weight, t.kind, t.level, t, t.dir) * power(bot, t.kind, t.level, th)) * sf;
       consider(gain / cost, () => w.upgradeTower(t.id));
     }
     if (!best) break;

@@ -2,6 +2,7 @@
 import {
   BASE_TOWER,
   BRIDGE_SLOW,
+  shapeTiles,
   ARMORED_BONUS,
   ELITE_HP,
   FOG_RANGE,
@@ -48,6 +49,8 @@ export interface Tower {
   x: number;
   y: number;
   level: number; // 1~MAX_LEVEL, 영웅이면 HERO_LEVEL
+  /** 보는 방향(0 →, 1 ↓, 2 ←, 3 ↑). 모양 범위 타워만 쓴다 */
+  dir?: number;
   cooldown: number;
   invested: number;
 }
@@ -92,7 +95,7 @@ export interface Projectile {
 export type GameEvent =
   | { type: 'message'; text: string }
   | { type: 'explosion'; x: number; y: number; radius: number }
-  | { type: 'pulse'; x: number; y: number; radius: number }
+  | { type: 'pulse'; x: number; y: number; radius: number; tiles?: Point[] }
   | { type: 'bolt'; points: { x: number; y: number }[] }
   | { type: 'cloud'; x: number; y: number; radius: number }
   | { type: 'kill'; x: number; y: number; gold: number; kind: EnemyKind }
@@ -361,12 +364,36 @@ export class World {
     return OK;
   }
 
-  placeTower(kind: TowerKind, p: Point): Result {
+  placeTower(kind: TowerKind, p: Point, dir = 0): Result {
     const c = this.checkTower(kind, p);
     if (!c.ok) return c;
     const cost = TOWERS[kind].levels[0].cost;
     this.gold -= cost;
-    this.towers.push({ id: this.nextId++, kind, x: p.x, y: p.y, level: 1, cooldown: 0, invested: cost });
+    this.towers.push({ id: this.nextId++, kind, x: p.x, y: p.y, level: 1, cooldown: 0, invested: cost, dir: dir % 4 });
+    return OK;
+  }
+
+  // ---------- 공격 범위 모양(23차) ----------
+
+  /** 이 타워가 칸 모양 범위를 쓰는지 */
+  usesShape(kind: TowerKind): boolean {
+    return !!this.chapter.shapes && shapeTiles(kind, 1, 0, 0, 0) !== null;
+  }
+
+  /** 타워 모양 칸(맵 좌표). 원형 사거리 타워면 null */
+  shapeOfTower(t: Pick<Tower, 'kind' | 'level' | 'x' | 'y' | 'dir'>): Point[] | null {
+    if (!this.usesShape(t.kind)) return null;
+    const hill = this.inBounds(t) && this.terrainAt(t) === 'hill';
+    const tiles = shapeTiles(t.kind, t.level, t.x, t.y, t.dir ?? 0, hill);
+    return tiles ? tiles.map((o) => ({ x: o.dx, y: o.dy })).filter((q) => this.inBounds(q)) : null;
+  }
+
+  /** 전투 전에 타워 방향을 돌린다 */
+  rotateTower(id: number): Result {
+    const t = this.towers.find((x) => x.id === id);
+    if (!t) return fail('타워가 없어요');
+    if (this.phase !== 'build') return fail('방향은 전투 전에만 돌릴 수 있어요');
+    t.dir = ((t.dir ?? 0) + 1) % 4;
     return OK;
   }
 
@@ -540,10 +567,13 @@ export class World {
       const range = this.towerRange(t);
       const minRange = lv.minRange ?? 0;
       const groundOnly = GROUND_ONLY.includes(t.kind);
+      const shape = this.shapeOfTower(t);
+      const shapeKeys = shape ? new Set(shape.map(key)) : null;
       const inRange = this.enemies.filter((e) => {
         // 덩굴 타워는 땅속에 숨은 적도 찌른다. 지상 공격 타워는 날개 달린 적을 못 맞힌다
         if (t.kind === 'vine' ? e.hp <= 0 || !this.visibleOnPath(e) : !this.targetable(e)) return false;
         if (groundOnly && ENEMIES[e.kind].flying) return false;
+        if (shapeKeys) return shapeKeys.has(`${Math.floor(e.x)},${Math.floor(e.y)}`);
         const d = Math.hypot(e.x - cx, e.y - cy);
         return d <= range && d >= minRange;
       });
@@ -597,7 +627,7 @@ export class World {
           if (e.slowUntil <= this.time || slow <= e.slowFactor) e.slowFactor = slow;
           e.slowUntil = this.time + def.slowDuration!;
         }
-        if (t.kind === 'frost') this.events.push({ type: 'pulse', x: cx, y: cy, radius: range });
+        if (t.kind === 'frost') this.events.push({ type: 'pulse', x: cx, y: cy, radius: range, tiles: shape ?? undefined });
         continue;
       }
       // 야영지에 가장 가까운 적부터 노린다(영웅은 여러 적에게 한 대씩)

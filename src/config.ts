@@ -323,6 +323,8 @@ export interface Chapter {
   companions: Companion[];
   /** 이 챕터에서 부를 수 있는 영웅 수(없으면 HERO_LIMIT_DEFAULT) */
   heroLimit?: number;
+  /** 타워 공격 범위를 모양(칸 묶음)으로 쓰는지(2026-11-29 컨셉 방향 23차 시험). 모양이 정해진 타워만 해당 */
+  shapes?: boolean;
 }
 
 // 맵 기호
@@ -360,6 +362,7 @@ export const CHAPTERS: Chapter[] = [
     startGold: 180,
     finalRound: 7,
     heroLimit: 1,
+    shapes: true,
     wave: {
       baseCount: 9,
       perRound: 4,
@@ -368,7 +371,7 @@ export const CHAPTERS: Chapter[] = [
       firstInterval: 1.2,
       intervalStep: 0.07,
       minInterval: 0.45,
-      hpScale: 1.1,
+      hpScale: 0.83,
       hpGrowth: 0.6,
     },
     bosses: [
@@ -823,6 +826,51 @@ export const CHAPTERS: Chapter[] = [
 
 /** 챕터에서 처음부터 지을 수 있는 타워 */
 export const BASE_TOWER: TowerKind = 'arrow';
+
+// ---------- 공격 범위 모양(2026-11-29 컨셉 방향 23차, 1챕터 시험) ----------
+// 명일방주처럼 타워마다 공격 범위가 칸 모양으로 정해진다. 좌표는 타워가 오른쪽(→)을 볼 때의 칸 차이(dx 앞, dy 옆).
+export interface Offset {
+  dx: number;
+  dy: number;
+}
+/** 방향: 0 오른쪽, 1 아래, 2 왼쪽, 3 위 */
+export const DIR_NAMES = ['→', '↓', '←', '↑'];
+/** 방향을 고르는 타워인지(모양이 앞쪽으로 뻗는다) */
+export const DIRECTIONAL: TowerKind[] = ['arrow'];
+
+const rect = (x0: number, x1: number, y0: number, y1: number): Offset[] => {
+  const out: Offset[] = [];
+  for (let dx = x0; dx <= x1; dx++) for (let dy = y0; dy <= y1; dy++) out.push({ dx, dy });
+  return out;
+};
+
+/** 타워 모양(자기 칸 포함). hill이면 언덕 보너스(아처는 한 칸 더 길게, 서리는 한 겹 더) */
+export function shapeOf(kind: TowerKind, level: number, hill = false): Offset[] | null {
+  if (kind === 'arrow') {
+    // 앞으로 3칸 폭의 띠: 길이 4/5/6, 영웅 7
+    const len = [4, 5, 6, 7][Math.min(level, 4) - 1] + (hill ? 1 : 0);
+    return rect(1, len, -1, 1);
+  }
+  if (kind === 'frost') {
+    // 둘레: 3×3, 3×3+십자 끝, 5×5에서 모서리 뺀 것, 영웅 5×5
+    const r = level >= 3 ? 2 : 1;
+    const base = rect(-r, r, -r, r).filter((o) => !(level === 3 && Math.abs(o.dx) === 2 && Math.abs(o.dy) === 2));
+    if (level === 2) base.push({ dx: 2, dy: 0 }, { dx: -2, dy: 0 }, { dx: 0, dy: 2 }, { dx: 0, dy: -2 });
+    if (hill) for (const o of rect(-r - 1, r + 1, -r - 1, r + 1)) if ((Math.abs(o.dx) === r + 1) !== (Math.abs(o.dy) === r + 1) && (o.dx === 0 || o.dy === 0)) base.push(o);
+    return base;
+  }
+  return null;
+}
+
+/** 방향을 반영한 모양 칸(맵 좌표) */
+export function shapeTiles(kind: TowerKind, level: number, x: number, y: number, dir: number, hill = false): Offset[] | null {
+  const sh = shapeOf(kind, level, hill);
+  if (!sh) return null;
+  return sh.map(({ dx, dy }) => {
+    const [rx, ry] = dir === 0 ? [dx, dy] : dir === 1 ? [-dy, dx] : dir === 2 ? [-dx, -dy] : [dy, -dx];
+    return { dx: x + rx, dy: y + ry };
+  });
+}
 
 // ---------- 라운드 사건(2026-11-29 컨셉 방향 20차) ----------
 // 일반 라운드(1라운드·보스 라운드 제외)마다 사건이 하나 붙는다. 무작위가 아니라 챕터·라운드로 정해져
