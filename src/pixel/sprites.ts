@@ -193,6 +193,36 @@ export function arrowTower(lv: number): Pix {
   return p;
 }
 
+/** 영웅 아처 타워(4단계): 흰 돌 탑, 금 지붕과 깃발, 발코니에 초록 두건 영웅 궁수 */
+export function heroArcherTower(): Pix {
+  const p = new Pix(18, 26);
+  // 넓은 돌 받침
+  p.rect(2, 21, 14, 3, STONE).rect(2, 23, 14, 1, STONE_D).set(4, 21, STONE_L).set(12, 22, STONE_L);
+  // 흰 돌 몸통과 금 띠
+  p.rect(4, 12, 10, 9, '#e8e2f0');
+  for (let y = 14; y < 21; y += 3) p.rect(4, y, 10, 1, '#b4aec2');
+  p.rect(4, 12, 1, 9, '#ffffff').rect(4, 19, 10, 1, GOLD_D);
+  p.rect(8, 15, 2, 4, '#2a1a3a').set(8, 14, '#2a1a3a').set(9, 14, '#2a1a3a').set(8, 15, GOLD);
+  // 발코니(금 난간)
+  p.rect(2, 11, 14, 2, GOLD).rect(2, 12, 14, 1, GOLD_D);
+  // 영웅 궁수: 초록 두건과 망토, 활
+  p.rect(7, 6, 4, 5, '#2f8a4a').rect(6, 8, 1, 3, '#246a3a');
+  p.disc(9, 5, 1.8, '#f2c9a0');
+  p.tri(6.6, 5, 9, 1.5, 11.4, 5, '#2f8a4a');
+  p.set(10, 5, '#1c1428');
+  // 활과 시위
+  p.rect(13, 3, 1, 8, '#8a5a2a').set(12, 2, '#8a5a2a').set(12, 11, '#8a5a2a');
+  p.rect(12, 3, 1, 8, '#f6eedb');
+  p.rect(11, 7, 2, 1, '#f2c9a0');
+  // 금 지붕 기둥과 깃발
+  p.rect(3, 4, 1, 7, GOLD_D).rect(14, 4, 1, 7, GOLD_D);
+  p.rect(3, 0, 1, 4, '#5a3a22').rect(4, 0, 4, 2, '#c2304a').set(4, 2, '#c2304a').set(5, 1, GOLD);
+  p.outline(OUT);
+  shadow(p, 9, 24.4, 7, 1.2);
+  pips(p, 4, 25); // 영웅 표시: 금 점 네 개
+  return p;
+}
+
 export function frostTower(lv: number): Pix {
   const p = new Pix(16, 22);
   p.rect(4, 17, 8, 3, STONE).rect(4, 19, 8, 1, STONE_D).set(6, 17, STONE_L);
@@ -332,6 +362,30 @@ export function mushroom(frame: number): Pix {
   else p.rect(4, footY, 3, 1, '#8a6a52').rect(9, footY, 3, 1, '#8a6a52');
   p.outline(OUT);
   if (frame !== 2) shadow(p, 8, 17, 5, 1);
+  return p;
+}
+
+/** 전령(마을 아이): 챕터 시작 때 달려와 적이 온다고 알리고 야영지로 들어간다. 오른쪽을 보고 달린다 */
+export function scout(frame: number): Pix {
+  const p = new Pix(16, 18);
+  const bob = frame % 2 ? -1 : 0;
+  const y = 2 + bob;
+  // 다리: 0·2는 벌리고 1·3은 모은다
+  const legs: [number, number][] = frame === 0 ? [[5, 13], [9, 13]] : frame === 2 ? [[6, 13], [9, 12]] : [[7, 13], [8, 13]];
+  for (const [lx, ly] of legs) p.rect(lx, ly + bob, 2, 3, '#5a3a22').rect(lx, ly + 3 + bob, 2, 1, '#2e1e14');
+  // 몸통: 초록 웃옷, 허리띠
+  p.rect(5, y + 7, 6, 5, '#4f9a4a').rect(5, y + 10, 6, 1, '#8a5a2a');
+  // 휘두르는 팔
+  const arm = frame === 0 || frame === 2 ? -1 : 1;
+  p.rect(11, y + 7 + arm, 2, 3, '#f2c9a0').rect(3, y + 8 - arm, 2, 3, '#f2c9a0');
+  // 붉은 목도리가 뒤로 날린다
+  p.rect(5, y + 6, 6, 2, '#d8455a').rect(2, y + 6 + (frame % 2), 3, 1, '#d8455a').rect(1, y + 7 + (frame % 2), 2, 1, '#a3243b');
+  // 머리: 얼굴, 갈색 머리칼, 놀란 눈과 입
+  p.disc(8, y + 3, 3.2, '#f2c9a0');
+  p.rect(5, y, 6, 2, '#7a4a2a').set(4, y + 2, '#7a4a2a').set(5, y + 2, '#7a4a2a');
+  p.set(9, y + 3, '#1c1428').set(10, y + 3, '#1c1428').set(10, y + 5, '#a3243b');
+  p.outline(OUT);
+  shadow(p, 8, 17, 4, 1);
   return p;
 }
 
@@ -1043,8 +1097,10 @@ export function buildStyleSprites(style: PixelStyle): [string, HTMLCanvasElement
   Pix.unit = unit;
   const out: [string, HTMLCanvasElement][] = [];
   for (const [kind, make] of Object.entries(TOWER_MAKERS)) for (const lv of [1, 2, 3]) out.push([`${prefix}-${kind}-${lv}`, stylize(make(lv), style).toCanvas()]);
+  out.push([`${prefix}-arrow-4`, stylize(heroArcherTower(), style).toCanvas()]);
   for (const [kind, make] of Object.entries(ENEMY_MAKERS)) for (const f of [0, 1, 2, 3]) out.push([`${prefix}-${kind}-${f}`, stylize(make(f), style).toCanvas()]);
   out.push([`${prefix}-raft`, stylize(raft(), style).toCanvas()]);
+  for (const f of [0, 1, 2, 3]) out.push([`${prefix}-scout-${f}`, stylize(scout(f), style).toCanvas()]);
   Pix.unit = prev;
   return out;
 }

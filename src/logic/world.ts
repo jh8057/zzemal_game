@@ -11,6 +11,11 @@ import {
   HILL_RANGE_BONUS,
   ICE_FAST,
   MAX_LEVEL,
+  HERO_LEVEL,
+  HERO_LIMIT_DEFAULT,
+  towerLevel,
+  towerName,
+  josaIGa,
   SELL_RATE,
   SWAMP_SLOW,
   CRYSTAL_DAMAGE_BONUS,
@@ -35,7 +40,7 @@ export interface Tower {
   kind: TowerKind;
   x: number;
   y: number;
-  level: number; // 1~MAX_LEVEL
+  level: number; // 1~MAX_LEVEL, 영웅이면 HERO_LEVEL
   cooldown: number;
   invested: number;
 }
@@ -183,21 +188,21 @@ export class World {
   }
 
   stats(t: Pick<Tower, 'kind' | 'level'>): TowerLevel {
-    return TOWERS[t.kind].levels[t.level - 1];
+    return towerLevel(t.kind, t.level);
   }
 
   /** 이 칸에 지었을 때의 사거리(언덕 보너스 포함) */
   rangeAt(kind: TowerKind, level: number, p: Point): number {
     const t = this.inBounds(p) ? this.terrainAt(p) : null;
     const bonus = t === 'hill' ? HILL_RANGE_BONUS : t === 'pedestal' ? PEDESTAL_RANGE_BONUS : 0;
-    return TOWERS[kind].levels[level - 1].range + bonus;
+    return towerLevel(kind, level).range + bonus;
   }
 
   towerRange(t: Tower): number {
     return this.rangeAt(t.kind, t.level, t);
   }
 
-  /** 응원 북에게 받는 피해 증가율(여러 북이 닿으면 가장 큰 값 하나) */
+  /** 북 타워에게 받는 피해 증가율(여러 북이 닿으면 가장 큰 값 하나) */
   buffOf(t: Tower): number {
     let best = 0;
     for (const d of this.towers) {
@@ -207,7 +212,7 @@ export class World {
     return best;
   }
 
-  /** 응원 북까지 반영한 한 발 피해 */
+  /** 북 타워까지 반영한 한 발 피해 */
   damageOf(t: Tower): number {
     const ground = this.terrainAt(t);
     const crystal = ground === 'crystal' ? 1 + CRYSTAL_DAMAGE_BONUS : ground === 'pedestal' ? 1 + PEDESTAL_DAMAGE_BONUS : 1;
@@ -263,7 +268,23 @@ export class World {
 
   /** 다음 단계 강화 비용. 최고 단계면 null */
   upgradeCost(t: Tower): number | null {
-    return t.level >= MAX_LEVEL ? null : TOWERS[t.kind].levels[t.level].cost;
+    if (t.level < MAX_LEVEL) return TOWERS[t.kind].levels[t.level].cost;
+    const hero = TOWERS[t.kind].hero;
+    return t.level === MAX_LEVEL && hero ? hero.level.cost : null;
+  }
+
+  /** 이 챕터에서 부를 수 있는 영웅 수와 이미 부른 수 */
+  heroLimit(): number {
+    return this.chapter.heroLimit ?? HERO_LIMIT_DEFAULT;
+  }
+
+  heroCount(): number {
+    return this.towers.filter((t) => t.level >= HERO_LEVEL).length;
+  }
+
+  /** 다음 강화가 영웅 소환인지 */
+  nextIsHero(t: Tower): boolean {
+    return t.level === MAX_LEVEL && !!TOWERS[t.kind].hero;
   }
 
   // ---------- 타워 ----------
@@ -274,8 +295,8 @@ export class World {
     if (this.phase === 'won' || this.phase === 'lost') return fail('게임이 끝났어요');
     if (!this.inBounds(p)) return fail('맵 밖이에요');
     if (kind === 'vine') {
-      // 가시 덩굴 덫만 길 위에 짓는다(동굴 안은 안 됨)
-      if (!this.isPath(p)) return fail('가시 덩굴 덫은 길 위에만 지을 수 있어요');
+      // 덩굴 타워만 길 위에 짓는다(동굴 안은 안 됨)
+      if (!this.isPath(p)) return fail('덩굴 타워는 길 위에만 지을 수 있어요');
       if (this.terrainAt(p) === 'tunnel') return fail('동굴 안에는 지을 수 없어요');
       if (this.towerAt(p)) return fail('이미 덫이 있어요');
       if (this.gold < TOWERS[kind].levels[0].cost) return fail('골드가 부족해요');
@@ -306,10 +327,16 @@ export class World {
     if (this.phase === 'won' || this.phase === 'lost') return fail('게임이 끝났어요');
     const cost = this.upgradeCost(t);
     if (cost === null) return fail('이미 최고 단계예요');
+    const hero = this.nextIsHero(t);
+    if (hero && this.heroCount() >= this.heroLimit()) return fail(`이 챕터에서는 영웅을 ${this.heroLimit()}명만 부를 수 있어요`);
     if (this.gold < cost) return fail('골드가 부족해요');
     this.gold -= cost;
     t.invested += cost;
     t.level++;
+    if (hero) {
+      const name = towerName(t.kind, t.level);
+      this.emit(`${name}${josaIGa(name)} 소환됐다!`);
+    }
     return OK;
   }
 
@@ -449,7 +476,7 @@ export class World {
 
   private fireTowers(dt: number): void {
     for (const t of this.towers) {
-      if (t.kind === 'drum') continue; // 응원 북은 쏘지 않는다
+      if (t.kind === 'drum') continue; // 북 타워는 쏘지 않는다
       t.cooldown -= dt;
       if (t.cooldown > 0) continue;
       const def = TOWERS[t.kind];
@@ -460,7 +487,7 @@ export class World {
       const minRange = lv.minRange ?? 0;
       const groundOnly = GROUND_ONLY.includes(t.kind);
       const inRange = this.enemies.filter((e) => {
-        // 덩굴 덫은 땅속에 숨은 적도 찌른다. 지상 공격 타워는 날개 달린 적을 못 맞힌다
+        // 덩굴 타워는 땅속에 숨은 적도 찌른다. 지상 공격 타워는 날개 달린 적을 못 맞힌다
         if (t.kind === 'vine' ? e.hp <= 0 || !this.visibleOnPath(e) : !this.targetable(e)) return false;
         if (groundOnly && ENEMIES[e.kind].flying) return false;
         const d = Math.hypot(e.x - cx, e.y - cy);
@@ -481,20 +508,21 @@ export class World {
         if (t.kind === 'frost') this.events.push({ type: 'pulse', x: cx, y: cy, radius: range });
         continue;
       }
-      // 야영지에 가장 가까운 적을 노린다
-      const target = inRange.reduce((a, b) => (this.distanceLeft(b) < this.distanceLeft(a) ? b : a));
-      this.projectiles.push({
-        id: this.nextId++,
-        kind: t.kind === 'oven' ? 'oven' : t.kind === 'catapult' ? 'stone' : 'arrow',
-        x: cx,
-        y: cy,
-        targetId: target.id,
-        tx: target.x,
-        ty: target.y,
-        speed: def.projectileSpeed,
-        damage,
-        splash: lv.splash,
-      });
+      // 야영지에 가장 가까운 적부터 노린다(영웅은 여러 적에게 한 대씩)
+      const targets = [...inRange].sort((a, b) => this.distanceLeft(a) - this.distanceLeft(b)).slice(0, lv.shots ?? 1);
+      for (const target of targets)
+        this.projectiles.push({
+          id: this.nextId++,
+          kind: t.kind === 'oven' ? 'oven' : t.kind === 'catapult' ? 'stone' : 'arrow',
+          x: cx,
+          y: cy,
+          targetId: target.id,
+          tx: target.x,
+          ty: target.y,
+          speed: def.projectileSpeed,
+          damage,
+          splash: lv.splash,
+        });
     }
   }
 
@@ -517,7 +545,7 @@ export class World {
         continue;
       }
       if (p.splash > 0) {
-        // 화덕·투석기 폭발은 땅 위에서만 터진다(날개 달린 적은 피한다)
+        // 화염 타워·투석 타워 폭발은 땅 위에서만 터진다(날개 달린 적은 피한다)
         for (const e of this.enemies) if (this.targetable(e) && !ENEMIES[e.kind].flying && Math.hypot(e.x - p.tx, e.y - p.ty) <= p.splash) this.hit(e, p.damage);
         this.events.push({ type: 'explosion', x: p.tx, y: p.ty, radius: p.splash });
       } else if (target) {

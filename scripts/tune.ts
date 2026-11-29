@@ -1,5 +1,5 @@
 // 챕터별 시작 골드 자동 탐색(밸런스 작업용). 공략 봇은 넉넉히 이기고(체력 ≥ SMART_HP),
-// 망루만 봇·단순 봇은 지는 시작 골드 범위를 찾는다.
+// 아처 타워만 봇·단순 봇은 지는 시작 골드 범위를 찾는다.
 // 실행: npx vite-node scripts/tune.ts -- [챕터 번호]   KILL=처치 골드 배율(기본 1)
 import { CHAPTERS, ENEMIES } from '../src/config';
 import { play } from './bots';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRIDGE_SLOW, WET_FROST_MUL, CHAPTERS, COLS, CRYSTAL_DAMAGE_BONUS, ENEMIES, HILL_RANGE_BONUS, ROWS, TOWERS, enemyTraits } from '../src/config';
+import { BRIDGE_SLOW, HERO_LEVEL, WET_FROST_MUL, CHAPTERS, COLS, CRYSTAL_DAMAGE_BONUS, ENEMIES, HILL_RANGE_BONUS, ROWS, TOWERS, enemyTraits } from '../src/config';
 import { key, parseMap } from '../src/logic/grid';
 import { buildWave, normalCount } from '../src/logic/waves';
 import { World } from '../src/logic/world';
@@ -159,7 +159,7 @@ describe('타워 건설', () => {
     expect(w.placeTower('oven', { x: 16, y: 5 }).ok).toBe(true);
   });
 
-  it('1챕터에서는 화덕 포대를 쓸 수 없다', () => {
+  it('1챕터에서는 화염 타워를 쓸 수 없다', () => {
     const w = new World(CH1);
     w.gold = 1000;
     expect(w.placeTower('oven', { x: 15, y: 5 }).ok).toBe(false);
@@ -180,10 +180,11 @@ describe('타워 강화', () => {
     expect(t.level).toBe(3);
     expect(w.towerRange(t)).toBeGreaterThan(r1);
     expect(w.stats(t).damage).toBeGreaterThan(d1);
-    expect(w.upgradeTower(t.id).ok).toBe(false);
     const spent = TOWERS.arrow.levels.reduce((s, l) => s + l.cost, 0);
     expect(w.gold).toBe(1000 - spent);
     expect(t.invested).toBe(spent);
+    // 3단계 다음은 영웅 소환이다(일반 강화는 3단계까지)
+    expect(w.nextIsHero(t)).toBe(true);
   });
 
   it('골드가 모자라면 강화할 수 없다', () => {
@@ -204,7 +205,7 @@ describe('타워 강화', () => {
   });
 });
 
-describe('응원 북', () => {
+describe('북 타워', () => {
   it('음유시인이 합류해야 지을 수 있고, 옆 타워의 피해를 올린다', () => {
     const w = new World(CH3);
     w.gold = 2000;
@@ -259,7 +260,7 @@ describe('4·5챕터 규칙', () => {
     expect(w.towers[0]).toBeDefined();
   });
 
-  it('가시 덩굴 덫은 길 위에만, 동굴 밖에만 짓는다', () => {
+  it('덩굴 타워는 길 위에만, 동굴 밖에만 짓는다', () => {
     const w = new World(CH4);
     w.gold = 1000;
     w.companions.push('gardener');
@@ -269,7 +270,7 @@ describe('4·5챕터 규칙', () => {
     expect(w.placeTower('arrow', { x: 6, y: 6 }).ok).toBe(false); // 다른 타워는 여전히 길 위 금지
   });
 
-  it('가시 덩굴 덫은 지나는 적에게 피해와 감속을 준다', () => {
+  it('덩굴 타워는 지나는 적에게 피해와 감속을 준다', () => {
     const w = new World(CH4, ['C=====S']);
     w.companions.push('gardener');
     w.gold = 1000;
@@ -280,7 +281,7 @@ describe('4·5챕터 규칙', () => {
     expect(e.hp).toBeLessThan(e.maxHp);
   });
 
-  it('투석기는 가까운 적을 못 맞힌다', () => {
+  it('투석 타워는 가까운 적을 못 맞힌다', () => {
     const w = new World(CH5, ['C====S', '......']);
     w.companions.push('mason');
     w.gold = 1000;
@@ -496,12 +497,12 @@ describe('상성(2026-11-29)', () => {
     return 1e6 - e.hp;
   };
 
-  it('화덕 포대는 날개 달린 적을 못 맞히고, 망루는 맞힌다', () => {
+  it('화염 타워는 날개 달린 적을 못 맞히고, 아처 타워는 맞힌다', () => {
     expect(lab('oven', 'bat')).toBe(0);
     expect(lab('arrow', 'bat')).toBeGreaterThan(0);
   });
 
-  it('가시 덩굴 덫은 땅속에 숨은 적도 찌른다', () => {
+  it('덩굴 타워는 땅속에 숨은 적도 찌른다', () => {
     const def = ENEMIES.digger;
     const saved = def.burrow;
     def.burrow = { cycle: 100, hidden: 100 }; // 내내 땅속
@@ -539,15 +540,57 @@ describe('강(2026-11-29 컨셉 방향 17차)', () => {
     expect(w.wet(e)).toBe(true);
   });
 
-  it('젖은 적은 서리 등대에 더 느려진다', () => {
+  it('젖은 적은 서리 타워에 더 느려진다', () => {
     const { w, e } = spawnAtBridge();
     w.step(0.05);
-    // 서리 등대를 적 바로 옆 풀밭에 짓는다
+    // 서리 타워를 적 바로 옆 풀밭에 짓는다
     w.gold = 999;
     w.companions.push('mage');
     const spot = [[0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dy]) => ({ x: Math.floor(e.x) + dx, y: Math.floor(e.y) + dy })).find((p) => w.inBounds(p) && !w.isPath(p) && w.terrainAt(p) !== 'water');
     w.towers.push({ id: 999, kind: 'frost', x: spot!.x, y: spot!.y, level: 1, cooldown: 0, invested: 70 });
     w.step(1 / 30);
     expect(e.slowFactor).toBeCloseTo(TOWERS.frost.levels[0].slow! * WET_FROST_MUL, 5);
+  });
+});
+
+describe('영웅(2026-11-29 컨셉 방향 18차)', () => {
+  it('아처 타워를 4단계로 올리면 영웅 아처 타워가 되고, 1챕터에서는 하나만 부를 수 있다', () => {
+    const w = new World(CH1);
+    w.gold = 5000;
+    const spots = [{ x: 16, y: 4 }, { x: 16, y: 5 }];
+    for (const p of spots) expect(w.placeTower('arrow', p).ok).toBe(true);
+    const [a, b] = w.towers;
+    for (let i = 0; i < 2; i++) {
+      expect(w.upgradeTower(a.id).ok).toBe(true);
+      expect(w.upgradeTower(b.id).ok).toBe(true);
+    }
+    expect(w.nextIsHero(a)).toBe(true);
+    expect(w.upgradeTower(a.id).ok).toBe(true);
+    expect(a.level).toBe(HERO_LEVEL);
+    expect(w.stats(a).shots).toBe(2);
+    expect(w.upgradeCost(a)).toBeNull();
+    const res = w.upgradeTower(b.id);
+    expect(res.ok).toBe(false);
+    expect(res.reason).toContain('1명');
+    expect(b.level).toBe(3);
+  });
+
+  it('영웅은 서로 다른 적 둘에게 화살을 쏜다', () => {
+    const w = new World(CH1);
+    w.gold = 5000;
+    const path = w.map.paths[0];
+    const mid = path[Math.floor(path.length / 2)];
+    const spot = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([dx, dy]) => ({ x: mid.x + dx, y: mid.y + dy })).find((p) => w.placeTower('arrow', p).ok)!;
+    expect(spot).toBeTruthy();
+    const t = w.towers[0];
+    for (let i = 0; i < 3; i++) w.upgradeTower(t.id);
+    w.phase = 'wave';
+    const idx = path.indexOf(mid);
+    const spawn = (w as unknown as { spawnEnemy: (k: string, l: number, d: number) => void }).spawnEnemy.bind(w);
+    spawn('mushroom', 0, idx + 1);
+    spawn('mushroom', 0, idx + 1.3);
+    for (const e of w.enemies) e.hp = e.maxHp = 1e6;
+    w.step(1 / 60);
+    expect(new Set(w.projectiles.map((p) => p.targetId)).size).toBe(2);
   });
 });

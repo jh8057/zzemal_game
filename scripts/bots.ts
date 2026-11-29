@@ -4,7 +4,7 @@
 // 밸런스 목표(2026-11-29 사용자 요청): "아무 타워나 길 옆에 놓으면 통과"가 아니라,
 // 특정 자리(언덕·수정·받침돌·샘·굽은 길)와 특정 타워(상성)를 써야 깰 수 있다.
 //   - smart(공략 봇): 지형 효과와 적 특성(단단함·날개·땅속)을 따져 짓는다 → 이겨야 한다.
-//   - arrow(망루만 봇): 자리는 잘 고르지만 망루만 짓는다 → 져야 한다(특정 타워가 필요).
+//   - arrow(아처 타워만 봇): 자리는 잘 고르지만 아처 타워만 짓는다 → 져야 한다(특정 타워가 필요).
 //   - naive(단순 봇): 모든 타워를 쓰지만 지형·상성을 모르고 기본 사거리로 길을 많이 덮는 곳에 짓는다 → 져야 한다.
 // 봇은 매 정비 시간에 "길을 덮는 정도 × 화력 ÷ 비용"이 가장 큰 행동(새로 짓기 또는 강화)을 고른다. 무작위 요소는 없다.
 import { BRIDGE_SLOW, CRYSTAL_DAMAGE_BONUS, ICE_FAST, SWAMP_SLOW, ENEMIES, PEDESTAL_DAMAGE_BONUS, SPRING_COOLDOWN, GROUND_ONLY, MAX_LEVEL, TOWERS, type Chapter, type EnemyKind, type TowerKind } from '../src/config';
@@ -12,7 +12,7 @@ import { key, type Point } from '../src/logic/grid';
 import { World } from '../src/logic/world';
 
 export type BotKind = 'smart' | 'arrow' | 'naive';
-export const BOT_NAME: Record<BotKind, string> = { smart: '공략 봇', arrow: '망루만 봇', naive: '단순 봇' };
+export const BOT_NAME: Record<BotKind, string> = { smart: '공략 봇', arrow: '아처 타워만 봇', naive: '단순 봇' };
 
 interface Threat {
   kind: EnemyKind;
@@ -31,7 +31,7 @@ function threats(ch: Chapter, nextRound: number): Threat[] {
 /** 단계별 대략적인 화력. smart는 적 특성(단단함·날개·땅속)을 반영한다 */
 function power(bot: BotKind, kind: TowerKind, level: number, th: Threat[], dmgMul = 1): number {
   const lv = TOWERS[kind].levels[level - 1];
-  if (kind === 'drum') return 0; // 응원 북은 따로 계산(drumValue)
+  if (kind === 'drum') return 0; // 북 타워는 따로 계산(drumValue)
   const slowPart = kind === 'frost' ? (1 - (lv.slow ?? 1)) * 60 : kind === 'vine' ? (1 - (lv.slow ?? 1)) * 20 : 0;
   const hitPart = (d: number) => {
     const dps = d / lv.cooldown;
@@ -75,7 +75,7 @@ function coverage(bot: BotKind, w: World, weight: Map<string, number>, kind: Tow
   return s;
 }
 
-/** 응원 북을 p에 level 단계로 두었을 때 이웃 타워가 얻는 화력 합(북 없을 때 대비) */
+/** 북 타워를 p에 level 단계로 두었을 때 이웃 타워가 얻는 화력 합(북 없을 때 대비) */
 function drumValue(bot: BotKind, w: World, weight: Map<string, number>, th: Threat[], level: number, p: Point, self?: number): number {
   const lv = TOWERS.drum.levels[level - 1];
   const r = w.rangeAt('drum', level, p);
@@ -120,7 +120,7 @@ function buildPhase(bot: BotKind, w: World, baseWeight: Map<string, number>): vo
       if (!best || value > best.value) best = { value, act };
     };
     for (const kind of kinds) {
-      // 서리 등대는 망루 3개당 1개까지만
+      // 서리 타워는 아처 타워 3개당 1개까지만
       if (kind === 'frost' && (counts.frost ?? 0) * 3 >= (counts.arrow ?? 0)) continue;
       const cost = TOWERS[kind].levels[0].cost;
       if (w.gold < cost) continue;

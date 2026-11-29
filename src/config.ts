@@ -30,7 +30,7 @@ export const PEDESTAL_DAMAGE_BONUS = 0.5;
 export const BRIDGE_SLOW = 0.7;
 /** 강을 건넌 적은 이 시간(초) 동안 젖는다 */
 export const WET_SECONDS = 4;
-/** 젖은 적이 서리 등대에 맞으면 감속 배율에 이 값을 한 번 더 곱한다(더 꽁꽁 언다) */
+/** 젖은 적이 서리 타워에 맞으면 감속 배율에 이 값을 한 번 더 곱한다(더 꽁꽁 언다) */
 export const WET_FROST_MUL = 0.7;
 /** 불탄 길(h) 위 적이 초마다 받는 피해 */
 export const SCORCH_DPS = 12;
@@ -46,29 +46,35 @@ export interface TowerLevel {
   cooldown: number; // 초
   splash: number; // 폭발 반경(타일), 0이면 단일 대상
   slow?: number; // 속도 배율
-  /** 응원 북: 사거리 안 다른 타워의 피해 증가율(겹치면 가장 큰 값 하나만) */
+  /** 북 타워: 사거리 안 다른 타워의 피해 증가율(겹치면 가장 큰 값 하나만) */
   buff?: number;
-  /** 투석기: 이보다 가까운 적은 맞히지 못한다 */
+  /** 투석 타워: 이보다 가까운 적은 맞히지 못한다 */
   minRange?: number;
+  /** 한 번에 쏘는 화살 수(영웅). 서로 다른 적을 노린다 */
+  shots?: number;
 }
 export interface TowerDef {
   name: string;
   projectileSpeed: number; // 타일/초, 0이면 투사체 없음(주변 파동)
   slowDuration?: number;
   levels: TowerLevel[]; // 1~3단계
+  /** 4단계 강화 = 영웅 소환(2026-11-29 컨셉 방향 18차). 챕터마다 부를 수 있는 수가 정해져 있다 */
+  hero?: { name: string; level: TowerLevel };
 }
 export const TOWERS: Record<TowerKind, TowerDef> = {
   arrow: {
-    name: '나무 망루',
+    name: '아처 타워',
     projectileSpeed: 10,
     levels: [
       { cost: 50, damage: 10, range: 2.5, cooldown: 0.7, splash: 0 },
       { cost: 45, damage: 16, range: 2.8, cooldown: 0.62, splash: 0 },
       { cost: 80, damage: 25, range: 3.1, cooldown: 0.55, splash: 0 },
     ],
+    // 영웅 아처: 화살 두 대를 서로 다른 적에게 쏜다(수치는 AI 가안)
+    hero: { name: '영웅 아처 타워', level: { cost: 220, damage: 34, range: 3.6, cooldown: 0.45, splash: 0, shots: 2 } },
   },
   frost: {
-    name: '서리 등대',
+    name: '서리 타워',
     projectileSpeed: 0,
     slowDuration: 1.2,
     levels: [
@@ -78,7 +84,7 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
     ],
   },
   oven: {
-    name: '화덕 포대',
+    name: '화염 타워',
     projectileSpeed: 5,
     levels: [
       { cost: 100, damage: 30, range: 3.0, cooldown: 2.2, splash: 1.0 },
@@ -87,7 +93,7 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
     ],
   },
   drum: {
-    name: '응원 북',
+    name: '북 타워',
     projectileSpeed: 0,
     levels: [
       { cost: 80, damage: 0, range: 1.5, cooldown: 0, splash: 0, buff: 0.25 },
@@ -95,9 +101,9 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
       { cost: 100, damage: 0, range: 2.1, cooldown: 0, splash: 0, buff: 0.5 },
     ],
   },
-  // 가시 덩굴 덫: 길 칸 위에만 짓는다. 그 칸을 지나는 적을 찌르고 느리게 한다
+  // 덩굴 타워: 길 칸 위에만 짓는다. 그 칸을 지나는 적을 찌르고 느리게 한다
   vine: {
-    name: '가시 덩굴 덫',
+    name: '덩굴 타워',
     projectileSpeed: 0,
     slowDuration: 0.6,
     levels: [
@@ -106,9 +112,9 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
       { cost: 90, damage: 18, range: 1.2, cooldown: 0.4, splash: 0, slow: 0.45 },
     ],
   },
-  // 투석기: 아주 멀리 넓게 맞히지만 가까운 적은 못 맞힌다
+  // 투석 타워: 아주 멀리 넓게 맞히지만 가까운 적은 못 맞힌다
   catapult: {
-    name: '투석기',
+    name: '투석 타워',
     projectileSpeed: 4,
     levels: [
       { cost: 110, damage: 55, range: 5.0, cooldown: 3.0, splash: 1.2, minRange: 2.0 },
@@ -118,6 +124,28 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
   },
 };
 export const MAX_LEVEL = 3;
+/** 영웅 단계(4단계) */
+export const HERO_LEVEL = 4;
+/** 챕터에 heroLimit이 없을 때 부를 수 있는 영웅 수 */
+export const HERO_LIMIT_DEFAULT = 1;
+
+/** 타워 단계 수치(4단계는 영웅) */
+export function towerLevel(kind: TowerKind, level: number): TowerLevel {
+  const def = TOWERS[kind];
+  return level >= HERO_LEVEL && def.hero ? def.hero.level : def.levels[Math.min(level, MAX_LEVEL) - 1];
+}
+
+/** 받침 있으면 '이', 없으면 '가' */
+export function josaIGa(word: string): string {
+  const c = word.charCodeAt(word.length - 1) - 0xac00;
+  return c >= 0 && c <= 11171 && c % 28 !== 0 ? '이' : '가';
+}
+
+/** 단계에 맞는 타워 이름(영웅이면 영웅 이름) */
+export function towerName(kind: TowerKind, level: number): string {
+  const def = TOWERS[kind];
+  return level >= HERO_LEVEL && def.hero ? def.hero.name : def.name;
+}
 
 // ---------- 적 ----------
 
@@ -138,9 +166,9 @@ export interface EnemyDef {
   split?: { kind: EnemyKind; count: number };
   /** 주변 적의 체력을 초마다 최대 체력의 일부만큼 채운다 */
   healAura?: { radius: number; perSec: number };
-  /** 하늘을 난다: 화덕 포대·투석기·가시 덩굴 덫은 맞히지 못한다(망루·서리 등대만) */
+  /** 하늘을 난다: 화염 타워·투석 타워·덩굴 타워는 맞히지 못한다(아처 타워·서리 타워만) */
   flying?: boolean;
-  /** cycle초마다 hidden초 동안 땅속에 숨어 공격받지 않는다(가시 덩굴 덫만 찌른다) */
+  /** cycle초마다 hidden초 동안 땅속에 숨어 공격받지 않는다(덩굴 타워만 찌른다) */
   burrow?: { cycle: number; hidden: number };
   /** 그림: 다른 적 모양을 빌려 쓰거나('blob'은 둥근 몸) color로 칠한다. 보스면 왕관을 씌운다 */
   look?: EnemyKind | 'blob';
@@ -261,6 +289,8 @@ export interface Chapter {
   wave: WaveRule;
   bosses: BossSpawn[];
   companions: Companion[];
+  /** 이 챕터에서 부를 수 있는 영웅 수(없으면 HERO_LIMIT_DEFAULT) */
+  heroLimit?: number;
 }
 
 // 맵 기호
@@ -297,6 +327,7 @@ export const CHAPTERS: Chapter[] = [
     ],
     startGold: 150,
     finalRound: 7,
+    heroLimit: 1,
     wave: {
       baseCount: 9,
       perRound: 4,
@@ -313,7 +344,7 @@ export const CHAPTERS: Chapter[] = [
       { kind: 'shadow', round: 7, delay: 6, lane: 0 },
     ],
     companions: [
-      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 등대', text: '서리 등대를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
+      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 타워', text: '서리 타워를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
     ],
   },
   {
@@ -357,8 +388,8 @@ export const CHAPTERS: Chapter[] = [
       { kind: 'queen', round: 7, delay: 6, lane: 1 },
     ],
     companions: [
-      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 등대', text: '서리 등대를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
-      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화덕 포대', text: '화덕 포대를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
+      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 타워', text: '서리 타워를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
+      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화염 타워', text: '화염 타워를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
     ],
   },
   {
@@ -402,9 +433,9 @@ export const CHAPTERS: Chapter[] = [
       { kind: 'snowking', round: 7, delay: 6, lane: 0 },
     ],
     companions: [
-      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 등대', text: '서리 등대를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
-      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화덕 포대', text: '화덕 포대를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
-      { id: 'bard', afterRound: 3, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '응원 북', text: '응원 북을 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
+      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 타워', text: '서리 타워를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
+      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화염 타워', text: '화염 타워를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
+      { id: 'bard', afterRound: 3, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '북 타워', text: '북 타워를 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
     ],
   },
   {
@@ -448,10 +479,10 @@ export const CHAPTERS: Chapter[] = [
       { kind: 'bear', round: 7, delay: 6, lane: 0 },
     ],
     companions: [
-      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 등대', text: '서리 등대를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
-      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화덕 포대', text: '화덕 포대를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
-      { id: 'bard', afterRound: 3, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '응원 북', text: '응원 북을 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
-      { id: 'gardener', afterRound: 5, name: '정원사', unlock: { tower: 'vine' }, short: '가시 덩굴 덫', text: '가시 덩굴 덫을 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
+      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 타워', text: '서리 타워를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
+      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화염 타워', text: '화염 타워를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
+      { id: 'bard', afterRound: 3, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '북 타워', text: '북 타워를 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
+      { id: 'gardener', afterRound: 5, name: '정원사', unlock: { tower: 'vine' }, short: '덩굴 타워', text: '덩굴 타워를 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
     ],
   },
   {
@@ -495,11 +526,11 @@ export const CHAPTERS: Chapter[] = [
       { kind: 'gatekeeper', round: 7, delay: 6, lane: 1 },
     ],
     companions: [
-      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 등대', text: '서리 등대를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
-      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화덕 포대', text: '화덕 포대를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
-      { id: 'bard', afterRound: 3, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '응원 북', text: '응원 북을 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
-      { id: 'gardener', afterRound: 5, name: '정원사', unlock: { tower: 'vine' }, short: '가시 덩굴 덫', text: '가시 덩굴 덫을 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
-      { id: 'mason', afterRound: 6, name: '늙은 석공', unlock: { tower: 'catapult' }, short: '투석기', text: '투석기를 지을 수 있다 (아주 멀리, 가까운 적은 못 맞힘)', line: '돌은 멀리 던질수록 좋지.' },
+      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 타워', text: '서리 타워를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
+      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화염 타워', text: '화염 타워를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
+      { id: 'bard', afterRound: 3, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '북 타워', text: '북 타워를 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
+      { id: 'gardener', afterRound: 5, name: '정원사', unlock: { tower: 'vine' }, short: '덩굴 타워', text: '덩굴 타워를 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
+      { id: 'mason', afterRound: 6, name: '늙은 석공', unlock: { tower: 'catapult' }, short: '투석 타워', text: '투석 타워를 지을 수 있다 (아주 멀리, 가까운 적은 못 맞힘)', line: '돌은 멀리 던질수록 좋지.' },
     ],
   },
   {
@@ -544,11 +575,11 @@ export const CHAPTERS: Chapter[] = [
       { kind: 'oldturtle', round: 7, delay: 6, lane: 1 },
     ],
     companions: [
-      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 등대', text: '서리 등대를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
-      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화덕 포대', text: '화덕 포대를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
-      { id: 'bard', afterRound: 2, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '응원 북', text: '응원 북을 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
-      { id: 'gardener', afterRound: 3, name: '정원사', unlock: { tower: 'vine' }, short: '가시 덩굴 덫', text: '가시 덩굴 덫을 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
-      { id: 'mason', afterRound: 3, name: '늙은 석공', unlock: { tower: 'catapult' }, short: '투석기', text: '투석기를 지을 수 있다 (아주 멀리, 가까운 적은 못 맞힘)', line: '돌은 멀리 던질수록 좋지.' },
+      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 타워', text: '서리 타워를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
+      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화염 타워', text: '화염 타워를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
+      { id: 'bard', afterRound: 2, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '북 타워', text: '북 타워를 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
+      { id: 'gardener', afterRound: 3, name: '정원사', unlock: { tower: 'vine' }, short: '덩굴 타워', text: '덩굴 타워를 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
+      { id: 'mason', afterRound: 3, name: '늙은 석공', unlock: { tower: 'catapult' }, short: '투석 타워', text: '투석 타워를 지을 수 있다 (아주 멀리, 가까운 적은 못 맞힘)', line: '돌은 멀리 던질수록 좋지.' },
     ],
   },
   {
@@ -593,11 +624,11 @@ export const CHAPTERS: Chapter[] = [
       { kind: 'catfish', round: 7, delay: 6, lane: 1 },
     ],
     companions: [
-      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 등대', text: '서리 등대를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
-      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화덕 포대', text: '화덕 포대를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
-      { id: 'bard', afterRound: 2, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '응원 북', text: '응원 북을 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
-      { id: 'gardener', afterRound: 3, name: '정원사', unlock: { tower: 'vine' }, short: '가시 덩굴 덫', text: '가시 덩굴 덫을 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
-      { id: 'mason', afterRound: 3, name: '늙은 석공', unlock: { tower: 'catapult' }, short: '투석기', text: '투석기를 지을 수 있다 (아주 멀리, 가까운 적은 못 맞힘)', line: '돌은 멀리 던질수록 좋지.' },
+      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 타워', text: '서리 타워를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
+      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화염 타워', text: '화염 타워를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
+      { id: 'bard', afterRound: 2, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '북 타워', text: '북 타워를 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
+      { id: 'gardener', afterRound: 3, name: '정원사', unlock: { tower: 'vine' }, short: '덩굴 타워', text: '덩굴 타워를 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
+      { id: 'mason', afterRound: 3, name: '늙은 석공', unlock: { tower: 'catapult' }, short: '투석 타워', text: '투석 타워를 지을 수 있다 (아주 멀리, 가까운 적은 못 맞힘)', line: '돌은 멀리 던질수록 좋지.' },
     ],
   },
   {
@@ -642,11 +673,11 @@ export const CHAPTERS: Chapter[] = [
       { kind: 'stoneking', round: 7, delay: 6, lane: 0 },
     ],
     companions: [
-      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 등대', text: '서리 등대를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
-      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화덕 포대', text: '화덕 포대를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
-      { id: 'bard', afterRound: 2, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '응원 북', text: '응원 북을 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
-      { id: 'gardener', afterRound: 3, name: '정원사', unlock: { tower: 'vine' }, short: '가시 덩굴 덫', text: '가시 덩굴 덫을 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
-      { id: 'mason', afterRound: 3, name: '늙은 석공', unlock: { tower: 'catapult' }, short: '투석기', text: '투석기를 지을 수 있다 (아주 멀리, 가까운 적은 못 맞힘)', line: '돌은 멀리 던질수록 좋지.' },
+      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 타워', text: '서리 타워를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
+      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화염 타워', text: '화염 타워를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
+      { id: 'bard', afterRound: 2, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '북 타워', text: '북 타워를 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
+      { id: 'gardener', afterRound: 3, name: '정원사', unlock: { tower: 'vine' }, short: '덩굴 타워', text: '덩굴 타워를 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
+      { id: 'mason', afterRound: 3, name: '늙은 석공', unlock: { tower: 'catapult' }, short: '투석 타워', text: '투석 타워를 지을 수 있다 (아주 멀리, 가까운 적은 못 맞힘)', line: '돌은 멀리 던질수록 좋지.' },
     ],
   },
   {
@@ -691,11 +722,11 @@ export const CHAPTERS: Chapter[] = [
       { kind: 'firebird', round: 7, delay: 6, lane: 1 },
     ],
     companions: [
-      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 등대', text: '서리 등대를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
-      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화덕 포대', text: '화덕 포대를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
-      { id: 'bard', afterRound: 2, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '응원 북', text: '응원 북을 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
-      { id: 'gardener', afterRound: 3, name: '정원사', unlock: { tower: 'vine' }, short: '가시 덩굴 덫', text: '가시 덩굴 덫을 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
-      { id: 'mason', afterRound: 3, name: '늙은 석공', unlock: { tower: 'catapult' }, short: '투석기', text: '투석기를 지을 수 있다 (아주 멀리, 가까운 적은 못 맞힘)', line: '돌은 멀리 던질수록 좋지.' },
+      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 타워', text: '서리 타워를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
+      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화염 타워', text: '화염 타워를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
+      { id: 'bard', afterRound: 2, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '북 타워', text: '북 타워를 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
+      { id: 'gardener', afterRound: 3, name: '정원사', unlock: { tower: 'vine' }, short: '덩굴 타워', text: '덩굴 타워를 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
+      { id: 'mason', afterRound: 3, name: '늙은 석공', unlock: { tower: 'catapult' }, short: '투석 타워', text: '투석 타워를 지을 수 있다 (아주 멀리, 가까운 적은 못 맞힘)', line: '돌은 멀리 던질수록 좋지.' },
     ],
   },
   {
@@ -740,11 +771,11 @@ export const CHAPTERS: Chapter[] = [
       { kind: 'cloudguard', round: 7, delay: 6, lane: 0 },
     ],
     companions: [
-      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 등대', text: '서리 등대를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
-      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화덕 포대', text: '화덕 포대를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
-      { id: 'bard', afterRound: 2, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '응원 북', text: '응원 북을 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
-      { id: 'gardener', afterRound: 3, name: '정원사', unlock: { tower: 'vine' }, short: '가시 덩굴 덫', text: '가시 덩굴 덫을 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
-      { id: 'mason', afterRound: 3, name: '늙은 석공', unlock: { tower: 'catapult' }, short: '투석기', text: '투석기를 지을 수 있다 (아주 멀리, 가까운 적은 못 맞힘)', line: '돌은 멀리 던질수록 좋지.' },
+      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 타워', text: '서리 타워를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
+      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화염 타워', text: '화염 타워를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
+      { id: 'bard', afterRound: 2, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '북 타워', text: '북 타워를 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
+      { id: 'gardener', afterRound: 3, name: '정원사', unlock: { tower: 'vine' }, short: '덩굴 타워', text: '덩굴 타워를 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
+      { id: 'mason', afterRound: 3, name: '늙은 석공', unlock: { tower: 'catapult' }, short: '투석 타워', text: '투석 타워를 지을 수 있다 (아주 멀리, 가까운 적은 못 맞힘)', line: '돌은 멀리 던질수록 좋지.' },
     ],
   },
 ];
