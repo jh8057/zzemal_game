@@ -328,10 +328,6 @@ export class GameScene extends Phaser.Scene {
   // 챕터 시작 연출(컨셉 방향 18차): 전령이 달려와 외치고 야영지로 들어간다
   private fxG!: Phaser.GameObjects.Graphics;
   private intro: { route: { x: number; y: number }[]; start: number; sprite: Phaser.GameObjects.Image; banner: { title: string; lines: string[]; life: number } } | null = null;
-  // 들고 갈 타워 고르기(21차 시험)
-  private loadoutOpen = false;
-  private loadoutPick: TowerKind[] = [];
-  private pendingBanner: { title: string; lines: string[]; life: number } | null = null;
   // 도감
   private codex: 'enemy' | 'tower' | null = null;
   private codexSel = 0;
@@ -458,9 +454,6 @@ export class GameScene extends Phaser.Scene {
     this.floaters = [];
     this.mapDirty = true;
     this.codex = null;
-    this.loadoutOpen = false;
-    this.loadoutPick = [];
-    this.pendingBanner = null;
     this.setupPixelArt();
     const ch = this.world.chapter;
     // 챕터 시작 띠: 1챕터는 전제부터
@@ -495,7 +488,7 @@ export class GameScene extends Phaser.Scene {
       const h = this.hits[i];
       if (p.x >= h.x && p.x <= h.x + h.w && p.y >= h.y && p.y <= h.y + h.h) return h.fn();
     }
-    if (this.menuOpen || this.loadoutOpen || w.phase === 'won' || w.phase === 'lost') return;
+    if (this.menuOpen || w.phase === 'won' || w.phase === 'lost') return;
     const tile = this.tileAt(p.x, p.y);
     if (!tile) return;
     const m = this.mode;
@@ -577,15 +570,6 @@ export class GameScene extends Phaser.Scene {
         const n = this.codex === 'enemy' ? this.codexEnemies().length : 6;
         const step = e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowRight' ? 1 : e.code === 'ArrowUp' ? -5 : 5;
         this.codexSel = (this.codexSel + step + n) % n;
-      }
-      return;
-    }
-    if (this.loadoutOpen) {
-      const d = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'].indexOf(e.code);
-      if (d >= 0) this.toggleLoadout((Object.keys(TOWERS) as TowerKind[])[d]);
-      if (e.code === 'Space' || e.code === 'Enter') {
-        e.preventDefault();
-        this.confirmLoadout();
       }
       return;
     }
@@ -769,7 +753,7 @@ export class GameScene extends Phaser.Scene {
     const w = this.world;
     const path = w.map.paths[0];
     if (!this.art || !path?.length) {
-      this.showBanner(banner);
+      this.banner = banner;
       return;
     }
     // 야영지 앞 마지막 여섯 칸 + 야영지
@@ -783,83 +767,8 @@ export class GameScene extends Phaser.Scene {
   private endIntro(): void {
     if (!this.intro) return;
     this.intro.sprite.destroy();
-    this.showBanner(this.intro.banner);
+    this.banner = this.intro.banner;
     this.intro = null;
-  }
-
-  /** 챕터 띠를 띄운다. 들고 갈 타워를 골라야 하면 고르기 창부터 연다 */
-  private showBanner(b: { title: string; lines: string[]; life: number }): void {
-    if (this.world.needsLoadout()) {
-      this.pendingBanner = b;
-      this.loadoutOpen = true;
-      this.loadoutPick = [];
-      return;
-    }
-    this.banner = b;
-  }
-
-  private toggleLoadout(kind: TowerKind): void {
-    const n = this.world.chapter.loadout ?? 0;
-    const i = this.loadoutPick.indexOf(kind);
-    if (i >= 0) this.loadoutPick.splice(i, 1);
-    else if (this.loadoutPick.length < n) this.loadoutPick.push(kind);
-    else this.pushMessage(`${n}개까지 고를 수 있어요. 고른 것을 눌러 빼세요`, 'warn');
-  }
-
-  private confirmLoadout(): void {
-    const n = this.world.chapter.loadout ?? 0;
-    if (this.loadoutPick.length !== n) return this.pushMessage(`타워를 ${n}개 고르세요`, 'warn');
-    const res = this.world.chooseLoadout(this.loadoutPick);
-    if (!res.ok) return this.pushMessage(res.reason ?? '', 'warn');
-    this.loadoutOpen = false;
-    if (this.pendingBanner) this.banner = this.pendingBanner;
-    this.pendingBanner = null;
-  }
-
-  /** 들고 갈 타워 고르기 창 */
-  private drawLoadout(): void {
-    if (!this.loadoutOpen || this.menuOpen) return;
-    const g = this.modalG;
-    const w = this.world;
-    const n = w.chapter.loadout ?? 0;
-    g.fillStyle(0x000000, 0.55).fillRect(0, 0, WIDTH, HEIGHT);
-    this.hit(0, 0, WIDTH, HEIGHT, () => {});
-    const pw = 820;
-    const ph = 520;
-    const px = WIDTH / 2 - pw / 2;
-    const py = HEIGHT / 2 - ph / 2;
-    this.frame(g, px, py, pw, ph, UI.panel, UI.bronzeLight);
-    this.label(px + pw / 2, py + 30, `${w.chapter.title}`, { size: 14, ox: 0.5, oy: 0.5, color: UI.dim, depth: 11 });
-    this.label(px + pw / 2, py + 58, `들고 갈 타워 ${n}개를 고르세요`, { size: 22, ox: 0.5, oy: 0.5, color: UI.goldText, depth: 11 });
-    const kinds = Object.keys(TOWERS) as TowerKind[];
-    const cw = 180;
-    const ch = 170;
-    const gap = 14;
-    const gx = px + (pw - (cw * 4 + gap * 3)) / 2;
-    kinds.forEach((kind, i) => {
-      const x = gx + (i % 4) * (cw + gap);
-      const y = py + 88 + Math.floor(i / 4) * (ch + gap);
-      const pick = this.loadoutPick.indexOf(kind);
-      const on = pick >= 0;
-      this.frame(g, x, y, cw, ch, on ? UI.panel2 : UI.inset, on ? UI.bronzeLight : UI.bronze);
-      g.fillStyle(GLASS[kind], on ? 0.45 : 0.2).fillRect(x + 6, y + 6, cw - 12, 66);
-      if (on) {
-        g.lineStyle(3, UI.gold, 1).strokeRect(x - 2, y - 2, cw + 4, ch + 4);
-        g.fillStyle(UI.gold, 1).fillCircle(x + cw - 18, y + 18, 11);
-        this.label(x + cw - 18, y + 18, `${pick + 1}`, { size: 14, ox: 0.5, oy: 0.5, color: '#2a1e2e', depth: 11 });
-      }
-      this.label(x + 10, y + 8, `${i + 1}`, { color: UI.faint, depth: 11 });
-      const key = this.towerKey(kind, 1);
-      this.icon(x + cw / 2, y + 72, key, { scale: this.towerIconScale() * 1.6, oy: 1, depth: 11 });
-      this.label(x + cw / 2, y + 80, TOWERS[kind].name, { size: 14, ox: 0.5, color: on ? UI.goldText : UI.bone, depth: 11 });
-      this.label(x + 10, y + 102, this.towerBlurb(kind).split('. ')[0] + '.', { color: UI.dim, depth: 11, wrap: cw - 20 });
-      this.icon(x + 16, y + ch - 16, 'icon-coin', { scale: 1.5, depth: 11 });
-      this.label(x + 26, y + ch - 16, `${TOWERS[kind].levels[0].cost}`, { oy: 0.5, color: UI.goldText, depth: 11 });
-      this.hit(x, y, cw, ch, () => this.toggleLoadout(kind));
-    });
-    const ready = this.loadoutPick.length === n;
-    this.label(px + 40, py + ph - 42, `고른 타워 ${this.loadoutPick.length}/${n} · 숫자키 1~8로도 고를 수 있다`, { color: ready ? UI.goldText : UI.dim, depth: 11 });
-    this.button(g, px + pw - 220, py + ph - 60, 180, 38, ready ? '출발 (Space)' : `${n - this.loadoutPick.length}개 더 고르기`, () => this.confirmLoadout(), { state: ready ? 'danger' : 'off', size: 14, depth: 11 });
   }
 
   /** 샘: 물결 고리가 퍼지고 반짝이가 떠오른다(샘 옆 타워가 빨라지는 칸이 눈에 띄게) */
@@ -2201,7 +2110,6 @@ export class GameScene extends Phaser.Scene {
     this.drawToasts(g, dt);
     this.drawBanner(g, dt);
     this.drawIntro();
-    this.drawLoadout();
     this.drawEndModal();
     this.drawMenu();
 
@@ -2248,12 +2156,9 @@ export class GameScene extends Phaser.Scene {
   private drawParty(g: Phaser.GameObjects.Graphics): void {
     const w = this.world;
     this.frame(g, 0, TOP, MAP_X - 6, MAP_H);
-    this.label(16, TOP + 14, w.chapter.loadout ? '들고 온 타워' : '일행', { size: 14, color: UI.goldText });
-    const rows: { name: string; sub: string; icon: string; ok: boolean }[] = w.chapter.loadout ? [] : [{ name: '나 (견습 종지기)', sub: '아처 타워', icon: this.towerKey('arrow', 1), ok: true }];
-    if (w.chapter.loadout) {
-      // 들고 온 타워
-      for (const k of w.loadout ?? []) rows.push({ name: TOWERS[k].name, sub: '들고 온 타워', icon: this.towerKey(k, 1), ok: true });
-    } else for (const c of w.chapter.companions) {
+    this.label(16, TOP + 14, '일행', { size: 14, color: UI.goldText });
+    const rows: { name: string; sub: string; icon: string; ok: boolean }[] = [{ name: '나 (견습 종지기)', sub: '아처 타워', icon: this.towerKey('arrow', 1), ok: true }];
+    for (const c of w.chapter.companions) {
       const ok = w.has(c.id);
       const icon = 'tower' in c.unlock ? this.towerKey(c.unlock.tower, 1) : 'px-raft';
       rows.push({ name: ok ? c.name : '???', sub: ok ? c.short : `${c.afterRound}라운드 뒤 합류`, icon, ok });
@@ -2437,7 +2342,7 @@ export class GameScene extends Phaser.Scene {
     } else this.label(16, y0 + 14, 'U 강화 · S 판매\nF 배속 · P 정지\nEsc 취소 · M 메뉴', { color: UI.faint });
 
     // 가운데: 타워 카드
-    const kinds = w.needsLoadout() ? [] : w.chapterTowers();
+    const kinds = w.chapterTowers();
     const cw = 100;
     const ch = 80;
     const gap = 8;

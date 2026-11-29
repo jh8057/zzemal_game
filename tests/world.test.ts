@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { BRIDGE_SLOW, HERO_LEVEL, WET_FROST_MUL, roundEvent, CHAPTERS, COLS, CRYSTAL_DAMAGE_BONUS, ENEMIES, HILL_RANGE_BONUS, ROWS, TOWERS, enemyTraits, type TowerKind } from '../src/config';
+import { BRIDGE_SLOW, HERO_LEVEL, WET_FROST_MUL, roundEvent, CHAPTERS, COLS, CRYSTAL_DAMAGE_BONUS, ENEMIES, HILL_RANGE_BONUS, ROWS, TOWERS, enemyTraits } from '../src/config';
 import { key, parseMap } from '../src/logic/grid';
 import { buildWave, normalCount } from '../src/logic/waves';
 import { World } from '../src/logic/world';
 
-const [CH1_REAL, CH2, CH3, CH4, CH5] = CHAPTERS;
-// 일반 규칙 테스트용 1챕터: 들고 갈 타워 고르기(21차 시험)를 끈 예전 방식
-const CH1 = { ...CH1_REAL, loadout: undefined };
+const [CH1, CH2, CH3, CH4, CH5] = CHAPTERS;
 
 function runWave(w: World, maxSeconds = 900): void {
   let t = 0;
@@ -62,7 +60,7 @@ describe('맵과 데이터', () => {
 
   it('챕터는 10개이고, 타워 종류는 7챕터까지 하나씩 늘어 8종이 된다(19차)', () => {
     expect(CHAPTERS).toHaveLength(10);
-    CHAPTERS.forEach((ch, i) => expect(new World({ ...ch, loadout: undefined }).chapterTowers()).toHaveLength(Math.min(i + 2, 8)));
+    CHAPTERS.forEach((ch, i) => expect(new World(ch).chapterTowers()).toHaveLength(Math.min(i + 2, 8)));
   });
 
   it('6~10챕터는 각각 새 특별한 적이 나온다', () => {
@@ -456,7 +454,6 @@ describe('라운드 흐름', () => {
     it(`${ch.id}챕터 ${ch.finalRound}라운드를 막으면 승리한다`, () => {
       const w = new World(ch);
       w.companions.push(...ch.companions.map((c) => c.id));
-      if (ch.loadout) w.chooseLoadout(['arrow', 'frost', 'oven', 'storm'].slice(0, ch.loadout) as TowerKind[]);
       w.gold = 1e6;
       const kinds = w.chapterTowers();
       for (let y = 0; y < ROWS; y++)
@@ -673,23 +670,5 @@ describe('갈림길·바리케이드·라운드 사건(2026-11-29 컨셉 방향 
     const ch = CHAPTERS.find((c) => [2, 3, 5, 6].some((r) => roundEvent(c, r) === 'elite'))!;
     const r = [2, 3, 5, 6].find((x) => roundEvent(ch, x) === 'elite')!;
     expect(buildWave(ch, r, 2).some((s) => s.elite)).toBe(true);
-  });
-});
-
-describe('들고 갈 타워 고르기(2026-11-29 컨셉 방향 21차 시험)', () => {
-  it('1챕터는 8종 중 4종을 골라야 시작할 수 있고, 고른 타워는 처음부터 쓴다', () => {
-    const w = new World(CH1_REAL);
-    expect(w.needsLoadout()).toBe(true);
-    expect(w.startRound().ok).toBe(false);
-    expect(w.chooseLoadout(['arrow', 'oven', 'storm', 'poison', 'frost']).ok).toBe(false);
-    expect(w.chooseLoadout(['arrow', 'oven', 'storm', 'poison']).ok).toBe(true);
-    expect(w.chapterTowers()).toEqual(['arrow', 'oven', 'storm', 'poison']);
-    expect(w.towerUnlocked('storm')).toBe(true);
-    expect(w.towerUnlocked('frost')).toBe(false);
-    w.gold = 999;
-    expect(w.placeTower('frost', { x: 16, y: 3 }).ok).toBe(false);
-    expect(w.placeTower('oven', { x: 16, y: 3 }).ok).toBe(true);
-    expect(w.startRound().ok).toBe(true);
-    expect(w.chooseLoadout(['arrow']).ok).toBe(false);
   });
 });

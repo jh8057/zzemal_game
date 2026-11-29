@@ -191,25 +191,8 @@ function buildPhase(bot: BotKind, w: World, baseWeight: Map<string, number>): vo
   }
 }
 
-/** 들고 갈 타워를 고르는 챕터: 봇마다 정해진 방식으로 고른다 */
-const SMART_LOADOUTS: TowerKind[][] = [
-  ['arrow', 'frost', 'oven', 'storm'],
-  ['arrow', 'frost', 'oven', 'catapult'],
-  ['arrow', 'frost', 'storm', 'poison'],
-  ['arrow', 'oven', 'drum', 'frost'],
-  ['frost', 'oven', 'catapult', 'storm'],
-];
-
-export function play(ch: Chapter, bot: BotKind, loadout?: TowerKind[]): { won: boolean; round: number; hp: number; log: string[]; boss: string[] } {
-  if (ch.loadout && !loadout) {
-    if (bot === 'arrow') return play(ch, bot, ['arrow']);
-    if (bot === 'naive') return play(ch, bot, (Object.keys(TOWERS) as TowerKind[]).slice(0, ch.loadout));
-    // 공략 봇: 후보 조합을 모두 해 보고 가장 잘 된 것(남은 체력)을 쓴다
-    const tries = SMART_LOADOUTS.map((l) => play(ch, bot, l));
-    return tries.reduce((a, b) => (Number(b.won) * 100 + b.hp > Number(a.won) * 100 + a.hp ? b : a));
-  }
+export function play(ch: Chapter, bot: BotKind): { won: boolean; round: number; hp: number; log: string[]; boss: string[] } {
   const w = new World(ch);
-  if (loadout) w.chooseLoadout(loadout);
   const log: string[] = [];
   const boss: string[] = [];
   // 여러 둥지의 길이 겹치는 칸은 그만큼 가치가 크다

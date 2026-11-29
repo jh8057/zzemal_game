@@ -121,8 +121,6 @@ export class World {
   lanes: Lane[] = [];
   /** 바리케이드를 둔 길 칸 */
   barricades: Point[] = [];
-  /** 들고 온 타워(들고 갈 타워를 고르는 챕터에서만. 고르기 전에는 null) */
-  loadout: TowerKind[] | null = null;
   /** 지금 라운드의 사건(전투 중에만) */
   event: RoundEventKind | null = null;
   /** 둥지마다 다음 적이 고를 갈림길 차례 */
@@ -243,24 +241,7 @@ export class World {
   }
 
   /** 이 챕터에서 쓰는 타워 종류(기본 + 동료가 여는 것), 버튼 순서대로 */
-  /** 들고 갈 타워를 골라야 하는 챕터인지(아직 안 골랐으면 true) */
-  needsLoadout(): boolean {
-    return !!this.chapter.loadout && !this.loadout;
-  }
-
-  /** 들고 갈 타워를 정한다(챕터 시작 전에만, 정해진 수 이하) */
-  chooseLoadout(kinds: TowerKind[]): Result {
-    const n = this.chapter.loadout ?? 0;
-    if (!n) return fail('이 챕터는 타워를 고르지 않아요');
-    if (this.round > 0) return fail('챕터를 시작한 뒤에는 바꿀 수 없어요');
-    const uniq = [...new Set(kinds)].filter((k) => k in TOWERS);
-    if (uniq.length === 0 || uniq.length > n) return fail(`타워를 ${n}개까지 고를 수 있어요`);
-    this.loadout = uniq;
-    return OK;
-  }
-
   chapterTowers(): TowerKind[] {
-    if (this.chapter.loadout) return this.loadout ?? (Object.keys(TOWERS) as TowerKind[]);
     const list: TowerKind[] = [BASE_TOWER];
     for (const c of this.chapter.companions) if ('tower' in c.unlock && !list.includes(c.unlock.tower)) list.push(c.unlock.tower);
     return list;
@@ -272,7 +253,6 @@ export class World {
   }
 
   towerUnlocked(kind: TowerKind): boolean {
-    if (this.chapter.loadout) return !!this.loadout?.includes(kind);
     if (kind === BASE_TOWER) return true;
     return this.joined().some((c) => 'tower' in c.unlock && c.unlock.tower === kind);
   }
@@ -462,7 +442,6 @@ export class World {
 
   startRound(): Result {
     if (this.phase !== 'build') return fail('지금은 라운드를 시작할 수 없어요');
-    if (this.needsLoadout()) return fail('먼저 들고 갈 타워를 고르세요');
     this.round++;
     this.phase = 'wave';
     this.waveTime = 0;
@@ -738,8 +717,6 @@ export class World {
     }
     this.phase = 'build';
     this.emit(`${this.round}라운드를 막아 냈다!`);
-    // 들고 갈 타워를 고르는 챕터에서는 동료가 타워를 열지 않는다
-    if (this.chapter.loadout) return;
     for (const companion of this.chapter.companions.filter((c) => c.afterRound === this.round)) {
       this.companions.push(companion.id);
       this.emit(`${companion.name}이(가) 종소리를 듣고 달려왔다! ${companion.text}`);
