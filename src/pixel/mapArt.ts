@@ -431,8 +431,8 @@ export function renderPixelMap(w: World, style: PixelStyle = 'gothic', theme = '
   type V = [number, number];
   const segs: [V, V][] = [];
   const camp = w.map.camp;
-  w.map.paths.forEach((path, i) => {
-    const nest = w.map.nests[i];
+  w.map.routes.forEach(({ nest: ni, path }) => {
+    const nest = w.map.nests[ni];
     let pts: V[] = [nest, ...path, camp].map((p) => [(p.x + 0.5) * T, (p.y + 0.5) * T] as V);
     // 차이킨 다듬기 두 번: 꺾인 곳이 둥근 굽이가 된다(끝점은 그대로)
     for (let it = 0; it < 2; it++) {

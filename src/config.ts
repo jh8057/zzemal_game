@@ -323,6 +323,8 @@ export interface Chapter {
   companions: Companion[];
   /** 이 챕터에서 부를 수 있는 영웅 수(없으면 HERO_LIMIT_DEFAULT) */
   heroLimit?: number;
+  /** 갈림길에 둘 수 있는 바리케이드 수(없으면 0) */
+  barricades?: number;
 }
 
 // 맵 기호
@@ -347,8 +349,8 @@ export const CHAPTERS: Chapter[] = [
       '___.T..*..~~..T..___',
       '__....T...~~.....T__',
       '_.#.......~~.*=====S',
-      '.....*....~~..=..#..',
-      'T...======~~..=.^...',
+      '.....*....~~..=.^#=.',
+      'T...======~~..=====.',
       '..T.=....=.~~.=.^^.#',
       '_...=.^^.=.~~.=...T.',
       '_C===.^..=.~~*=.#...',
@@ -357,9 +359,10 @@ export const CHAPTERS: Chapter[] = [
       '___.T.....^..~~..___',
       '____....T....~~.____',
     ],
-    startGold: 150,
+    startGold: 180,
     finalRound: 7,
     heroLimit: 1,
+    barricades: 1,
     wave: {
       baseCount: 9,
       perRound: 4,
@@ -493,7 +496,7 @@ export const CHAPTERS: Chapter[] = [
       '___..T....^^...====S',
       '____.....T.....T.___',
     ],
-    startGold: 280,
+    startGold: 320,
     finalRound: 7,
     wave: {
       baseCount: 16,
@@ -791,7 +794,7 @@ export const CHAPTERS: Chapter[] = [
       '___.T..+..^....=.___',
       '____...__....T.S.___',
     ],
-    startGold: 430,
+    startGold: 460,
     finalRound: 7,
     wave: {
       baseCount: 18,
@@ -823,6 +826,29 @@ export const CHAPTERS: Chapter[] = [
 
 /** 챕터에서 처음부터 지을 수 있는 타워 */
 export const BASE_TOWER: TowerKind = 'arrow';
+
+// ---------- 라운드 사건(2026-11-29 컨셉 방향 20차) ----------
+// 일반 라운드(1라운드·보스 라운드 제외)마다 사건이 하나 붙는다. 무작위가 아니라 챕터·라운드로 정해져
+// 다시 할 때는 대비할 수 있다. 다음 라운드 안내에 미리 보인다.
+export type RoundEventKind = 'elite' | 'swarm' | 'rush' | 'fog' | 'armored';
+export const ROUND_EVENTS: Record<RoundEventKind, { name: string; desc: string }> = {
+  elite: { name: '정예 무리', desc: '네 마리 중 한 마리가 금빛 정예다(체력 ×2, 골드 ×2).' },
+  swarm: { name: '몰아치기', desc: '적이 촘촘하게 몰려온다(나오는 간격 ×0.75).' },
+  rush: { name: '질주', desc: '보스가 아닌 적이 모두 15% 빠르다.' },
+  fog: { name: '짙은 안개', desc: '모든 타워의 사거리가 0.3 줄어든다. 언덕·받침돌이 더 귀하다.' },
+  armored: { name: '갑옷 무리', desc: '보스가 아닌 적이 단단함 +2를 두른다. 한 방이 센 타워나 독이 좋다.' },
+};
+export const ELITE_HP = 2;
+export const RUSH_SPEED = 1.15;
+export const FOG_RANGE = 0.3;
+export const ARMORED_BONUS = 2;
+export const SWARM_INTERVAL = 0.75;
+
+export function roundEvent(ch: Chapter, round: number): RoundEventKind | null {
+  if (round <= 1 || round > ch.finalRound || ch.bosses.some((b) => b.round === round)) return null;
+  const order: RoundEventKind[] = ['elite', 'swarm', 'rush', 'fog', 'armored'];
+  return order[(ch.id * 3 + round * 2) % order.length];
+}
 
 // ---------- 도감 ----------
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRIDGE_SLOW, HERO_LEVEL, WET_FROST_MUL, CHAPTERS, COLS, CRYSTAL_DAMAGE_BONUS, ENEMIES, HILL_RANGE_BONUS, ROWS, TOWERS, enemyTraits } from '../src/config';
+import { BRIDGE_SLOW, HERO_LEVEL, WET_FROST_MUL, roundEvent, CHAPTERS, COLS, CRYSTAL_DAMAGE_BONUS, ENEMIES, HILL_RANGE_BONUS, ROWS, TOWERS, enemyTraits } from '../src/config';
 import { key, parseMap } from '../src/logic/grid';
 import { buildWave, normalCount } from '../src/logic/waves';
 import { World } from '../src/logic/world';
@@ -32,7 +32,7 @@ describe('맵과 데이터', () => {
     expect(m.paths[0][0]).toEqual({ x: 18, y: 2 });
     expect(m.paths[0][m.paths[0].length - 1]).toEqual({ x: 2, y: 7 });
     expect(m.terrain[8][11]).toBe('water'); // 다리
-    expect(m.terrain[4][16]).toBe('hill');
+    expect(m.terrain[3][16]).toBe('hill');
     expect(m.terrain[0][0]).toBe('void');
   });
 
@@ -111,7 +111,7 @@ describe('타워 건설', () => {
     w.gold = 1000;
     expect(w.placeTower('arrow', { x: 15, y: 5 }).ok).toBe(true); // 풀밭
     expect(w.placeTower('arrow', { x: 7, y: 0 }).ok).toBe(true); // 꽃밭
-    expect(w.placeTower('arrow', { x: 16, y: 4 }).ok).toBe(true); // 언덕
+    expect(w.placeTower('arrow', { x: 16, y: 3 }).ok).toBe(true); // 언덕
   });
 
   it('길·다리·바위·나무·절벽·야영지·둥지 위에는 지을 수 없다', () => {
@@ -137,7 +137,7 @@ describe('타워 건설', () => {
   it('언덕 위 타워는 사거리가 늘어난다', () => {
     const w = new World(CH1);
     w.gold = 1000;
-    w.placeTower('arrow', { x: 16, y: 4 });
+    w.placeTower('arrow', { x: 16, y: 3 });
     w.placeTower('arrow', { x: 15, y: 5 });
     const [hill, flat] = w.towers;
     expect(w.towerRange(hill) - w.towerRange(flat)).toBeCloseTo(HILL_RANGE_BONUS);
@@ -557,7 +557,7 @@ describe('영웅(2026-11-29 컨셉 방향 18차)', () => {
   it('아처 타워를 4단계로 올리면 영웅 아처 타워가 되고, 1챕터에서는 하나만 부를 수 있다', () => {
     const w = new World(CH1);
     w.gold = 5000;
-    const spots = [{ x: 16, y: 4 }, { x: 16, y: 5 }];
+    const spots = [{ x: 16, y: 3 }, { x: 16, y: 5 }];
     for (const p of spots) expect(w.placeTower('arrow', p).ok).toBe(true);
     const [a, b] = w.towers;
     for (let i = 0; i < 2; i++) {
@@ -630,5 +630,45 @@ describe('번개·독 타워와 모든 타워의 영웅(2026-11-29 컨셉 방향
 
   it('모든 타워에 영웅이 있다', () => {
     for (const def of Object.values(TOWERS)) expect(def.hero).toBeTruthy();
+  });
+});
+
+describe('갈림길·바리케이드·라운드 사건(2026-11-29 컨셉 방향 20차)', () => {
+  it('1챕터에는 같은 길이의 갈림길이 있고, 적은 두 갈래로 번갈아 온다', () => {
+    const w = new World(CH1);
+    expect(w.map.routes).toHaveLength(2);
+    expect(w.map.routes[0].path.length).toBe(w.map.routes[1].path.length);
+    w.startRound();
+    for (let i = 0; i < 30 * 4; i++) w.step(1 / 30);
+    expect(new Set(w.enemies.map((e) => e.lane)).size).toBe(2);
+  });
+
+  it('바리케이드로 한쪽 갈래를 막으면 그쪽으로 오지 않고, 길을 다 막을 수는 없다', () => {
+    const w = new World(CH1);
+    expect(w.toggleBarricade({ x: 18, y: 4 }).ok).toBe(true);
+    expect(w.lanes).toHaveLength(1);
+    expect(w.lanes[0].pts.some((p) => p.x === 18.5 && p.y === 4.5)).toBe(false);
+    // 두 번째는 한도 초과
+    expect(w.toggleBarricade({ x: 16, y: 2 }).ok).toBe(false);
+    // 걷고 공용 구간을 막으면 길이 끊겨 안 된다
+    expect(w.toggleBarricade({ x: 18, y: 4 }).ok).toBe(true);
+    const res = w.toggleBarricade({ x: 9, y: 6 });
+    expect(res.ok).toBe(false);
+    expect(w.barricades).toHaveLength(0);
+  });
+
+  it('라운드 사건은 1라운드와 보스 라운드에는 없고, 일반 라운드마다 하나씩 있다', () => {
+    for (const ch of CHAPTERS)
+      for (let r = 1; r <= ch.finalRound; r++) {
+        const ev = roundEvent(ch, r);
+        if (r === 1 || ch.bosses.some((b) => b.round === r)) expect(ev).toBeNull();
+        else expect(ev).not.toBeNull();
+      }
+  });
+
+  it('정예 무리 라운드에는 정예가 나온다(체력 2.5배)', () => {
+    const ch = CHAPTERS.find((c) => [2, 3, 5, 6].some((r) => roundEvent(c, r) === 'elite'))!;
+    const r = [2, 3, 5, 6].find((x) => roundEvent(ch, x) === 'elite')!;
+    expect(buildWave(ch, r, 2).some((s) => s.elite)).toBe(true);
   });
 });

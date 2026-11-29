@@ -3,6 +3,8 @@
 // UI는 매 프레임 새로 그리는 방식(즉시 모드)이다. 글자·아이콘은 재사용 풀에서 꺼내 쓴다.
 import Phaser from 'phaser';
 import {
+  ROUND_EVENTS,
+  roundEvent,
   CHAPTERS,
   PROLOGUE,
   BRIDGE_SLOW,
@@ -44,7 +46,7 @@ import { renderPixelMap } from '../pixel/mapArt';
 import { HERALD_LINES } from '../pixel/heralds';
 import { ENEMY_COLOR, ENEMY_MOTION, ICON_SPRITES, STYLES, buildStyleSprites, type PixelStyle } from '../pixel/sprites';
 
-type Mode = { kind: 'none' } | { kind: 'tower'; tower: TowerKind };
+type Mode = { kind: 'none' } | { kind: 'tower'; tower: TowerKind } | { kind: 'barricade' };
 
 interface Effect {
   kind: 'explosion' | 'pulse' | 'poof' | 'bolt' | 'cloud';
@@ -322,6 +324,7 @@ export class GameScene extends Phaser.Scene {
   private towerSprites = new Map<number, { body: Phaser.GameObjects.Image; raft: Phaser.GameObjects.Image | null }>();
   private enemySprites = new Map<number, { img: Phaser.GameObjects.Image; lastX: number; flip: boolean; lastHp: number; flashUntil: number; born: number }>();
   private previewSprite: Phaser.GameObjects.Image | null = null;
+  private barricadeSprites = new Map<string, Phaser.GameObjects.Image>();
   // 챕터 시작 연출(컨셉 방향 18차): 전령이 달려와 외치고 야영지로 들어간다
   private fxG!: Phaser.GameObjects.Graphics;
   private intro: { route: { x: number; y: number }[]; start: number; sprite: Phaser.GameObjects.Image; banner: { title: string; lines: string[]; life: number } } | null = null;
@@ -492,6 +495,13 @@ export class GameScene extends Phaser.Scene {
     if (m.kind === 'tower') {
       const res = w.placeTower(m.tower, tile);
       if (!res.ok && res.reason) this.pushMessage(res.reason, 'warn');
+    } else if (m.kind === 'barricade') {
+      const res = w.toggleBarricade(tile);
+      if (!res.ok && res.reason) this.pushMessage(res.reason, 'warn');
+    } else if (w.isBarricade(tile) && w.phase === 'build') {
+      // 바리케이드를 누르면 걷는다
+      w.toggleBarricade(tile);
+      this.pushMessage('바리케이드를 걷었다', 'info');
     } else {
       const t = w.towerAt(tile);
       this.selectedTower = t ? t.id : null;
@@ -585,6 +595,9 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'KeyU':
         this.upgradeSelected();
+        break;
+      case 'KeyB':
+        if (w.barricadeLimit() > 0) this.toggleMode({ kind: 'barricade' });
         break;
       case 'KeyS':
         this.sellSelected();
@@ -781,6 +794,11 @@ export class GameScene extends Phaser.Scene {
     const g = this.fxG;
     g.clear();
     this.drawSpringFx(g);
+    if (this.world.event === 'fog' && this.world.phase === 'wave') {
+      // 짙은 안개: 맵 전체가 희뿌옇다
+      const a = 0.22 + Math.sin(this.time.now / 900) * 0.04;
+      g.fillStyle(0xeef2f6, a).fillRect(0, 0, MAP_W, MAP_H);
+    }
     const it = this.intro;
     if (!it) return;
     const RUN = 0.32; // 칸당 초
@@ -845,6 +863,8 @@ export class GameScene extends Phaser.Scene {
       s.raft?.destroy();
     });
     this.towerSprites.clear();
+    this.barricadeSprites.forEach((im) => im.destroy());
+    this.barricadeSprites.clear();
     this.enemySprites.forEach((s) => s.img.destroy());
     this.enemySprites.clear();
     this.previewSprite?.destroy();
@@ -862,6 +882,19 @@ export class GameScene extends Phaser.Scene {
   /** 스프라이트 챕터: 타워·적 그림을 규칙 상태에 맞춘다 */
   private syncPixelSprites(): void {
     const w = this.world;
+    // 바리케이드
+    const seenB = new Set<string>();
+    for (const b of w.barricades) {
+      const k = `${b.x},${b.y}`;
+      seenB.add(k);
+      if (!this.barricadeSprites.has(k))
+        this.barricadeSprites.set(k, this.add.image(MAP_X + (b.x + 0.5) * TILE, TOP + (b.y + 1) * TILE, `${this.prefix}-barricade`).setOrigin(0.5, 1).setScale(this.pxScale).setDepth(1 + b.y * 0.01));
+    }
+    for (const [k, im] of this.barricadeSprites)
+      if (!seenB.has(k)) {
+        im.destroy();
+        this.barricadeSprites.delete(k);
+      }
     const PX_SCALE = this.pxScale;
     const scale = PX_SCALE;
     const seenT = new Set<number>();
@@ -934,8 +967,13 @@ export class GameScene extends Phaser.Scene {
           .setAlpha(Math.min(1, age));
       }
       // 맞으면 잠깐 붉게(그림자까지 칠하지 않도록 덧칠 대신 색조)
+      if (e.elite) s.img.setScale(scale * 1.3);
       if (now < s.flashUntil) s.img.setTint(0xff7070);
-      else s.img.setTint(slow < 1 ? 0xb8e4ff : 0xffffff);
+      else if (slow < 1) s.img.setTint(0xb8e4ff);
+      else if (e.elite) s.img.setTint(0xffe08a); // 정예: 금빛, 크게
+      else if (e.armorBonus) s.img.setTint(0xc8ccdc); // 갑옷 무리: 쇳빛
+      else if (e.poisonUntil > w.time) s.img.setTint(0xb8f08a);
+      else s.img.setTint(0xffffff);
     }
     for (const [id, s] of this.enemySprites)
       if (!seenE.has(id)) {
@@ -1629,6 +1667,32 @@ export class GameScene extends Phaser.Scene {
       return fl.life > 0;
     });
 
+    // 갈림길이 있는 맵: 전투 전에는 적이 갈 길을 점선으로 보여 준다(막힌 갈래는 붉게)
+    if (w.phase === 'build' && w.map.routes.length > w.map.nests.length) {
+      const open = new Set(w.lanes.map((l) => l.pts.map((q) => `${q.x},${q.y}`).join('|')));
+      const strong = this.mode.kind === 'barricade';
+      for (const r of w.map.routes) {
+        const pts = [w.map.nests[r.nest], ...r.path, w.map.camp].map((q) => ({ x: q.x + 0.5, y: q.y + 0.5 }));
+        const isOpen = open.has(pts.map((q) => `${q.x},${q.y}`).join('|'));
+        const dash = (this.time.now / 120) % 1;
+        for (let i = 1; i < pts.length; i++) {
+          for (let k = 0; k < 2; k++) {
+            const f = (k + dash) / 2;
+            const x = (pts[i - 1].x + (pts[i].x - pts[i - 1].x) * f) * TILE;
+            const y = TOP + (pts[i - 1].y + (pts[i].y - pts[i - 1].y) * f) * TILE;
+            const al = isOpen ? (strong ? 1 : 0.75) : 0.6;
+            const r = isOpen ? 4 : 3;
+            g.fillStyle(0x2a1e2e, al).fillCircle(x, y, r + 1.5);
+            g.fillStyle(isOpen ? 0xffe07a : 0xff6a6a, al).fillCircle(x, y, r);
+          }
+        }
+      }
+    }
+    // 바리케이드 모드: 막을 수 있는 길 칸
+    if (this.mode.kind === 'barricade' && this.hover && w.isPath(this.hover)) {
+      g.lineStyle(2, 0xffe07a, 0.9).strokeRect(this.hover.x * TILE + 2, TOP + this.hover.y * TILE + 2, TILE - 4, TILE - 4);
+    }
+
     // 타워 모드: 지을 수 있는 칸을 옅게 표시
     if (this.mode.kind === 'tower') {
       const kind = this.mode.tower;
@@ -2149,6 +2213,17 @@ export class GameScene extends Phaser.Scene {
     const counts = new Map<EnemyKind, number>();
     for (const s of wave) counts.set(s.kind, (counts.get(s.kind) ?? 0) + 1);
     let y = TOP + 62;
+    // 이번(다음) 라운드 사건
+    const ev = roundEvent(w.chapter, r);
+    if (ev) {
+      const box = this.label(x0 + 14, y + 22, ROUND_EVENTS[ev].desc, { color: UI.dim, wrap: cw - 30 });
+      const h = 30 + box.height;
+      g.fillStyle(UI.blood, 0.35).fillRect(x0 + 10, y - 4, cw - 22, h);
+      g.fillStyle(UI.bloodLight, 1).fillRect(x0 + 10, y - 4, 3, h);
+      this.label(x0 + 18, y, `사건: ${ROUND_EVENTS[ev].name}`, { size: 14, color: UI.red });
+      box.setPosition(x0 + 18, y + 22);
+      y += h + 8;
+    }
     const rows: { kind: EnemyKind; y: number }[] = [];
     for (const [kind, n] of counts) {
       rows.push({ kind, y });
@@ -2234,6 +2309,7 @@ export class GameScene extends Phaser.Scene {
     const w = this.world;
     const ht = w.terrainAt(h);
     if (w.isPath(h)) {
+      if (w.isBarricade(h)) return '바리케이드: 적이 이 갈래로 오지 못한다. 전투 전에 누르면 걷는다.';
       if (ht === 'swamp') return `늪길: 지나는 적이 ${Math.round((1 - SWAMP_SLOW) * 100)}% 느려진다.`;
       if (ht === 'scorch') return `불탄 길: 지나는 적이 초마다 ${SCORCH_DPS} 화상 피해를 입는다.`;
       if (ht === 'tunnel') return '동굴: 안을 지나는 적은 공격할 수 없다.';
@@ -2255,7 +2331,15 @@ export class GameScene extends Phaser.Scene {
     g.fillStyle(UI.panel, 1).fillRect(0, y0 + 3, WIDTH, HEIGHT - y0 - 3);
 
     // 왼쪽: 조작 안내
-    this.label(16, y0 + 14, 'U 강화 · S 판매\nF 배속 · P 정지\nEsc 취소 · M 메뉴', { color: UI.faint });
+    if (w.barricadeLimit() > 0) {
+      // 바리케이드: 갈림길 한쪽을 막아 적을 다른 길로 몬다
+      const on = this.mode.kind === 'barricade';
+      this.button(g, 14, y0 + 12, 150, 44, '', () => this.toggleMode({ kind: 'barricade' }), { state: on ? 'on' : w.phase === 'build' ? 'normal' : 'off' });
+      this.icon(36, y0 + 34, `${this.prefix}-barricade`, { scale: this.pxScale * 0.75 });
+      this.label(58, y0 + 20, `바리케이드 ${w.barricades.length}/${w.barricadeLimit()}`, { color: UI.bone });
+      this.label(58, y0 + 36, on ? '길을 누르세요 (B)' : '갈림길 막기 (B)', { color: UI.faint });
+      this.label(16, y0 + 66, 'U 강화 · S 판매 · F 배속 · M 메뉴', { color: UI.faint });
+    } else this.label(16, y0 + 14, 'U 강화 · S 판매\nF 배속 · P 정지\nEsc 취소 · M 메뉴', { color: UI.faint });
 
     // 가운데: 타워 카드
     const kinds = w.chapterTowers();

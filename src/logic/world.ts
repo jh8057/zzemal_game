@@ -2,6 +2,13 @@
 import {
   BASE_TOWER,
   BRIDGE_SLOW,
+  ARMORED_BONUS,
+  ELITE_HP,
+  FOG_RANGE,
+  RUSH_SPEED,
+  roundEvent,
+  ROUND_EVENTS,
+  type RoundEventKind,
   WET_SECONDS,
   WET_FROST_MUL,
   CAMP_HP,
@@ -61,6 +68,10 @@ export interface Enemy {
   /** 독(초당 피해, 방어 무시)과 끝나는 시각 */
   poisonDps: number;
   poisonUntil: number;
+  /** 사건 '정예 무리'의 정예 */
+  elite: boolean;
+  /** 사건 '갑옷 무리'로 더한 단단함 */
+  armorBonus: number;
   /** 체력 배율(나뉜 젤리가 물려받는다) */
   scale: number;
 }
@@ -96,6 +107,8 @@ const fail = (reason: string): Result => ({ ok: false, reason });
 const OK: Result = { ok: true };
 
 interface Lane {
+  /** 이 길이 시작하는 둥지 번호 */
+  nest: number;
   pts: Point[]; // 둥지 중심 → 길 칸 중심들 → 야영지 중심
   cum: number[];
   length: number;
@@ -104,7 +117,14 @@ interface Lane {
 export class World {
   readonly chapter: Chapter;
   readonly map: ParsedMap;
-  readonly lanes: Lane[];
+  /** 지금 열려 있는 길(바리케이드로 막힌 갈림길은 빠진다). 적의 lane은 이 배열의 번호다 */
+  lanes: Lane[] = [];
+  /** 바리케이드를 둔 길 칸 */
+  barricades: Point[] = [];
+  /** 지금 라운드의 사건(전투 중에만) */
+  event: RoundEventKind | null = null;
+  /** 둥지마다 다음 적이 고를 갈림길 차례 */
+  private laneTurn: number[] = [];
   gold: number;
   campHp = CAMP_HP;
   round = 0; // 시작한 라운드 수
@@ -127,13 +147,66 @@ export class World {
     this.companions = chapter.companions.filter((c) => c.afterRound === 0).map((c) => c.id);
     this.map = parseMap(rows);
     this.pathKeys = new Set(this.map.pathTiles.map(key));
-    const { nests, camp, paths } = this.map;
-    this.lanes = paths.map((path, i) => {
-      const pts = [nests[i], ...path, camp].map((p) => ({ x: p.x + 0.5, y: p.y + 0.5 }));
-      const cum = [0];
-      for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y));
-      return { pts, cum, length: cum[cum.length - 1] };
-    });
+    this.rebuildLanes();
+  }
+
+  /** 바리케이드를 반영해 열린 길을 다시 만든다 */
+  private rebuildLanes(): void {
+    const { nests, camp, routes } = this.map;
+    const blocked = new Set(this.barricades.map(key));
+    this.lanes = routes
+      .filter((r) => !r.path.some((p) => blocked.has(key(p))))
+      .map((r) => {
+        const pts = [nests[r.nest], ...r.path, camp].map((p) => ({ x: p.x + 0.5, y: p.y + 0.5 }));
+        const cum = [0];
+        for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y));
+        return { nest: r.nest, pts, cum, length: cum[cum.length - 1] };
+      });
+    this.laneTurn = nests.map(() => 0);
+  }
+
+  /** 둥지에서 나오는 적이 탈 길(갈림길이 열려 있으면 번갈아 고른다) */
+  private pickLane(nest: number): number {
+    const mine = this.lanes.map((l, i) => (l.nest === nest ? i : -1)).filter((i) => i >= 0);
+    if (mine.length === 0) return 0;
+    const i = mine[this.laneTurn[nest] % mine.length];
+    this.laneTurn[nest]++;
+    return i;
+  }
+
+  // ---------- 바리케이드(2026-11-29 컨셉 방향 20차) ----------
+
+  /** 이 챕터에서 둘 수 있는 바리케이드 수 */
+  barricadeLimit(): number {
+    return this.chapter.barricades ?? 0;
+  }
+
+  /** 길 칸에 바리케이드를 두거나 걷는다. 모든 둥지에 열린 길이 하나는 남아야 한다 */
+  toggleBarricade(p: Point): Result {
+    if (this.phase !== 'build') return fail('바리케이드는 전투 전에만 옮길 수 있어요');
+    const i = this.barricades.findIndex((b) => b.x === p.x && b.y === p.y);
+    if (i >= 0) {
+      this.barricades.splice(i, 1);
+      this.rebuildLanes();
+      return OK;
+    }
+    if (this.barricades.length >= this.barricadeLimit()) return fail(this.barricadeLimit() ? `바리케이드는 ${this.barricadeLimit()}개까지예요. 있던 것을 눌러 걷으세요` : '이 챕터에는 바리케이드가 없어요');
+    if (!this.inBounds(p) || !this.isPath(p)) return fail('바리케이드는 길 위에만 둘 수 있어요');
+    if (this.towerAt(p)) return fail('덫이 있는 칸이에요');
+    const before = this.barricades;
+    this.barricades = [...before, { ...p }];
+    this.rebuildLanes();
+    const open = new Set(this.lanes.map((l) => l.nest));
+    if (this.map.nests.some((_, n) => !open.has(n))) {
+      this.barricades = before;
+      this.rebuildLanes();
+      return fail('길을 완전히 막을 수는 없어요. 갈림길 한쪽만 막을 수 있어요');
+    }
+    return OK;
+  }
+
+  isBarricade(p: Point): boolean {
+    return this.barricades.some((b) => b.x === p.x && b.y === p.y);
   }
 
   // ---------- 조회 ----------
@@ -200,7 +273,7 @@ export class World {
   rangeAt(kind: TowerKind, level: number, p: Point): number {
     const t = this.inBounds(p) ? this.terrainAt(p) : null;
     const bonus = t === 'hill' ? HILL_RANGE_BONUS : t === 'pedestal' ? PEDESTAL_RANGE_BONUS : 0;
-    return towerLevel(kind, level).range + bonus;
+    return towerLevel(kind, level).range + bonus - (this.event === 'fog' ? FOG_RANGE : 0);
   }
 
   towerRange(t: Tower): number {
@@ -277,7 +350,7 @@ export class World {
 
   /** 방어(armor)를 반영해 피해를 준다 */
   private hit(e: Enemy, damage: number): void {
-    const armor = ENEMIES[e.kind].armor ?? 0;
+    const armor = (ENEMIES[e.kind].armor ?? 0) + e.armorBonus;
     e.hp -= armor ? Math.max(1, damage - armor) : damage;
   }
 
@@ -314,6 +387,7 @@ export class World {
       if (!this.isPath(p)) return fail('덩굴 타워는 길 위에만 지을 수 있어요');
       if (this.terrainAt(p) === 'tunnel') return fail('동굴 안에는 지을 수 없어요');
       if (this.towerAt(p)) return fail('이미 덫이 있어요');
+      if (this.isBarricade(p)) return fail('바리케이드가 있는 칸이에요');
       if (this.gold < TOWERS[kind].levels[0].cost) return fail('골드가 부족해요');
       return OK;
     }
@@ -371,7 +445,9 @@ export class World {
     this.round++;
     this.phase = 'wave';
     this.waveTime = 0;
-    this.spawnQueue = buildWave(this.chapter, this.round, this.lanes.length);
+    this.spawnQueue = buildWave(this.chapter, this.round, this.map.nests.length);
+    this.event = roundEvent(this.chapter, this.round);
+    if (this.event) this.emit(`사건 — ${ROUND_EVENTS[this.event].name}! ${ROUND_EVENTS[this.event].desc}`);
     return OK;
   }
 
@@ -382,7 +458,7 @@ export class World {
 
     while (this.spawnQueue.length && this.spawnQueue[0].at <= this.waveTime) {
       const s = this.spawnQueue.shift()!;
-      this.spawnEnemy(s.kind, s.lane);
+      this.spawnEnemy(s.kind, this.pickLane(s.lane), 0, undefined, s.elite);
     }
 
     this.moveEnemies(dt);
@@ -432,12 +508,12 @@ export class World {
     return w.hpScale * (1 + w.hpGrowth * (this.round - 1));
   }
 
-  private spawnEnemy(kind: EnemyKind, lane: number, dist = 0, scaleOverride?: number): void {
+  private spawnEnemy(kind: EnemyKind, lane: number, dist = 0, scaleOverride?: number, elite = false): void {
     const def = ENEMIES[kind];
     const scale = scaleOverride ?? (def.boss ? 1 : this.roundScale());
-    const hp = Math.round(def.hp * scale);
+    const hp = Math.round(def.hp * scale * (elite ? ELITE_HP : 1));
     const p = this.posAt(lane, dist);
-    this.enemies.push({ id: this.nextId++, kind, lane, hp, maxHp: hp, dist, x: p.x, y: p.y, slowFactor: 1, slowUntil: 0, wetUntil: 0, poisonDps: 0, poisonUntil: 0, scale });
+    this.enemies.push({ id: this.nextId++, kind, lane, hp, maxHp: hp, dist, x: p.x, y: p.y, slowFactor: 1, slowUntil: 0, wetUntil: 0, poisonDps: 0, poisonUntil: 0, elite, armorBonus: this.event === 'armored' && !def.boss ? ARMORED_BONUS : 0, scale });
     if (def.boss) {
       this.emit(`${def.name}이(가) 나타났다!`);
       if (def.lore) this.emit(def.lore);
@@ -446,6 +522,7 @@ export class World {
 
   private speedFactor(e: Enemy): number {
     let f = e.slowUntil > this.time ? e.slowFactor : 1;
+    if (this.event === 'rush' && !ENEMIES[e.kind].boss) f *= RUSH_SPEED;
     const tile = { x: Math.floor(e.x), y: Math.floor(e.y) };
     if (this.inBounds(tile) && this.isPath(tile)) {
       const t = this.terrainAt(tile);
@@ -618,7 +695,7 @@ export class World {
         continue;
       }
       const def = ENEMIES[e.kind];
-      const gold = def.gold;
+      const gold = def.gold * (e.elite ? 2 : 1);
       this.gold += gold;
       if (def.split) {
         // 쓰러진 자리에서 나뉜다(보스가 낳은 적은 이번 라운드 일반 적 체력)
@@ -633,6 +710,7 @@ export class World {
 
   private endRound(): void {
     this.projectiles = [];
+    this.event = null;
     if (this.round >= this.finalRound) {
       this.phase = 'won';
       return;

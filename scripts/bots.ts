@@ -104,7 +104,7 @@ function smartWeight(w: World, base: Map<string, number>): Map<string, number> {
   const next = w.round + 1;
   // 다음 보스(중간 보스를 넘기면 최종 보스)가 지나는 길
   const boss = w.chapter.bosses.find((b) => b.round >= next);
-  const bossTiles = new Set(boss ? (w.map.paths[boss.lane] ?? []).map(key) : []);
+  const bossTiles = new Set(boss ? w.map.routes.filter((r) => r.nest === boss.lane).flatMap((r) => r.path.map(key)) : []);
   const out = new Map<string, number>();
   for (const p of w.map.pathTiles) {
     const t = w.terrainAt(p);
@@ -113,6 +113,33 @@ function smartWeight(w: World, base: Map<string, number>): Map<string, number> {
     out.set(key(p), v);
   }
   return out;
+}
+
+/** 공략 봇: 바리케이드를 둘 수 있으면, 열린 길이 지은 타워에 가장 많이 덮이도록 갈래를 막는다 */
+function placeBarricade(w: World): void {
+  if (w.barricadeLimit() === 0) return;
+  for (const b of [...w.barricades]) w.toggleBarricade(b);
+  const covered = () => {
+    let sum = 0;
+    for (const l of w.lanes)
+      for (const p of l.pts)
+        for (const t of w.towers) if (Math.hypot(t.x + 0.5 - p.x, t.y + 0.5 - p.y) <= w.towerRange(t)) sum += 1;
+    return sum / Math.max(1, w.lanes.length);
+  };
+  let best: Point | null = null;
+  let bestV = covered();
+  const shared = new Set(w.map.pathTiles.filter((p) => w.map.routes.filter((r) => r.nest === 0).every((r) => r.path.some((q) => q.x === p.x && q.y === p.y))).map(key));
+  for (const p of w.map.pathTiles) {
+    if (shared.has(key(p))) continue;
+    if (!w.toggleBarricade(p).ok) continue;
+    const v = covered();
+    if (v > bestV) {
+      bestV = v;
+      best = p;
+    }
+    w.toggleBarricade(p);
+  }
+  if (best) w.toggleBarricade(best);
 }
 
 function buildPhase(bot: BotKind, w: World, baseWeight: Map<string, number>): void {
@@ -170,9 +197,10 @@ export function play(ch: Chapter, bot: BotKind): { won: boolean; round: number; 
   const boss: string[] = [];
   // 여러 둥지의 길이 겹치는 칸은 그만큼 가치가 크다
   const weight = new Map<string, number>();
-  for (const path of w.map.paths) for (const p of path) weight.set(key(p), (weight.get(key(p)) ?? 0) + 1);
+  for (const { path } of w.map.routes) for (const p of path) weight.set(key(p), (weight.get(key(p)) ?? 0) + 1);
   while (w.phase === 'build') {
     buildPhase(bot, w, weight);
+    if (bot === 'smart') placeBarricade(w);
     w.startRound();
     const hpBefore = w.campHp;
     let t = 0;
