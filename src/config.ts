@@ -371,7 +371,7 @@ export const CHAPTERS: Chapter[] = [
       firstInterval: 1.2,
       intervalStep: 0.07,
       minInterval: 0.45,
-      hpScale: 0.83,
+      hpScale: 1.0,
       hpGrowth: 0.6,
     },
     bosses: [
@@ -828,15 +828,13 @@ export const CHAPTERS: Chapter[] = [
 export const BASE_TOWER: TowerKind = 'arrow';
 
 // ---------- 공격 범위 모양(2026-11-29 컨셉 방향 23차, 1챕터 시험) ----------
-// 명일방주처럼 타워마다 공격 범위가 칸 모양으로 정해진다. 좌표는 타워가 오른쪽(→)을 볼 때의 칸 차이(dx 앞, dy 옆).
+// 타워마다 공격 범위가 칸 모양으로 정해진다. 좌표는 타워 칸 기준 칸 차이.
+// 2026-11-30: 방향(아처 직선 띠, R로 돌리기)은 지금 맵 구조(넓은 들판·자주 꺾이는 길)에 맞지 않아 뺐다.
+// 아처는 원형 사거리로 돌아가고, 방향 없는 서리 둘레 모양만 남는다.
 export interface Offset {
   dx: number;
   dy: number;
 }
-/** 방향: 0 오른쪽, 1 아래, 2 왼쪽, 3 위 */
-export const DIR_NAMES = ['→', '↓', '←', '↑'];
-/** 방향을 고르는 타워인지(모양이 앞쪽으로 뻗는다) */
-export const DIRECTIONAL: TowerKind[] = ['arrow'];
 
 const rect = (x0: number, x1: number, y0: number, y1: number): Offset[] => {
   const out: Offset[] = [];
@@ -844,13 +842,8 @@ const rect = (x0: number, x1: number, y0: number, y1: number): Offset[] => {
   return out;
 };
 
-/** 타워 모양(자기 칸 포함). hill이면 언덕 보너스(아처는 한 칸 더 길게, 서리는 한 겹 더) */
+/** 타워 모양(자기 칸 포함). hill이면 언덕 보너스(서리는 한 겹 더) */
 export function shapeOf(kind: TowerKind, level: number, hill = false): Offset[] | null {
-  if (kind === 'arrow') {
-    // 앞으로 3칸 폭의 띠: 길이 4/5/6, 영웅 7
-    const len = [4, 5, 6, 7][Math.min(level, 4) - 1] + (hill ? 1 : 0);
-    return rect(1, len, -1, 1);
-  }
   if (kind === 'frost') {
     // 둘레: 3×3, 3×3+십자 끝, 5×5에서 모서리 뺀 것, 영웅 5×5
     const r = level >= 3 ? 2 : 1;
@@ -862,14 +855,11 @@ export function shapeOf(kind: TowerKind, level: number, hill = false): Offset[] 
   return null;
 }
 
-/** 방향을 반영한 모양 칸(맵 좌표) */
-export function shapeTiles(kind: TowerKind, level: number, x: number, y: number, dir: number, hill = false): Offset[] | null {
+/** 모양 칸(맵 좌표) */
+export function shapeTiles(kind: TowerKind, level: number, x: number, y: number, hill = false): Offset[] | null {
   const sh = shapeOf(kind, level, hill);
   if (!sh) return null;
-  return sh.map(({ dx, dy }) => {
-    const [rx, ry] = dir === 0 ? [dx, dy] : dir === 1 ? [-dy, dx] : dir === 2 ? [-dx, -dy] : [dy, -dx];
-    return { dx: x + rx, dy: y + ry };
-  });
+  return sh.map(({ dx, dy }) => ({ dx: x + dx, dy: y + dy }));
 }
 
 // ---------- 라운드 사건(2026-11-29 컨셉 방향 20차) ----------

@@ -3,8 +3,6 @@
 // UI는 매 프레임 새로 그리는 방식(즉시 모드)이다. 글자·아이콘은 재사용 풀에서 꺼내 쓴다.
 import Phaser from 'phaser';
 import {
-  DIR_NAMES,
-  DIRECTIONAL,
   ROUND_EVENTS,
   roundEvent,
   CHAPTERS,
@@ -315,8 +313,6 @@ export class GameScene extends Phaser.Scene {
   private world!: World;
   private chapterIndex = 0;
   private mode: Mode = { kind: 'none' };
-  /** 칸 모양 범위 타워를 놓을 때 볼 방향(R로 돌린다) */
-  private placeDir = 0;
   private selectedTower: number | null = null;
   private hover: Point | null = null;
   private pointer = { x: 0, y: 0 };
@@ -498,7 +494,7 @@ export class GameScene extends Phaser.Scene {
     if (!tile) return;
     const m = this.mode;
     if (m.kind === 'tower') {
-      const res = w.placeTower(m.tower, tile, this.placeDir);
+      const res = w.placeTower(m.tower, tile);
       if (!res.ok && res.reason) this.pushMessage(res.reason, 'warn');
     } else {
       const t = w.towerAt(tile);
@@ -519,19 +515,6 @@ export class GameScene extends Phaser.Scene {
     const same = JSON.stringify(mode) === JSON.stringify(this.mode);
     this.mode = same ? { kind: 'none' } : mode;
     this.selectedTower = null;
-  }
-
-  /** R: 놓을 방향을 돌리거나, 고른 타워의 방향을 돌린다(칸 모양 범위 타워만) */
-  private rotate(): void {
-    const w = this.world;
-    if (this.mode.kind === 'tower') {
-      if (DIRECTIONAL.includes(this.mode.tower) && w.usesShape(this.mode.tower)) this.placeDir = (this.placeDir + 1) % 4;
-      return;
-    }
-    const t = w.towers.find((x) => x.id === this.selectedTower);
-    if (!t || !DIRECTIONAL.includes(t.kind) || !w.usesShape(t.kind)) return;
-    const res = w.rotateTower(t.id);
-    if (!res.ok && res.reason) this.pushMessage(res.reason, 'warn');
   }
 
   private upgradeSelected(): void {
@@ -606,9 +589,6 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'KeyU':
         this.upgradeSelected();
-        break;
-      case 'KeyR':
-        this.rotate();
         break;
       case 'KeyS':
         this.sellSelected();
@@ -1525,7 +1505,6 @@ export class GameScene extends Phaser.Scene {
         g.strokeEllipse(tw.x * TILE + TILE / 2, TOP + tw.y * TILE + TILE - 6, 38, 12);
       }
       if (!pixel) this.drawTower(g, tw);
-      if (DIRECTIONAL.includes(tw.kind) && w.usesShape(tw.kind)) this.drawDirArrow(g, tw.x, tw.y, tw.dir ?? 0, 0.85);
       if (tw.id === this.selectedTower) {
         const px = tw.x * TILE;
         const py = TOP + tw.y * TILE;
@@ -1718,10 +1697,9 @@ export class GameScene extends Phaser.Scene {
           .setPosition(MAP_X + px + TILE / 2, py + TILE)
           .setVisible(ok);
       }
-      const shape = w.shapeOfTower({ kind, level: 1, x: h.x, y: h.y, dir: this.placeDir });
+      const shape = w.shapeOfTower({ kind, level: 1, x: h.x, y: h.y });
       if (shape) {
         this.drawShape(g, shape, ok ? 0x6ad86a : 0xe8506a, 0.3);
-        if (DIRECTIONAL.includes(kind)) this.drawDirArrow(g, h.x, h.y, this.placeDir);
       } else {
         g.lineStyle(2, ok ? 0x2e7d32 : 0xb23a1f, 0.6);
         g.strokeCircle(px + TILE / 2, py + TILE / 2, w.rangeAt(kind, 1, h) * TILE);
@@ -1742,18 +1720,6 @@ export class GameScene extends Phaser.Scene {
       g.fillStyle(color, alpha * (onPath ? 1.6 : 0.7)).fillRect(q.x * TILE + 2, TOP + q.y * TILE + 2, TILE - 4, TILE - 4);
       g.lineStyle(1, color, Math.min(1, alpha * 3)).strokeRect(q.x * TILE + 2, TOP + q.y * TILE + 2, TILE - 4, TILE - 4);
     }
-  }
-
-  /** 방향 화살표(타워 발밑) */
-  private drawDirArrow(g: Phaser.GameObjects.Graphics, x: number, y: number, dir: number, alpha = 1): void {
-    const cx = x * TILE + TILE / 2;
-    const cy = TOP + y * TILE + TILE / 2;
-    const [ux, uy] = [[1, 0], [0, 1], [-1, 0], [0, -1]][dir];
-    const tip = { x: cx + ux * TILE * 0.62, y: cy + uy * TILE * 0.62 };
-    const b1 = { x: cx + ux * TILE * 0.38 - uy * 8, y: cy + uy * TILE * 0.38 + ux * 8 };
-    const b2 = { x: cx + ux * TILE * 0.38 + uy * 8, y: cy + uy * TILE * 0.38 - ux * 8 };
-    g.fillStyle(0x2a1e2e, alpha).fillTriangle(tip.x + ux * 2, tip.y + uy * 2, b1.x - uy * 2, b1.y + ux * 2, b2.x + uy * 2, b2.y - ux * 2);
-    g.fillStyle(0xffe07a, alpha).fillTriangle(tip.x, tip.y, b1.x, b1.y, b2.x, b2.y);
   }
 
   private drawEnemy(g: Phaser.GameObjects.Graphics, kind: EnemyKind, x: number, y: number, t: number): void {
@@ -2352,7 +2318,7 @@ export class GameScene extends Phaser.Scene {
     g.fillStyle(UI.panel, 1).fillRect(0, y0 + 3, WIDTH, HEIGHT - y0 - 3);
 
     // 왼쪽: 조작 안내
-    this.label(16, y0 + 14, w.chapter.shapes ? 'R 방향 돌리기 · U 강화\nS 판매 · F 배속\nEsc 취소 · M 메뉴' : 'U 강화 · S 판매\nF 배속 · P 정지\nEsc 취소 · M 메뉴', { color: UI.faint });
+    this.label(16, y0 + 14, 'U 강화 · S 판매\nF 배속 · P 정지\nEsc 취소 · M 메뉴', { color: UI.faint });
 
     // 가운데: 타워 카드
     const kinds = w.chapterTowers();
@@ -2436,7 +2402,7 @@ export class GameScene extends Phaser.Scene {
     }
     const ground = w.terrainAt(sel);
     const shaped = w.usesShape(sel.kind);
-    if (shaped) lines.push(DIRECTIONAL.includes(sel.kind) ? `범위: 앞쪽 띠 · 방향 ${DIR_NAMES[sel.dir ?? 0]} (R로 돌리기)` : '범위: 둘레 칸');
+    if (shaped) lines.push('범위: 둘레 칸');
     if (ground === 'hill') lines.push(shaped ? '언덕: 범위 한 칸 더' : `언덕: 사거리 +${HILL_RANGE_BONUS}`);
     if (ground === 'crystal') lines.push(`수정 밭: 피해 +${Math.round(CRYSTAL_DAMAGE_BONUS * 100)}%`);
     if (ground === 'pedestal') lines.push(`받침돌: 사거리 +${PEDESTAL_RANGE_BONUS}, 피해 +${Math.round(PEDESTAL_DAMAGE_BONUS * 100)}%`);

@@ -49,8 +49,6 @@ export interface Tower {
   x: number;
   y: number;
   level: number; // 1~MAX_LEVEL, 영웅이면 HERO_LEVEL
-  /** 보는 방향(0 →, 1 ↓, 2 ←, 3 ↑). 모양 범위 타워만 쓴다 */
-  dir?: number;
   cooldown: number;
   invested: number;
 }
@@ -364,12 +362,12 @@ export class World {
     return OK;
   }
 
-  placeTower(kind: TowerKind, p: Point, dir = 0): Result {
+  placeTower(kind: TowerKind, p: Point): Result {
     const c = this.checkTower(kind, p);
     if (!c.ok) return c;
     const cost = TOWERS[kind].levels[0].cost;
     this.gold -= cost;
-    this.towers.push({ id: this.nextId++, kind, x: p.x, y: p.y, level: 1, cooldown: 0, invested: cost, dir: dir % 4 });
+    this.towers.push({ id: this.nextId++, kind, x: p.x, y: p.y, level: 1, cooldown: 0, invested: cost });
     return OK;
   }
 
@@ -377,24 +375,15 @@ export class World {
 
   /** 이 타워가 칸 모양 범위를 쓰는지 */
   usesShape(kind: TowerKind): boolean {
-    return !!this.chapter.shapes && shapeTiles(kind, 1, 0, 0, 0) !== null;
+    return !!this.chapter.shapes && shapeTiles(kind, 1, 0, 0) !== null;
   }
 
   /** 타워 모양 칸(맵 좌표). 원형 사거리 타워면 null */
-  shapeOfTower(t: Pick<Tower, 'kind' | 'level' | 'x' | 'y' | 'dir'>): Point[] | null {
+  shapeOfTower(t: Pick<Tower, 'kind' | 'level' | 'x' | 'y'>): Point[] | null {
     if (!this.usesShape(t.kind)) return null;
     const hill = this.inBounds(t) && this.terrainAt(t) === 'hill';
-    const tiles = shapeTiles(t.kind, t.level, t.x, t.y, t.dir ?? 0, hill);
+    const tiles = shapeTiles(t.kind, t.level, t.x, t.y, hill);
     return tiles ? tiles.map((o) => ({ x: o.dx, y: o.dy })).filter((q) => this.inBounds(q)) : null;
-  }
-
-  /** 전투 전에 타워 방향을 돌린다 */
-  rotateTower(id: number): Result {
-    const t = this.towers.find((x) => x.id === id);
-    if (!t) return fail('타워가 없어요');
-    if (this.phase !== 'build') return fail('방향은 전투 전에만 돌릴 수 있어요');
-    t.dir = ((t.dir ?? 0) + 1) % 4;
-    return OK;
   }
 
   upgradeTower(id: number): Result {
