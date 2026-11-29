@@ -37,7 +37,7 @@ export const SCORCH_DPS = 12;
 
 // ---------- 타워와 강화 ----------
 
-export type TowerKind = 'arrow' | 'frost' | 'oven' | 'drum' | 'vine' | 'catapult';
+export type TowerKind = 'arrow' | 'frost' | 'oven' | 'drum' | 'vine' | 'catapult' | 'storm' | 'poison';
 export interface TowerLevel {
   /** 이 단계로 올리는 비용(1단계는 건설 비용) */
   cost: number;
@@ -52,6 +52,11 @@ export interface TowerLevel {
   minRange?: number;
   /** 한 번에 쏘는 화살 수(영웅). 서로 다른 적을 노린다 */
   shots?: number;
+  /** 번개 타워: 첫 적을 맞힌 뒤 가까운 적에게 몇 번 더 튀는지(튈 때마다 피해 ×0.8) */
+  chain?: number;
+  /** 독 타워: 사거리 안 적에게 거는 독(초당 피해, 방어 무시)과 지속 시간 */
+  dot?: number;
+  dotTime?: number;
 }
 export interface TowerDef {
   name: string;
@@ -82,6 +87,7 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
       { cost: 55, damage: 7, range: 2.3, cooldown: 1.0, splash: 0, slow: 0.45 },
       { cost: 90, damage: 11, range: 2.6, cooldown: 0.9, splash: 0, slow: 0.35 },
     ],
+    hero: { name: '영웅 서리 타워', level: { cost: 200, damage: 18, range: 3.2, cooldown: 0.8, splash: 0, slow: 0.25 } },
   },
   oven: {
     name: '화염 타워',
@@ -91,6 +97,7 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
       { cost: 75, damage: 48, range: 3.2, cooldown: 2.1, splash: 1.1 },
       { cost: 120, damage: 72, range: 3.4, cooldown: 2.0, splash: 1.25 },
     ],
+    hero: { name: '영웅 화염 타워', level: { cost: 240, damage: 120, range: 3.8, cooldown: 1.8, splash: 1.6 } },
   },
   drum: {
     name: '북 타워',
@@ -100,6 +107,7 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
       { cost: 60, damage: 0, range: 1.5, cooldown: 0, splash: 0, buff: 0.4 },
       { cost: 100, damage: 0, range: 2.1, cooldown: 0, splash: 0, buff: 0.5 },
     ],
+    hero: { name: '영웅 북 타워', level: { cost: 200, damage: 0, range: 2.6, cooldown: 0, splash: 0, buff: 0.75 } },
   },
   // 덩굴 타워: 길 칸 위에만 짓는다. 그 칸을 지나는 적을 찌르고 느리게 한다
   vine: {
@@ -111,6 +119,7 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
       { cost: 50, damage: 12, range: 0.7, cooldown: 0.4, splash: 0, slow: 0.5 },
       { cost: 90, damage: 18, range: 1.2, cooldown: 0.4, splash: 0, slow: 0.45 },
     ],
+    hero: { name: '영웅 덩굴 타워', level: { cost: 180, damage: 30, range: 1.6, cooldown: 0.35, splash: 0, slow: 0.35 } },
   },
   // 투석 타워: 아주 멀리 넓게 맞히지만 가까운 적은 못 맞힌다
   catapult: {
@@ -121,6 +130,29 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
       { cost: 80, damage: 85, range: 5.5, cooldown: 2.8, splash: 1.3, minRange: 2.0 },
       { cost: 130, damage: 125, range: 6.0, cooldown: 2.6, splash: 1.4, minRange: 2.0 },
     ],
+    hero: { name: '영웅 투석 타워', level: { cost: 260, damage: 200, range: 6.8, cooldown: 2.4, splash: 1.7, minRange: 2.0 } },
+  },
+  // 번개 타워(2026-11-29 컨셉 방향 19차): 번개가 가까운 적에게 튄다. 날개 달린 적도 맞힌다 → 길이 합쳐져 적이 뭉치는 곳
+  storm: {
+    name: '번개 타워',
+    projectileSpeed: 0,
+    levels: [
+      { cost: 90, damage: 18, range: 2.6, cooldown: 1.3, splash: 0, chain: 2 },
+      { cost: 70, damage: 28, range: 2.8, cooldown: 1.2, splash: 0, chain: 3 },
+      { cost: 110, damage: 42, range: 3.0, cooldown: 1.1, splash: 0, chain: 4 },
+    ],
+    hero: { name: '영웅 번개 타워', level: { cost: 240, damage: 60, range: 3.3, cooldown: 0.9, splash: 0, chain: 6 } },
+  },
+  // 독 타워(19차): 사거리 안 적에게 독을 건다. 독은 방어를 무시한다 → 적이 오래 머무는 긴 길가. 땅 위 적만
+  poison: {
+    name: '독 타워',
+    projectileSpeed: 0,
+    levels: [
+      { cost: 80, damage: 0, range: 1.8, cooldown: 1.5, splash: 0, dot: 10, dotTime: 3 },
+      { cost: 60, damage: 0, range: 2.0, cooldown: 1.5, splash: 0, dot: 16, dotTime: 3 },
+      { cost: 100, damage: 0, range: 2.3, cooldown: 1.4, splash: 0, dot: 24, dotTime: 3 },
+    ],
+    hero: { name: '영웅 독 타워', level: { cost: 230, damage: 0, range: 2.8, cooldown: 1.2, splash: 0, dot: 40, dotTime: 3.5 } },
   },
 };
 export const MAX_LEVEL = 3;
@@ -166,7 +198,7 @@ export interface EnemyDef {
   split?: { kind: EnemyKind; count: number };
   /** 주변 적의 체력을 초마다 최대 체력의 일부만큼 채운다 */
   healAura?: { radius: number; perSec: number };
-  /** 하늘을 난다: 화염 타워·투석 타워·덩굴 타워는 맞히지 못한다(아처 타워·서리 타워만) */
+  /** 하늘을 난다: 화염·투석·덩굴·독 타워는 맞히지 못한다(아처·서리·번개 타워만) */
   flying?: boolean;
   /** cycle초마다 hidden초 동안 땅속에 숨어 공격받지 않는다(덩굴 타워만 찌른다) */
   burrow?: { cycle: number; hidden: number };
@@ -177,7 +209,7 @@ export interface EnemyDef {
   lore?: string;
 }
 /** 지상 공격만 하는 타워(날개 달린 적을 못 맞힌다) */
-export const GROUND_ONLY: TowerKind[] = ['oven', 'catapult', 'vine'];
+export const GROUND_ONLY: TowerKind[] = ['oven', 'catapult', 'vine', 'poison'];
 
 /** 적 특성 짧은 표시(오른쪽 적 목록) */
 export function enemyTraits(def: EnemyDef): string[] {
@@ -580,6 +612,7 @@ export const CHAPTERS: Chapter[] = [
       { id: 'bard', afterRound: 2, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '북 타워', text: '북 타워를 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
       { id: 'gardener', afterRound: 3, name: '정원사', unlock: { tower: 'vine' }, short: '덩굴 타워', text: '덩굴 타워를 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
       { id: 'mason', afterRound: 3, name: '늙은 석공', unlock: { tower: 'catapult' }, short: '투석 타워', text: '투석 타워를 지을 수 있다 (아주 멀리, 가까운 적은 못 맞힘)', line: '돌은 멀리 던질수록 좋지.' },
+      { id: 'stormcaller', afterRound: 4, name: '번개 술사', unlock: { tower: 'storm' }, short: '번개 타워', text: '번개 타워를 지을 수 있다 (가까운 적에게 번개가 튄다, 날개 적도)', line: '찌릿찌릿! 뭉쳐 있으면 한 번에 지져 줄게.' },
     ],
   },
   {
@@ -629,6 +662,8 @@ export const CHAPTERS: Chapter[] = [
       { id: 'bard', afterRound: 2, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '북 타워', text: '북 타워를 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
       { id: 'gardener', afterRound: 3, name: '정원사', unlock: { tower: 'vine' }, short: '덩굴 타워', text: '덩굴 타워를 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
       { id: 'mason', afterRound: 3, name: '늙은 석공', unlock: { tower: 'catapult' }, short: '투석 타워', text: '투석 타워를 지을 수 있다 (아주 멀리, 가까운 적은 못 맞힘)', line: '돌은 멀리 던질수록 좋지.' },
+      { id: 'stormcaller', afterRound: 3, name: '번개 술사', unlock: { tower: 'storm' }, short: '번개 타워', text: '번개 타워를 지을 수 있다 (가까운 적에게 번개가 튄다, 날개 적도)', line: '찌릿찌릿! 뭉쳐 있으면 한 번에 지져 줄게.' },
+      { id: 'herbalist', afterRound: 4, name: '약초 마녀', unlock: { tower: 'poison' }, short: '독 타워', text: '독 타워를 지을 수 있다 (방어를 무시하는 독)', line: '딱딱한 껍질도 독은 못 막지. 후후.' },
     ],
   },
   {
@@ -678,6 +713,8 @@ export const CHAPTERS: Chapter[] = [
       { id: 'bard', afterRound: 2, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '북 타워', text: '북 타워를 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
       { id: 'gardener', afterRound: 3, name: '정원사', unlock: { tower: 'vine' }, short: '덩굴 타워', text: '덩굴 타워를 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
       { id: 'mason', afterRound: 3, name: '늙은 석공', unlock: { tower: 'catapult' }, short: '투석 타워', text: '투석 타워를 지을 수 있다 (아주 멀리, 가까운 적은 못 맞힘)', line: '돌은 멀리 던질수록 좋지.' },
+      { id: 'stormcaller', afterRound: 3, name: '번개 술사', unlock: { tower: 'storm' }, short: '번개 타워', text: '번개 타워를 지을 수 있다 (가까운 적에게 번개가 튄다, 날개 적도)', line: '찌릿찌릿! 뭉쳐 있으면 한 번에 지져 줄게.' },
+      { id: 'herbalist', afterRound: 4, name: '약초 마녀', unlock: { tower: 'poison' }, short: '독 타워', text: '독 타워를 지을 수 있다 (방어를 무시하는 독)', line: '딱딱한 껍질도 독은 못 막지. 후후.' },
     ],
   },
   {
@@ -727,6 +764,8 @@ export const CHAPTERS: Chapter[] = [
       { id: 'bard', afterRound: 2, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '북 타워', text: '북 타워를 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
       { id: 'gardener', afterRound: 3, name: '정원사', unlock: { tower: 'vine' }, short: '덩굴 타워', text: '덩굴 타워를 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
       { id: 'mason', afterRound: 3, name: '늙은 석공', unlock: { tower: 'catapult' }, short: '투석 타워', text: '투석 타워를 지을 수 있다 (아주 멀리, 가까운 적은 못 맞힘)', line: '돌은 멀리 던질수록 좋지.' },
+      { id: 'stormcaller', afterRound: 3, name: '번개 술사', unlock: { tower: 'storm' }, short: '번개 타워', text: '번개 타워를 지을 수 있다 (가까운 적에게 번개가 튄다, 날개 적도)', line: '찌릿찌릿! 뭉쳐 있으면 한 번에 지져 줄게.' },
+      { id: 'herbalist', afterRound: 4, name: '약초 마녀', unlock: { tower: 'poison' }, short: '독 타워', text: '독 타워를 지을 수 있다 (방어를 무시하는 독)', line: '딱딱한 껍질도 독은 못 막지. 후후.' },
     ],
   },
   {
@@ -776,6 +815,8 @@ export const CHAPTERS: Chapter[] = [
       { id: 'bard', afterRound: 2, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '북 타워', text: '북 타워를 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
       { id: 'gardener', afterRound: 3, name: '정원사', unlock: { tower: 'vine' }, short: '덩굴 타워', text: '덩굴 타워를 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
       { id: 'mason', afterRound: 3, name: '늙은 석공', unlock: { tower: 'catapult' }, short: '투석 타워', text: '투석 타워를 지을 수 있다 (아주 멀리, 가까운 적은 못 맞힘)', line: '돌은 멀리 던질수록 좋지.' },
+      { id: 'stormcaller', afterRound: 3, name: '번개 술사', unlock: { tower: 'storm' }, short: '번개 타워', text: '번개 타워를 지을 수 있다 (가까운 적에게 번개가 튄다, 날개 적도)', line: '찌릿찌릿! 뭉쳐 있으면 한 번에 지져 줄게.' },
+      { id: 'herbalist', afterRound: 4, name: '약초 마녀', unlock: { tower: 'poison' }, short: '독 타워', text: '독 타워를 지을 수 있다 (방어를 무시하는 독)', line: '딱딱한 껍질도 독은 못 막지. 후후.' },
     ],
   },
 ];

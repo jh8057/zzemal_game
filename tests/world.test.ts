@@ -58,9 +58,9 @@ describe('맵과 데이터', () => {
     expect(new World(CH5).chapterTowers()).toEqual(['arrow', 'frost', 'oven', 'drum', 'vine', 'catapult']);
   });
 
-  it('챕터는 10개이고, 타워 종류는 5챕터까지 하나씩 늘어난 뒤 6종으로 유지된다', () => {
+  it('챕터는 10개이고, 타워 종류는 7챕터까지 하나씩 늘어 8종이 된다(19차)', () => {
     expect(CHAPTERS).toHaveLength(10);
-    CHAPTERS.forEach((ch, i) => expect(new World(ch).chapterTowers()).toHaveLength(Math.min(i + 2, 6)));
+    CHAPTERS.forEach((ch, i) => expect(new World(ch).chapterTowers()).toHaveLength(Math.min(i + 2, 8)));
   });
 
   it('6~10챕터는 각각 새 특별한 적이 나온다', () => {
@@ -592,5 +592,43 @@ describe('영웅(2026-11-29 컨셉 방향 18차)', () => {
     for (const e of w.enemies) e.hp = e.maxHp = 1e6;
     w.step(1 / 60);
     expect(new Set(w.projectiles.map((p) => p.targetId)).size).toBe(2);
+  });
+});
+
+describe('번개·독 타워와 모든 타워의 영웅(2026-11-29 컨셉 방향 19차)', () => {
+  const CH7 = CHAPTERS[6];
+  const setup = (kind: 'storm' | 'poison', enemies: [string, number][]) => {
+    const w = new World(CH7);
+    w.gold = 5000;
+    w.companions = CH7.companions.map((c) => c.id);
+    const path = w.map.paths[0];
+    const mid = path[Math.floor(path.length / 2)];
+    const spot = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, -1]].map(([dx, dy]) => ({ x: mid.x + dx, y: mid.y + dy })).find((p) => w.placeTower(kind, p).ok);
+    expect(spot).toBeTruthy();
+    w.phase = 'wave';
+    const idx = path.indexOf(mid);
+    const spawn = (w as unknown as { spawnEnemy: (k: string, l: number, d: number) => void }).spawnEnemy.bind(w);
+    for (const [k, off] of enemies) spawn(k, 0, idx + 1 + off);
+    for (const e of w.enemies) e.hp = e.maxHp = 1e6;
+    return w;
+  };
+
+  it('번개는 가까운 적에게 튄다', () => {
+    const w = setup('storm', [['mushroom', 0], ['mushroom', 0.5], ['mushroom', 1.0]]);
+    w.step(1 / 60);
+    const hit = w.enemies.filter((e) => e.hp < 1e6).length;
+    expect(hit).toBe(3);
+  });
+
+  it('독은 단단함(방어)을 무시한다', () => {
+    const w = setup('poison', [['hedgehog', 0]]);
+    for (let i = 0; i < 60; i++) w.step(1 / 60);
+    const lost = 1e6 - w.enemies[0].hp;
+    // 1단계 독 초당 10: 1초면 방어 4와 상관없이 거의 10이 깎인다
+    expect(lost).toBeGreaterThan(8);
+  });
+
+  it('모든 타워에 영웅이 있다', () => {
+    for (const def of Object.values(TOWERS)) expect(def.hero).toBeTruthy();
   });
 });

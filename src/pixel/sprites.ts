@@ -224,6 +224,62 @@ export function heroArcherTower(): Pix {
   return p;
 }
 
+/** 번개 타워: 돌 기둥에 구리 코일, 꼭대기에 번개 구슬(단계마다 하늘색 → 노랑 → 보라) */
+export function stormTower(lv: number): Pix {
+  const p = new Pix(16, 22);
+  p.rect(4, 17, 8, 3, STONE).rect(4, 19, 8, 1, STONE_D).set(6, 17, STONE_L);
+  p.rect(6, 8, 4, 9, '#8a8496').rect(6, 8, 1, 9, '#b4aec2').rect(9, 8, 1, 9, '#5e586c');
+  for (let y = 10; y < 17; y += 2) p.rect(5, y, 6, 1, '#c87a3a');
+  p.rect(7, 5, 2, 3, '#c87a3a');
+  const orb = lv === 1 ? '#7ad8ff' : lv === 2 ? '#ffe066' : '#c8a8ff';
+  const orbL = lv === 1 ? '#e0f8ff' : lv === 2 ? '#fff8c8' : '#f0e8ff';
+  const r = 2.6 + (lv - 1) * 0.5;
+  p.disc(8, 3.6, r, orb).disc(7.4, 3, r * 0.45, orbL);
+  // 튀는 번개 조각
+  p.set(3, 2, orbL).set(2, 3, orb).set(13, 1, orbL).set(14, 2, orb);
+  if (lv >= 2) p.set(2, 6, orb).set(13, 6, orb);
+  if (lv >= 3) p.rect(5, 16, 6, 1, GOLD_D);
+  p.outline(OUT);
+  pips(p, lv, 21);
+  return p;
+}
+
+/** 독 타워: 돌 화덕 위 커다란 가마솥, 초록 독이 보글보글(단계마다 솥이 커지고 금테) */
+export function poisonTower(lv: number): Pix {
+  const p = new Pix(16, 22);
+  p.rect(3, 17, 10, 3, STONE).rect(3, 19, 10, 1, STONE_D);
+  p.rect(5, 16, 2, 1, '#ff8a3a').rect(9, 16, 2, 1, '#ffd27a');
+  const pot = lv === 3 ? '#3a3448' : '#4a4458';
+  const w = 5 + (lv - 1) * 0.4;
+  p.ellipse(8, 12.5, w, 4, pot).rect(8 - w, 10, w * 2, 2, pot);
+  p.rect(8 - w - 0.5, 9, w * 2 + 1, 1.5, lv >= 3 ? GOLD : '#6a6478');
+  p.ellipse(8, 9.6, w - 0.8, 1, '#7ad84a');
+  // 거품
+  p.disc(6, 7.4, 1, '#9ae86a').disc(10, 6.2, 1.3, '#7ad84a').disc(8, 4.4, 0.9, '#b4f08a');
+  if (lv >= 2) p.disc(5, 3.2, 0.8, '#9ae86a');
+  if (lv >= 3) p.disc(11, 2.4, 0.9, '#b4f08a');
+  p.outline(OUT);
+  pips(p, lv, 21);
+  return p;
+}
+
+/** 영웅 타워(4단계): 3단계 그림 위에 금 왕관을 씌우고 금빛 반짝이를 두른다(아처는 따로 그린 그림) */
+export function heroize(base: Pix): Pix {
+  const add = 5;
+  const p = new Pix(base.lw, base.lh + add);
+  const off = p.h - base.h;
+  for (let y = 0; y < base.h; y++) for (let x = 0; x < base.w; x++) p.px[(y + off) * p.w + x] = base.px[y * base.w + x];
+  const cx = base.lw / 2;
+  // 왕관
+  p.rect(cx - 3, 2, 6, 2, GOLD).rect(cx - 3, 3, 6, 1, GOLD_D);
+  p.set(cx - 3, 1, GOLD).set(cx - 0.5, 0.5, GOLD).set(cx + 2, 1, GOLD);
+  p.set(cx - 0.5, 2, '#e8506a').set(cx - 2.5, 2, '#5ab4f0').set(cx + 1.5, 2, '#5ab4f0');
+  // 금빛 반짝이
+  p.set(1, 7, '#fff4a8').set(base.lw - 2, 9, '#fff4a8').set(1.5, base.lh - 2, '#ffe066');
+  p.outline(OUT);
+  return p;
+}
+
 export function frostTower(lv: number): Pix {
   const p = new Pix(16, 22);
   p.rect(4, 17, 8, 3, STONE).rect(4, 19, 8, 1, STONE_D).set(6, 17, STONE_L);
@@ -1034,6 +1090,8 @@ const TOWER_MAKERS: Record<string, (lv: number) => Pix> = {
   drum: drumTower,
   vine: vineTower,
   catapult: catapultTower,
+  storm: stormTower,
+  poison: poisonTower,
 };
 const ENEMY_MAKERS: Record<string, (f: number) => Pix> = {
   mushroom,
@@ -1074,7 +1132,7 @@ export function buildStyleSprites(style: PixelStyle): [string, HTMLCanvasElement
   Pix.unit = unit;
   const out: [string, HTMLCanvasElement][] = [];
   for (const [kind, make] of Object.entries(TOWER_MAKERS)) for (const lv of [1, 2, 3]) out.push([`${prefix}-${kind}-${lv}`, stylize(make(lv), style).toCanvas()]);
-  out.push([`${prefix}-arrow-4`, stylize(heroArcherTower(), style).toCanvas()]);
+  for (const [kind, make] of Object.entries(TOWER_MAKERS)) out.push([`${prefix}-${kind}-4`, stylize(kind === 'arrow' ? heroArcherTower() : heroize(make(3)), style).toCanvas()]);
   for (const [kind, make] of Object.entries(ENEMY_MAKERS)) for (const f of [0, 1, 2, 3]) out.push([`${prefix}-${kind}-${f}`, stylize(make(f), style).toCanvas()]);
   out.push([`${prefix}-raft`, stylize(raft(), style).toCanvas()]);
   for (const id of Object.keys(HERALDS).map(Number)) for (const f of [0, 1, 2, 3]) out.push([`${prefix}-herald-${id}-${f}`, heraldCanvas(id, f)]);

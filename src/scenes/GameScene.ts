@@ -47,7 +47,9 @@ import { ENEMY_COLOR, ENEMY_MOTION, ICON_SPRITES, STYLES, buildStyleSprites, typ
 type Mode = { kind: 'none' } | { kind: 'tower'; tower: TowerKind };
 
 interface Effect {
-  kind: 'explosion' | 'pulse' | 'poof';
+  kind: 'explosion' | 'pulse' | 'poof' | 'bolt' | 'cloud';
+  /** bolt: 번개가 지나간 점들(타일 좌표) */
+  points?: { x: number; y: number }[];
   /** poof: 쓰러질 때 튀는 픽셀 파편 */
   bits?: { vx: number; vy: number; size: number }[];
   color?: number;
@@ -108,6 +110,8 @@ const GLASS: Record<TowerKind, number> = {
   drum: 0x8a3ac8,
   vine: 0x2f9a4a,
   catapult: 0x5a6a8a,
+  storm: 0xd8b42a,
+  poison: 0x5aa83a,
 };
 
 // 동화풍 파스텔 색
@@ -566,7 +570,7 @@ export class GameScene extends Phaser.Scene {
       else if (w.phase === 'won' || w.phase === 'lost') this.afterEnd();
       return;
     }
-    const digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].indexOf(e.code);
+    const digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'].indexOf(e.code);
     if (digit >= 0) {
       const kind = w.chapterTowers()[digit];
       if (kind) this.toggleMode({ kind: 'tower', tower: kind });
@@ -633,6 +637,12 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'pulse':
           this.effects.push({ kind: 'pulse', x: ev.x, y: ev.y, radius: ev.radius, life: 0.35, max: 0.35 });
+          break;
+        case 'bolt':
+          this.effects.push({ kind: 'bolt', x: 0, y: 0, radius: 0, life: 0.22, max: 0.22, points: ev.points });
+          break;
+        case 'cloud':
+          this.effects.push({ kind: 'cloud', x: ev.x, y: ev.y, radius: ev.radius, life: 0.6, max: 0.6 });
           break;
         case 'kill': {
           const bits = Array.from({ length: 8 }, (_, k) => {
@@ -1565,6 +1575,27 @@ export class GameScene extends Phaser.Scene {
       if (ef.kind === 'explosion') {
         g.fillStyle(0xffb347, 0.5 * k);
         g.fillCircle(ef.x * TILE, TOP + ef.y * TILE, ef.radius * TILE * (1.2 - k * 0.4));
+      } else if (ef.kind === 'bolt' && ef.points) {
+        // 지그재그 번개: 점 사이를 몇 번 꺾어 그린다
+        const pts = ef.points.map((q) => ({ x: q.x * TILE, y: TOP + q.y * TILE }));
+        for (const [w, c] of [[6, 0x6a4ad8], [2, 0xfff8c8]] as const) {
+          g.lineStyle(w, c, k);
+          g.beginPath();
+          g.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) {
+            const a = pts[i - 1];
+            const b = pts[i];
+            for (let j = 1; j <= 3; j++) {
+              const f = j / 3;
+              const jx = j < 3 ? (Math.sin(i * 7 + j * 3 + ef.life * 40) * 6) : 0;
+              g.lineTo(a.x + (b.x - a.x) * f + jx, a.y + (b.y - a.y) * f - jx * 0.5);
+            }
+          }
+          g.strokePath();
+        }
+      } else if (ef.kind === 'cloud') {
+        g.fillStyle(0x7ad84a, 0.18 * k);
+        g.fillCircle(ef.x * TILE, TOP + ef.y * TILE, ef.radius * TILE * (0.7 + (1 - k) * 0.3));
       } else {
         g.lineStyle(3, 0x9ad1ff, 0.8 * k);
         g.strokeCircle(ef.x * TILE, TOP + ef.y * TILE, ef.radius * TILE * (1 - k * 0.6));
@@ -2048,14 +2079,21 @@ export class GameScene extends Phaser.Scene {
       const icon = 'tower' in c.unlock ? this.towerKey(c.unlock.tower, 1) : 'px-raft';
       rows.push({ name: ok ? c.name : '???', sub: ok ? c.short : `${c.afterRound}라운드 뒤 합류`, icon, ok });
     }
+    // 일행이 많으면(최대 8명) 줄 간격을 줄여 '이번 목표' 칸과 겹치지 않게 한다
+    const room = MAP_BOTTOM - 164 - (TOP + 42);
+    const step = Math.min(58, Math.floor(room / rows.length));
+    const box = step - 10;
+    const iconScale = this.towerIconScale() * Math.min(1, box / 48);
     rows.forEach((r, i) => {
-      const y = TOP + 42 + i * 58;
-      g.fillStyle(UI.frameDark, 1).fillRect(12, y, 44, 48);
-      g.fillStyle(r.ok ? UI.panel2 : UI.inset, 1).fillRect(14, y + 2, 40, 44);
-      if (r.ok) this.icon(34, y + 44, r.icon, { scale: this.towerIconScale(), ox: 0.5, oy: 1 });
-      else this.icon(34, y + 24, 'icon-lock', { scale: 2 });
-      this.label(62, y + 8, r.name, { color: r.ok ? UI.bone : UI.faint });
-      this.label(62, y + 26, r.sub, { color: r.ok ? UI.dim : UI.faint, wrap: 88 });
+      const y = TOP + 42 + i * step;
+      g.fillStyle(UI.frameDark, 1).fillRect(12, y, box - 4, box);
+      g.fillStyle(r.ok ? UI.panel2 : UI.inset, 1).fillRect(14, y + 2, box - 8, box - 4);
+      const cx = 12 + (box - 4) / 2;
+      if (r.ok) this.icon(cx, y + box - 4, r.icon, { scale: iconScale, ox: 0.5, oy: 1 });
+      else this.icon(cx, y + box / 2, 'icon-lock', { scale: box >= 44 ? 2 : 1.5 });
+      const tx = 12 + box + 4;
+      this.label(tx, y + (box >= 44 ? 8 : 3), r.name, { color: r.ok ? UI.bone : UI.faint });
+      this.label(tx, y + (box >= 44 ? 26 : 19), r.sub, { color: r.ok ? UI.dim : UI.faint, wrap: MAP_X - tx - 10 });
     });
 
     // 이번 목표 + 지나간 밤(종 모양 칸)
@@ -2128,6 +2166,16 @@ export class GameScene extends Phaser.Scene {
     this.label(x0 + 14, infoY + 22, body, { color: UI.dim, wrap: cw - 30 });
   }
 
+  /** 단계 수치 한 줄(창·도감 공용) */
+  private levelLine(kind: TowerKind, L: ReturnType<typeof towerLevel>): string {
+    if (kind === 'drum') return `옆 타워 피해 +${Math.round(L.buff! * 100)}% · 범위 ${L.range}`;
+    if (kind === 'poison') return `독 초당 ${L.dot} · ${L.dotTime}초 · 사거리 ${L.range}`;
+    const extra = [L.shots ? `화살 ${L.shots}대` : '', L.chain ? `${L.chain}번 튐` : '', L.splash ? `폭발 ${L.splash}` : '', L.slow ? `감속 ${Math.round((1 - L.slow) * 100)}%` : '']
+      .filter(Boolean)
+      .join(' · ');
+    return `피해 ${L.damage} · 사거리 ${L.range}${extra ? ` · ${extra}` : ''}`;
+  }
+
   private towerBlurb(kind: TowerKind): string {
     switch (kind) {
       case 'arrow':
@@ -2142,6 +2190,10 @@ export class GameScene extends Phaser.Scene {
         return '길 위에 짓는다. 지나는 적을 찌르고 느리게 한다. 땅속에 숨은 적도 찌른다. 날개 달린 적은 못 막는다.';
       case 'catapult':
         return '아주 멀리 넓게 친다. 2칸 안은 못 맞힌다. 단단한 적에게 강하다. 날개 달린 적은 못 맞힌다.';
+      case 'storm':
+        return '번개가 가까운 적에게 튄다(튈 때마다 조금 약해짐). 적이 뭉치는 곳에 좋다. 날개 달린 적도 맞힌다.';
+      case 'poison':
+        return '사거리 안 적에게 독을 건다. 독은 단단함(방어)을 무시한다. 적이 오래 머무는 곳에 좋다. 날개 달린 적은 못 맞힌다.';
     }
   }
 
@@ -2149,8 +2201,8 @@ export class GameScene extends Phaser.Scene {
   private enemyCounterInfo(kind: EnemyKind): string {
     const def = ENEMIES[kind];
     const lines: string[] = [];
-    if (def.flying) lines.push('날개: 아처 타워·서리 타워만 맞힌다.');
-    if (def.armor) lines.push(`단단함: 한 방마다 피해 ${def.armor} 감소. 화염 타워·투석 타워·북 타워로 뚫는다.`);
+    if (def.flying) lines.push('날개: 아처·서리·번개 타워만 맞힌다.');
+    if (def.armor) lines.push(`단단함: 한 방마다 피해 ${def.armor} 감소. 화염·투석·북 타워로 뚫거나, 방어를 무시하는 독 타워를 쓴다.`);
     if (def.burrow) lines.push('땅속: 숨은 동안 덩굴 타워만 찌른다.');
     if (def.healAura) lines.push('치유: 주변 적을 회복시킨다. 한꺼번에 몰아쳐라.');
     if (def.split) lines.push('분열: 쓰러지면 작게 나뉜다. 범위 공격이 좋다.');
@@ -2253,10 +2305,14 @@ export class GameScene extends Phaser.Scene {
     const lines: string[] = [];
     if (sel.kind === 'drum') {
       lines.push(`옆 타워 피해 +${Math.round(s.buff! * 100)}% · 사거리 ${w.towerRange(sel).toFixed(1)}`);
+    } else if (sel.kind === 'poison') {
+      const buff = w.buffOf(sel);
+      lines.push(`독 초당 ${w.poisonOf(sel)}${buff ? ` (북 +${Math.round(buff * 100)}%)` : ''} · 사거리 ${w.towerRange(sel).toFixed(1)}`);
+      lines.push(`재사용 ${+w.cooldownOf(sel).toFixed(2)}초 · 독 ${s.dotTime}초 · 방어 무시`);
     } else {
       const buff = w.buffOf(sel);
       lines.push(`피해 ${w.damageOf(sel)}${buff ? ` (북 +${Math.round(buff * 100)}%)` : ''} · 사거리 ${w.towerRange(sel).toFixed(1)}`);
-      const extra = [s.slow ? `감속 ${Math.round((1 - s.slow) * 100)}%` : '', s.splash ? `폭발 ${s.splash}` : '', s.minRange ? `${s.minRange}칸 안 못 맞힘` : '', w.nearSpring(sel) ? '샘' : '']
+      const extra = [s.chain ? `${s.chain}번 튐` : '', s.shots ? `화살 ${s.shots}대` : '', s.slow ? `감속 ${Math.round((1 - s.slow) * 100)}%` : '', s.splash ? `폭발 ${s.splash}` : '', s.minRange ? `${s.minRange}칸 안 못 맞힘` : '', w.nearSpring(sel) ? '샘' : '']
         .filter(Boolean)
         .join(' · ');
       lines.push(`재사용 ${+w.cooldownOf(sel).toFixed(2)}초${extra ? ` · ${extra}` : ''}`);
@@ -2269,13 +2325,7 @@ export class GameScene extends Phaser.Scene {
     if (hero) lines.push(`영웅 소환 가능: ${w.heroLimit() - w.heroCount()}명 남음 (이 챕터 ${w.heroLimit()}명)`);
     if (cost !== null) {
       const n = towerLevel(sel.kind, sel.level + 1);
-      lines.push(
-        sel.kind === 'drum'
-          ? `다음 단계: +${Math.round(n.buff! * 100)}%`
-          : hero
-            ? `${towerName(sel.kind, HERO_LEVEL)}: 피해 ${n.damage} · 화살 ${n.shots ?? 1}대 · 사거리 +${(n.range - s.range).toFixed(1)}`
-            : `다음 단계: 피해 ${n.damage} · 사거리 +${(n.range - s.range).toFixed(1)}`,
-      );
+      lines.push(`${hero ? towerName(sel.kind, HERO_LEVEL) : '다음 단계'}: ${this.levelLine(sel.kind, n)}`);
     }
 
     const pw = 230;
@@ -2528,15 +2578,10 @@ export class GameScene extends Phaser.Scene {
       this.icon(bx + cw / 2, by + 128, key, { scale: this.fitScale(key, 110, 4), oy: 1, depth: 11 });
       this.label(bx + cw / 2, by + 140, isHero ? '영웅' : `${lv}단계 ${'★'.repeat(lv)}`, { ox: 0.5, size: 14, color: UI.goldText, depth: 11 });
       const lines = [lv === 1 ? `건설 ${L.cost}G` : isHero ? `소환 ${L.cost}G` : `강화 ${L.cost}G`];
-      if (isHero) lines.push(`${def.hero!.name}`, `챕터마다 정해진 수만`);
-      if (L.shots) lines.push(`화살 ${L.shots}대`);
-      if (kind === 'drum') lines.push(`옆 타워 피해 +${Math.round(L.buff! * 100)}%`, `범위 ${L.range}칸`);
-      else {
-        lines.push(`피해 ${L.damage} · 사거리 ${L.range}`, `재사용 ${L.cooldown}초`);
-        if (L.splash) lines.push(`폭발 반경 ${L.splash}`);
-        if (L.slow) lines.push(`감속 ${Math.round((1 - L.slow) * 100)}%`);
-        if (L.minRange) lines.push(`${L.minRange}칸 안은 못 맞힘`);
-      }
+      if (isHero) lines.push(def.hero!.name);
+      lines.push(...this.levelLine(kind, L).split(' · '));
+      if (L.cooldown) lines.push(`재사용 ${L.cooldown}초`);
+      if (L.minRange) lines.push(`${L.minRange}칸 안은 못 맞힘`);
       this.label(bx + 12, by + 168, lines.join('\n'), { color: UI.bone, depth: 11, wrap: cw - 20 });
     }
     this.label(gx, py + ph - 34, '칸을 누르거나 방향키로 고른다.', { color: UI.faint, depth: 11 });

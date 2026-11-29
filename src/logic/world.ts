@@ -58,6 +58,9 @@ export interface Enemy {
   slowUntil: number;
   /** 강(다리)을 건너 젖어 있는 시각까지. 젖은 적은 서리에 더 느려진다 */
   wetUntil: number;
+  /** 독(초당 피해, 방어 무시)과 끝나는 시각 */
+  poisonDps: number;
+  poisonUntil: number;
   /** 체력 배율(나뉜 젤리가 물려받는다) */
   scale: number;
 }
@@ -79,6 +82,8 @@ export type GameEvent =
   | { type: 'message'; text: string }
   | { type: 'explosion'; x: number; y: number; radius: number }
   | { type: 'pulse'; x: number; y: number; radius: number }
+  | { type: 'bolt'; points: { x: number; y: number }[] }
+  | { type: 'cloud'; x: number; y: number; radius: number }
   | { type: 'kill'; x: number; y: number; gold: number; kind: EnemyKind }
   | { type: 'leak'; amount: number; kind: EnemyKind };
 
@@ -212,11 +217,21 @@ export class World {
     return best;
   }
 
-  /** 북 타워까지 반영한 한 발 피해 */
-  damageOf(t: Tower): number {
+  /** 피해 배율: 북 타워 + 수정 밭·받침돌 */
+  damageMul(t: Tower): number {
     const ground = this.terrainAt(t);
     const crystal = ground === 'crystal' ? 1 + CRYSTAL_DAMAGE_BONUS : ground === 'pedestal' ? 1 + PEDESTAL_DAMAGE_BONUS : 1;
-    return Math.round(this.stats(t).damage * (1 + this.buffOf(t)) * crystal * 10) / 10;
+    return (1 + this.buffOf(t)) * crystal;
+  }
+
+  /** 북 타워까지 반영한 한 발 피해 */
+  damageOf(t: Tower): number {
+    return Math.round(this.stats(t).damage * this.damageMul(t) * 10) / 10;
+  }
+
+  /** 독 타워가 거는 독의 초당 피해(북·수정 반영) */
+  poisonOf(t: Tower): number {
+    return Math.round((this.stats(t).dot ?? 0) * this.damageMul(t) * 10) / 10;
   }
 
   /** 동굴 안에 있는 적은 보이지 않아 공격할 수 없다 */
@@ -422,7 +437,7 @@ export class World {
     const scale = scaleOverride ?? (def.boss ? 1 : this.roundScale());
     const hp = Math.round(def.hp * scale);
     const p = this.posAt(lane, dist);
-    this.enemies.push({ id: this.nextId++, kind, lane, hp, maxHp: hp, dist, x: p.x, y: p.y, slowFactor: 1, slowUntil: 0, wetUntil: 0, scale });
+    this.enemies.push({ id: this.nextId++, kind, lane, hp, maxHp: hp, dist, x: p.x, y: p.y, slowFactor: 1, slowUntil: 0, wetUntil: 0, poisonDps: 0, poisonUntil: 0, scale });
     if (def.boss) {
       this.emit(`${def.name}이(가) 나타났다!`);
       if (def.lore) this.emit(def.lore);
@@ -451,6 +466,8 @@ export class World {
       // 불탄 길: 방어와 상관없이 화상 피해
       const tile = { x: Math.floor(e.x), y: Math.floor(e.y) };
       if (this.inBounds(tile) && this.isPath(tile) && this.terrainAt(tile) === 'scorch') e.hp -= SCORCH_DPS * dt;
+      // 독: 방어와 상관없이 초마다 깎인다
+      if (e.poisonUntil > this.time) e.hp -= e.poisonDps * dt;
       // 치유 오라: 주변 적(자신 포함)의 체력을 채운다
       const aura = ENEMIES[e.kind].healAura;
       if (aura && e.hp > 0)
@@ -496,6 +513,44 @@ export class World {
       if (inRange.length === 0) continue;
       t.cooldown = this.cooldownOf(t);
       const damage = this.damageOf(t);
+      if (t.kind === 'storm') {
+        // 야영지에 가장 가까운 적에게 번개를 떨어뜨리고, 가까운 적에게 튄다(튈 때마다 0.8배)
+        let cur = inRange.reduce((a, b) => (this.distanceLeft(b) < this.distanceLeft(a) ? b : a));
+        const hitSet = new Set<number>([cur.id]);
+        const points = [{ x: cx, y: cy - 0.4 }, { x: cur.x, y: cur.y }];
+        let dmg = damage;
+        this.hit(cur, dmg);
+        for (let k = 0; k < (lv.chain ?? 0); k++) {
+          let next: Enemy | null = null;
+          let best = 1.6;
+          for (const e of this.enemies) {
+            if (hitSet.has(e.id) || !this.targetable(e)) continue;
+            const d = Math.hypot(e.x - cur.x, e.y - cur.y);
+            if (d <= best) {
+              best = d;
+              next = e;
+            }
+          }
+          if (!next) break;
+          dmg *= 0.8;
+          this.hit(next, dmg);
+          hitSet.add(next.id);
+          points.push({ x: next.x, y: next.y });
+          cur = next;
+        }
+        this.events.push({ type: 'bolt', points });
+        continue;
+      }
+      if (t.kind === 'poison') {
+        // 사거리 안 땅 위 적에게 독을 건다(더 센 독이 걸려 있으면 시간만 늘린다)
+        const dps = this.poisonOf(t);
+        for (const e of inRange) {
+          if (e.poisonUntil <= this.time || dps >= e.poisonDps) e.poisonDps = dps;
+          e.poisonUntil = this.time + (lv.dotTime ?? 3);
+        }
+        this.events.push({ type: 'cloud', x: cx, y: cy, radius: range });
+        continue;
+      }
       if (t.kind === 'frost' || t.kind === 'vine') {
         for (const e of inRange) {
           this.hit(e, damage);

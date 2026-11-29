@@ -37,15 +37,22 @@ function power(bot: BotKind, kind: TowerKind, level: number, th: Threat[], dmgMu
     const dps = d / lv.cooldown;
     if (kind === 'oven' || kind === 'catapult') return dps * 2.5;
     if (kind === 'vine' || kind === 'frost') return dps * 2;
+    if (kind === 'storm') return dps * (1 + (lv.chain ?? 0) * 0.45); // 튈 적이 늘 있는 건 아니다
     return dps;
   };
-  if (bot !== 'smart') return hitPart(lv.damage * dmgMul) + slowPart;
+  // 독: 사거리 안 여러 적에게 방어 무시 지속 피해
+  const poisonPart = kind === 'poison' ? (lv.dot ?? 0) * dmgMul * 2.2 : 0;
+  if (bot !== 'smart') return (kind === 'poison' ? poisonPart : hitPart(lv.damage * dmgMul)) + slowPart;
   let sum = 0;
   let wsum = 0;
   for (const t of th) {
     const e = ENEMIES[t.kind];
     wsum += t.weight;
     if (e.flying && GROUND_ONLY.includes(kind)) continue;
+    if (kind === 'poison') {
+      sum += t.weight * poisonPart; // 방어·땅속과 상관없이 들어간다
+      continue;
+    }
     const d = lv.damage * dmgMul;
     let f = e.armor && d > 0 ? Math.max(1, d - e.armor) / d : 1;
     if (e.burrow && kind !== 'vine') f *= 1 - e.burrow.hidden / e.burrow.cycle;
