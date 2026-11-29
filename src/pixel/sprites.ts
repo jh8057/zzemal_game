@@ -1,6 +1,7 @@
 // 1챕터 픽셀 아트 스프라이트. 모두 코드로 직접 그린다(AI 제작, 외부 에셋 없음).
 // 화면에서는 3배로 키워 쓴다(16픽셀 = 한 칸 48화면픽셀).
 import { Pix, parseColor, hex, shade, type RGB } from './pix';
+import { HERALDS, heraldCanvas } from './heralds';
 
 const mixHex = (a: string, b: string, t: number): string => {
   const pa = parseColor(a)!.rgb;
@@ -362,140 +363,6 @@ export function mushroom(frame: number): Pix {
   else p.rect(4, footY, 3, 1, '#8a6a52').rect(9, footY, 3, 1, '#8a6a52');
   p.outline(OUT);
   if (frame !== 2) shadow(p, 8, 17, 5, 1);
-  return p;
-}
-
-/** 챕터 전령: 챕터마다 그 땅에 어울리는 꼬마가 달려와 적이 온다고 알린다(컨셉 방향 18차).
- *  모두 큰 머리·큰 눈(반짝이)·볼터치의 2등신 꼬마. 정면을 보고 통통 뛴다. */
-export const HERALDS: Record<number, string> = {
-  1: '도토리 숲 꼬마',
-  2: '개구리 우비 꼬마 수도사',
-  3: '털모자 꼬마 파수꾼',
-  4: '안전모 꼬마 광부',
-  5: '별 고깔 꼬마 별지기',
-  6: '꽃 화관 꼬마 순례자',
-  7: '세일러 꼬마 등대지기',
-  8: '깃털 투구 꼬마 견습 기사',
-  9: '고글 꼬마 대장장이',
-  10: '구름 꼬마 천사',
-};
-
-interface HeraldLook {
-  body: string;
-  bodyD: string;
-  hair: string;
-  skin?: string;
-}
-const LOOKS: Record<number, HeraldLook> = {
-  1: { body: '#e8913e', bodyD: '#b8612a', hair: '#8a5a2a' },
-  2: { body: '#5fb24a', bodyD: '#3e8a34', hair: '#5fb24a' },
-  3: { body: '#d8455a', bodyD: '#a3243b', hair: '#8a5a2a' },
-  4: { body: '#4f7ab4', bodyD: '#34558a', hair: '#3a2a22' },
-  5: { body: '#6a4ab4', bodyD: '#4a3088', hair: '#f2d27a' },
-  6: { body: '#fff4f8', bodyD: '#f2c4d4', hair: '#f6c86a' },
-  7: { body: '#ffffff', bodyD: '#2f4f9a', hair: '#e8913e' },
-  8: { body: '#3a6ad8', bodyD: '#24489a', hair: '#8a5a2a' },
-  9: { body: '#9a6a42', bodyD: '#6e4a28', hair: '#e8572f' },
-  10: { body: '#bfe6f6', bodyD: '#8ac4e4', hair: '#fff8e0' },
-};
-
-export function herald(id: number, frame: number): Pix {
-  const L = LOOKS[id] ?? LOOKS[1];
-  const skin = L.skin ?? '#ffe2cc';
-  const p = new Pix(16, 19);
-  const hop = [0, -1, -2, -1][frame]; // 통통 뛴다
-  const oy = 1 + hop;
-  // 발(번갈아 든다)
-  const lf = frame === 1 ? -1 : 0;
-  const rf = frame === 3 ? -1 : 0;
-  p.ellipse(6, 16.4 + oy + lf, 1.6, 1, '#5a3a2a').ellipse(10, 16.4 + oy + rf, 1.6, 1, '#5a3a2a');
-  // 통통한 몸
-  p.ellipse(8, 13.6 + oy, 3.4, 2.6, L.body);
-  p.rect(5, 14 + oy, 6, 1, L.bodyD);
-  // 짧은 팔(흔든다)
-  const wave = frame % 2 ? -1 : 0;
-  p.disc(4.4, 12.6 + oy + wave, 1.1, skin).disc(11.6, 12.6 + oy - wave, 1.1, skin);
-  // 큰 둥근 머리(살짝 옆으로 넓게)
-  p.ellipse(8, 7.6 + oy, 5.7, 5.1, skin);
-  // 앞머리
-  p.ellipse(8, 3.6 + oy, 4.8, 2.2, L.hair);
-  p.set(4, 5 + oy, L.hair).set(11, 5 + oy, L.hair).set(7, 5 + oy, L.hair);
-  // 큰 눈(2×3) + 위쪽 반짝이, 볼터치, 작은 웃는 입
-  const eye = '#2a1e2e';
-  for (const ex of [5, 10]) {
-    p.rect(ex, 7 + oy, 2, 3, eye);
-    p.set(ex, 7 + oy, '#ffffff');
-    p.set(ex + 1, 9 + oy, '#5a4a7a');
-  }
-  p.ellipse(4.2, 10.4 + oy, 1.1, 0.6, '#ff9aaa').ellipse(11.8, 10.4 + oy, 1.1, 0.6, '#ff9aaa');
-  p.set(7.5, 10.6 + oy, '#c0505a');
-  p.set(8.5, 10.6 + oy, '#c0505a');
-
-  // 챕터마다 다른 모자·소품
-  const y = oy;
-  switch (id) {
-    case 1: // 도토리 모자
-      p.ellipse(8, 2.6 + y, 5.4, 2.6, '#8a5a2a').ellipse(8, 2.2 + y, 4.6, 1.8, '#a8743e');
-      for (let x = 4; x <= 12; x += 2) p.set(x, 2 + y, '#6e4a28');
-      p.rect(7.5, -0.2 + y, 1, 1.4, '#5a3a22');
-      p.ellipse(10.5, 0.4 + y, 1.4, 0.7, '#5fb24a');
-      break;
-    case 2: // 개구리 우비 후드
-      p.ellipse(8, 3.6 + y, 5.8, 3, '#5fb24a').rect(2.4, 4 + y, 1.4, 6, '#5fb24a').rect(12.2, 4 + y, 1.4, 6, '#5fb24a');
-      p.disc(4.8, 1.2 + y, 1.6, '#5fb24a').disc(11.2, 1.2 + y, 1.6, '#5fb24a');
-      p.disc(4.8, 1 + y, 0.9, '#ffffff').disc(11.2, 1 + y, 0.9, '#ffffff');
-      p.set(4.8, 1 + y, eye).set(11.2, 1 + y, eye);
-      break;
-    case 3: // 털모자와 방울, 분홍 귀마개
-      p.ellipse(8, 2.8 + y, 5.4, 2.8, '#f2f4fa').rect(2.8, 3.6 + y, 10.4, 1.4, '#d8455a');
-      p.disc(8, -0.2 + y, 1.5, '#ffffff');
-      p.disc(2.8, 7.4 + y, 1.4, '#ff9aaa').disc(13.2, 7.4 + y, 1.4, '#ff9aaa');
-      break;
-    case 4: // 노란 안전모와 등불
-      p.ellipse(8, 2.8 + y, 5.4, 2.8, '#ffd54a').rect(2.4, 4 + y, 11.2, 1, '#c4902a');
-      p.disc(8, 2.4 + y, 1.2, '#fff8c8');
-      p.set(8, 1.6 + y, '#ffffff');
-      break;
-    case 5: // 별 고깔모자
-      p.tri(3, 4.2 + y, 9.4, -1.6 + y, 13, 4.2 + y, '#6a4ab4');
-      p.rect(2.6, 3.6 + y, 10.8, 1.2, '#4a3088');
-      p.set(9.4, -1.6 + y, '#ffd54a').set(8.4, -1.6 + y, '#ffd54a').set(10.4, -1.6 + y, '#ffd54a').set(9.4, -2.4 + y, '#ffd54a');
-      p.set(6, 2 + y, '#ffd54a').set(10, 2.6 + y, '#fff4a8');
-      break;
-    case 6: // 꽃 화관
-      ['#ff8aa8', '#ffffff', '#ffd54a', '#ff8aa8', '#c8a8ff'].forEach((c, i) => {
-        const fx = 3.6 + i * 2.2;
-        p.disc(fx, 2.6 + y + (i % 2 ? -0.4 : 0), 0.9, c);
-        p.set(fx, 2.6 + y + (i % 2 ? -0.4 : 0), '#ffd54a');
-      });
-      p.rect(3, 3.2 + y, 10, 0.6, '#5fb24a');
-      break;
-    case 7: // 세일러 모자, 줄무늬 옷, 남색 리본
-      p.ellipse(8, 2.6 + y, 4.8, 2, '#ffffff').rect(3.2, 3.4 + y, 9.6, 1.2, '#2f4f9a');
-      p.rect(5, 12.4 + oy, 6, 0.8, '#2f4f9a').rect(5, 14.4 + oy, 6, 0.8, '#2f4f9a');
-      p.tri(7, 11.4 + oy, 9, 11.4 + oy, 8, 12.8 + oy, '#d8455a');
-      break;
-    case 8: // 은빛 투구와 붉은 깃털, 금 단추
-      p.ellipse(8, 3.2 + y, 5.4, 3, '#d0cadc').rect(2.6, 4.2 + y, 10.8, 1.2, '#a9a2bb');
-      p.rect(7.6, 1 + y, 0.8, 3, '#a9a2bb');
-      p.ellipse(10.6, -0.4 + y, 2.2, 1.2, '#e8506a').ellipse(12, 0.4 + y, 1.2, 0.8, '#ff7a8a');
-      p.set(8, 13 + oy, '#ffd54a');
-      break;
-    case 9: // 이마 위 고글, 앞치마, 작은 망치
-      p.rect(3, 3.4 + y, 10, 1, '#5a3a22');
-      p.disc(6, 3.8 + y, 1.4, '#ffb347').disc(10, 3.8 + y, 1.4, '#ffb347');
-      p.set(5.6, 3.4 + y, '#fff4c8').set(9.6, 3.4 + y, '#fff4c8');
-      p.rect(6, 12.6 + oy, 4, 3, '#c8a878');
-      p.rect(12.4, 10.4 + oy - wave, 0.8, 3, '#6e4a28').rect(11.8, 9.6 + oy - wave, 2, 1.2, '#7d7690');
-      break;
-    case 10: // 구름 후드와 작은 날개
-      p.disc(4.6, 3.4 + y, 2, '#ffffff').disc(8, 2.2 + y, 2.6, '#ffffff').disc(11.4, 3.4 + y, 2, '#ffffff');
-      p.set(8, 1 + y, '#ffe07a');
-      p.under((q) => q.ellipse(2.4, 12 + oy, 1.8, 1.2, '#ffffff').ellipse(13.6, 12 + oy, 1.8, 1.2, '#ffffff'));
-      break;
-  }
-  p.outline(OUT);
-  shadow(p, 8, 18.2, 3.6, 0.8);
   return p;
 }
 
@@ -1210,7 +1077,7 @@ export function buildStyleSprites(style: PixelStyle): [string, HTMLCanvasElement
   out.push([`${prefix}-arrow-4`, stylize(heroArcherTower(), style).toCanvas()]);
   for (const [kind, make] of Object.entries(ENEMY_MAKERS)) for (const f of [0, 1, 2, 3]) out.push([`${prefix}-${kind}-${f}`, stylize(make(f), style).toCanvas()]);
   out.push([`${prefix}-raft`, stylize(raft(), style).toCanvas()]);
-  for (const id of Object.keys(HERALDS).map(Number)) for (const f of [0, 1, 2, 3]) out.push([`${prefix}-herald-${id}-${f}`, stylize(herald(id, f), style).toCanvas()]);
+  for (const id of Object.keys(HERALDS).map(Number)) for (const f of [0, 1, 2, 3]) out.push([`${prefix}-herald-${id}-${f}`, heraldCanvas(id, f)]);
   Pix.unit = prev;
   return out;
 }

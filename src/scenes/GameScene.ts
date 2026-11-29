@@ -415,7 +415,7 @@ export class GameScene extends Phaser.Scene {
     for (let id = 1; id <= 10; id++) {
       const x = 120 + ((id - 1) % 5) * 250;
       const y = 300 + Math.floor((id - 1) / 5) * 320;
-      this.add.image(x, y, `hr-herald-${id}-${frame}`).setOrigin(0.5, 1).setScale(8).setDepth(51);
+      this.add.image(x, y, `hr-herald-${id}-${frame}`).setOrigin(0.5, 1).setScale(14).setDepth(51);
       this.add.text(x, y + 10, `${id}`, { ...pf(14), color: '#2a1e2e' }).setOrigin(0.5, 0).setDepth(51);
     }
   }
