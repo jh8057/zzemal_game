@@ -41,6 +41,7 @@ import type { Point, Terrain } from '../logic/grid';
 import { buildWave } from '../logic/waves';
 import { World, type Enemy, type Tower } from '../logic/world';
 import { renderPixelMap } from '../pixel/mapArt';
+import { HERALD_LINES } from '../pixel/heralds';
 import { ENEMY_COLOR, ENEMY_MOTION, ICON_SPRITES, STYLES, buildStyleSprites, type PixelStyle } from '../pixel/sprites';
 
 type Mode = { kind: 'none' } | { kind: 'tower'; tower: TowerKind };
@@ -753,7 +754,7 @@ export class GameScene extends Phaser.Scene {
     const it = this.intro;
     if (!it) return;
     const RUN = 0.32; // 칸당 초
-    const SHOUT = 2.2;
+    const SHOUT = 2.8;
     const legs = it.route.length - 2; // 야영지 바로 앞 칸까지
     const t = (this.time.now - it.start) / 1000;
     const tRun = legs * RUN;
@@ -791,7 +792,7 @@ export class GameScene extends Phaser.Scene {
       .setAlpha(alpha);
     if (!shouting) return;
     // 말풍선(맵 좌표계인 fxG 기준으로 그린다)
-    const text = '저기 몬스터가 몰려온다!';
+    const text = HERALD_LINES[this.world.chapter.id] ?? '저기 몬스터가 몰려온다!';
     const lb = this.label(0, 0, text, { size: 14, color: '#2a1e2e', depth: 1.95 });
     const bw = lb.width + 24;
     const bh = 32;
