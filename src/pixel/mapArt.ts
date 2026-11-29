@@ -199,8 +199,9 @@ export const MAP_PALETTES: Record<string, MapPalette> = {
     roadDark: '#d0b276',
     roadLight: '#f2dcaa',
     roadEdge: '#a8865a',
-    water: '#4aa8e8',
-    waterMid: '#6cc0f2',
+    water: '#38b8d8',
+    waterMid: '#62d0e6',
+    waterWave: '#b4f0f8',
     flowers: ['#ffffff', '#ffe066', '#ff9ab4', '#c8a8ff'],
     tree: 'meadow',
   },
@@ -593,6 +594,13 @@ export function renderPixelMap(w: World, style: PixelStyle = 'gothic', theme = '
         if (edge) c = edgeOf(P.foam, P.water);
         else if (edge2) c = P.waterMid;
         else c = Math.floor(Y / Math.max(1, unit)) % 5 === 0 && (Math.floor(X / Math.max(1, unit)) + Math.floor(Y / Math.max(1, unit)) * 2) % 9 < 3 ? P.waterWave : P.water;
+      }
+      // 샘물 초원: 물줄기에 연잎과 분홍 꽃이 뜬다
+      if (theme === 'meadow' && t === 'water' && !pt && water(X, Y) && hash(tx, ty, 81) < 0.45) {
+        const lx = tx * T + s(4 + hash(tx, ty, 82) * 8);
+        const ly = ty * T + s(4 + hash(tx, ty, 83) * 8);
+        const d = (X - lx) ** 2 + (Y - ly) ** 2;
+        if (d < s(2.6) ** 2 && !(X > lx && Math.abs(Y - ly) < s(0.6))) c = d < s(1.4) ** 2 && hash(tx, ty, 84) < 0.5 ? rgb('#ff9ab4') : rgb('#5aa84a');
       }
       if (swampM(X, Y)) {
         const edge = !swampM(X - 1, Y) || !swampM(X + 1, Y) || !swampM(X, Y - 1) || !swampM(X, Y + 1);

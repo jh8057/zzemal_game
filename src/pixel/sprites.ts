@@ -143,15 +143,18 @@ export function crystalPatch(): Pix {
 
 /** 샘: 돌로 두른 맑은 웅덩이 */
 export function springPool(): Pix {
+  // 솟는 샘: 이끼 낀 바위 고리 안에서 맑은 물이 봉긋 솟아오르고, 물방울이 튄다
   const p = new Pix(16, 16);
-  p.ellipse(8, 9.8, 6.8, 4.8, '#8a7656');
-  p.ellipse(8, 9, 6.8, 4.6, '#c2ab84');
-  p.ellipse(8, 8.8, 5.2, 3.4, '#6fc9ee');
-  p.ellipse(8.4, 9.4, 3.4, 2, '#3fa4d8');
-  p.set(6, 7, '#ffffff').set(7, 7, '#e8f8ff').set(10, 10, '#ffffff');
-  p.set(2, 9, '#a89070').set(13, 11, '#a89070').set(9, 13, '#a89070');
+  p.ellipse(8, 10, 7.4, 5, '#6a7a7e');
+  p.ellipse(8, 9.4, 7.2, 4.6, '#9aaab0');
+  for (const [x, y] of [[2, 8], [4, 6], [12, 6], [14, 9], [6, 13], [11, 13]]) p.disc(x, y, 1.2, '#7cc25a');
+  p.ellipse(8, 9.4, 5.4, 3.4, '#3fb4e0');
+  p.ellipse(8, 9.6, 4, 2.4, '#7ad8f4');
+  // 봉긋 솟는 물
+  p.ellipse(8, 8.2, 2, 2.4, '#c8f2ff').ellipse(8, 7.4, 1.2, 1.6, '#ffffff');
+  p.set(5, 5, '#c8f2ff').set(11, 4, '#c8f2ff').set(8, 3, '#ffffff').set(4, 7, '#ffffff').set(12, 7, '#ffffff');
   p.outline(OUT);
-  shadow(p, 8, 14.2, 6.5, 1.2);
+  shadow(p, 8, 14.4, 7, 1.2);
   return p;
 }
 

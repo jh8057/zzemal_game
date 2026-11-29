@@ -758,9 +758,29 @@ export class GameScene extends Phaser.Scene {
     this.intro = null;
   }
 
+  /** 샘: 물결 고리가 퍼지고 반짝이가 떠오른다(샘 옆 타워가 빨라지는 칸이 눈에 띄게) */
+  private drawSpringFx(g: Phaser.GameObjects.Graphics): void {
+    const w = this.world;
+    const now = this.time.now / 1000;
+    for (let y = 0; y < w.map.height; y++)
+      for (let x = 0; x < w.map.width; x++) {
+        if (w.map.terrain[y][x] !== 'spring') continue;
+        const cx = (x + 0.5) * TILE;
+        const cy = (y + 0.6) * TILE;
+        const k = (now * 0.6 + x * 0.37 + y * 0.21) % 1;
+        g.lineStyle(2, 0xe8fbff, 0.6 * (1 - k)).strokeEllipse(cx, cy, TILE * (0.3 + k * 0.5), TILE * (0.18 + k * 0.28));
+        for (let i = 0; i < 3; i++) {
+          const f = (now * 0.8 + i / 3 + x * 0.13) % 1;
+          const sx = cx + Math.sin(i * 2.4 + x) * TILE * 0.28;
+          g.fillStyle(0xffffff, 0.9 * (1 - f)).fillRect(Math.round(sx) - 1, Math.round(cy - TILE * 0.2 - f * TILE * 0.6) - 1, 3, 3);
+        }
+      }
+  }
+
   private drawIntro(): void {
     const g = this.fxG;
     g.clear();
+    this.drawSpringFx(g);
     const it = this.intro;
     if (!it) return;
     const RUN = 0.32; // 칸당 초
