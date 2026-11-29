@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>zzemal defense (가제)</title>
+    <link rel="icon" href="data:," />
+    <style>
+      /* 갈무리(Galmuri) 픽셀 폰트, SIL Open Font License 1.1 — fonts/Galmuri-OFL.md */
+      @font-face { font-family: 'Galmuri11'; src: url('./fonts/Galmuri11.woff2') format('woff2'); }
+      @font-face { font-family: 'Galmuri11Bold'; src: url('./fonts/Galmuri11-Bold.woff2') format('woff2'); }
+      @font-face { font-family: 'Galmuri14'; src: url('./fonts/Galmuri14.woff2') format('woff2'); }
+      html, body { margin: 0; height: 100%; background: #fdf6e3; }
+      body { display: flex; align-items: center; justify-content: center; }
+      #game canvas { display: block; image-rendering: pixelated; }
+    </style>
+  </head>
+  <body>
+    <div id="game"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

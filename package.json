@@ -1,0 +1,26 @@
+{
+  "name": "zzemal-defense",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "simulate": "vite-node scripts/simulate.ts",
+    "app": "vite build && electron .",
+    "app:smoke": "vite build && SMOKE_TEST=1 electron ."
+  },
+  "dependencies": {
+    "phaser": "^3.90.0"
+  },
+  "devDependencies": {
+    "electron": "^37.2.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.2.4"
+  },
+  "main": "electron/main.cjs"
+}
