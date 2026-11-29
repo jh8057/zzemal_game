@@ -1,0 +1,549 @@
+// Phaser 없이 돌아가는 게임 규칙 전체. 화면(GameScene)은 이 상태를 그리기만 한다.
+import {
+  BASE_TOWER,
+  CAMP_HP,
+  CHAPTERS,
+  ENEMIES,
+  GROUND_ONLY,
+  HILL_RANGE_BONUS,
+  ICE_FAST,
+  MAX_LEVEL,
+  SELL_RATE,
+  SWAMP_SLOW,
+  CRYSTAL_DAMAGE_BONUS,
+  PEDESTAL_DAMAGE_BONUS,
+  PEDESTAL_RANGE_BONUS,
+  SCORCH_DPS,
+  SPRING_COOLDOWN,
+  TOWERS,
+  type Chapter,
+  type Companion,
+  type EnemyKind,
+  type TowerKind,
+  type TowerLevel,
+} from '../config';
+import { key, parseMap, type ParsedMap, type Point } from './grid';
+import { buildWave, type Spawn } from './waves';
+
+export type Phase = 'build' | 'wave' | 'won' | 'lost';
+
+export interface Tower {
+  id: number;
+  kind: TowerKind;
+  x: number;
+  y: number;
+  level: number; // 1~MAX_LEVEL
+  cooldown: number;
+  invested: number;
+}
+
+export interface Enemy {
+  id: number;
+  kind: EnemyKind;
+  lane: number;
+  hp: number;
+  maxHp: number;
+  dist: number;
+  x: number; // 타일 단위 실수 좌표
+  y: number;
+  slowFactor: number;
+  slowUntil: number;
+  /** 체력 배율(나뉜 젤리가 물려받는다) */
+  scale: number;
+}
+
+export interface Projectile {
+  id: number;
+  kind: 'arrow' | 'oven' | 'stone';
+  x: number;
+  y: number;
+  targetId: number;
+  tx: number;
+  ty: number;
+  speed: number;
+  damage: number;
+  splash: number;
+}
+
+export type GameEvent =
+  | { type: 'message'; text: string }
+  | { type: 'explosion'; x: number; y: number; radius: number }
+  | { type: 'pulse'; x: number; y: number; radius: number }
+  | { type: 'kill'; x: number; y: number; gold: number; kind: EnemyKind }
+  | { type: 'leak'; amount: number; kind: EnemyKind };
+
+export interface Result {
+  ok: boolean;
+  reason?: string;
+}
+
+const fail = (reason: string): Result => ({ ok: false, reason });
+const OK: Result = { ok: true };
+
+interface Lane {
+  pts: Point[]; // 둥지 중심 → 길 칸 중심들 → 야영지 중심
+  cum: number[];
+  length: number;
+}
+
+export class World {
+  readonly chapter: Chapter;
+  readonly map: ParsedMap;
+  readonly lanes: Lane[];
+  gold: number;
+  campHp = CAMP_HP;
+  round = 0; // 시작한 라운드 수
+  phase: Phase = 'build';
+  time = 0;
+  waveTime = 0;
+  towers: Tower[] = [];
+  enemies: Enemy[] = [];
+  projectiles: Projectile[] = [];
+  companions: string[] = [];
+  events: GameEvent[] = [];
+
+  private pathKeys: Set<string>;
+  private spawnQueue: Spawn[] = [];
+  private nextId = 1;
+
+  constructor(chapter: Chapter = CHAPTERS[0], rows: string[] = chapter.map) {
+    this.chapter = chapter;
+    this.gold = chapter.startGold;
+    this.companions = chapter.companions.filter((c) => c.afterRound === 0).map((c) => c.id);
+    this.map = parseMap(rows);
+    this.pathKeys = new Set(this.map.pathTiles.map(key));
+    const { nests, camp, paths } = this.map;
+    this.lanes = paths.map((path, i) => {
+      const pts = [nests[i], ...path, camp].map((p) => ({ x: p.x + 0.5, y: p.y + 0.5 }));
+      const cum = [0];
+      for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y));
+      return { pts, cum, length: cum[cum.length - 1] };
+    });
+  }
+
+  // ---------- 조회 ----------
+
+  get finalRound(): number {
+    return this.chapter.finalRound;
+  }
+
+  inBounds(p: Point): boolean {
+    return p.x >= 0 && p.y >= 0 && p.x < this.map.width && p.y < this.map.height;
+  }
+
+  isPath(p: Point): boolean {
+    return this.pathKeys.has(key(p));
+  }
+
+  terrainAt(p: Point) {
+    return this.map.terrain[p.y][p.x];
+  }
+
+  /** 적이 야영지까지 남은 거리(타일) */
+  distanceLeft(e: Enemy): number {
+    return this.lanes[e.lane].length - e.dist;
+  }
+
+  has(id: string): boolean {
+    return this.companions.includes(id);
+  }
+
+  private joined(): Companion[] {
+    return this.chapter.companions.filter((c) => this.has(c.id));
+  }
+
+  /** 이 챕터에서 쓰는 타워 종류(기본 + 동료가 여는 것), 버튼 순서대로 */
+  chapterTowers(): TowerKind[] {
+    const list: TowerKind[] = [BASE_TOWER];
+    for (const c of this.chapter.companions) if ('tower' in c.unlock && !list.includes(c.unlock.tower)) list.push(c.unlock.tower);
+    return list;
+  }
+
+  /** 이 타워를 열어 주는 동료(기본 타워면 없음) */
+  towerCompanion(kind: TowerKind): Companion | undefined {
+    return this.chapter.companions.find((c) => 'tower' in c.unlock && c.unlock.tower === kind);
+  }
+
+  towerUnlocked(kind: TowerKind): boolean {
+    if (kind === BASE_TOWER) return true;
+    return this.joined().some((c) => 'tower' in c.unlock && c.unlock.tower === kind);
+  }
+
+  waterUnlocked(): boolean {
+    return this.joined().some((c) => 'water' in c.unlock);
+  }
+
+  towerAt(p: Point): Tower | undefined {
+    return this.towers.find((t) => t.x === p.x && t.y === p.y);
+  }
+
+  stats(t: Pick<Tower, 'kind' | 'level'>): TowerLevel {
+    return TOWERS[t.kind].levels[t.level - 1];
+  }
+
+  /** 이 칸에 지었을 때의 사거리(언덕 보너스 포함) */
+  rangeAt(kind: TowerKind, level: number, p: Point): number {
+    const t = this.inBounds(p) ? this.terrainAt(p) : null;
+    const bonus = t === 'hill' ? HILL_RANGE_BONUS : t === 'pedestal' ? PEDESTAL_RANGE_BONUS : 0;
+    return TOWERS[kind].levels[level - 1].range + bonus;
+  }
+
+  towerRange(t: Tower): number {
+    return this.rangeAt(t.kind, t.level, t);
+  }
+
+  /** 응원 북에게 받는 피해 증가율(여러 북이 닿으면 가장 큰 값 하나) */
+  buffOf(t: Tower): number {
+    let best = 0;
+    for (const d of this.towers) {
+      if (d.kind !== 'drum' || d === t) continue;
+      if (Math.hypot(d.x - t.x, d.y - t.y) <= this.towerRange(d)) best = Math.max(best, this.stats(d).buff ?? 0);
+    }
+    return best;
+  }
+
+  /** 응원 북까지 반영한 한 발 피해 */
+  damageOf(t: Tower): number {
+    const ground = this.terrainAt(t);
+    const crystal = ground === 'crystal' ? 1 + CRYSTAL_DAMAGE_BONUS : ground === 'pedestal' ? 1 + PEDESTAL_DAMAGE_BONUS : 1;
+    return Math.round(this.stats(t).damage * (1 + this.buffOf(t)) * crystal * 10) / 10;
+  }
+
+  /** 동굴 안에 있는 적은 보이지 않아 공격할 수 없다 */
+  targetable(e: Enemy): boolean {
+    if (e.hp <= 0) return false;
+    const tile = { x: Math.floor(e.x), y: Math.floor(e.y) };
+    if (this.inBounds(tile) && this.isPath(tile) && this.terrainAt(tile) === 'tunnel') return false;
+    return !this.burrowed(e);
+  }
+
+  /** 동굴 안이 아닌지(땅속에 숨었는지는 따지지 않는다) */
+  private visibleOnPath(e: Enemy): boolean {
+    const tile = { x: Math.floor(e.x), y: Math.floor(e.y) };
+    return !(this.inBounds(tile) && this.isPath(tile) && this.terrainAt(tile) === 'tunnel');
+  }
+
+  /** 굴파기 두더지처럼 땅속에 숨어 있는지 */
+  burrowed(e: Enemy): boolean {
+    const b = ENEMIES[e.kind].burrow;
+    if (!b) return false;
+    return (this.time + e.id * 0.7) % b.cycle < b.hidden;
+  }
+
+  /** 샘 바로 옆(대각선 포함)인지 */
+  nearSpring(p: Point): boolean {
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const q = { x: p.x + dx, y: p.y + dy };
+        if ((dx || dy) && this.inBounds(q) && this.terrainAt(q) === 'spring') return true;
+      }
+    return false;
+  }
+
+  /** 샘까지 반영한 재사용 시간 */
+  cooldownOf(t: Tower): number {
+    return this.stats(t).cooldown * (this.nearSpring(t) ? SPRING_COOLDOWN : 1);
+  }
+
+  /** 방어(armor)를 반영해 피해를 준다 */
+  private hit(e: Enemy, damage: number): void {
+    const armor = ENEMIES[e.kind].armor ?? 0;
+    e.hp -= armor ? Math.max(1, damage - armor) : damage;
+  }
+
+  /** 다음 단계 강화 비용. 최고 단계면 null */
+  upgradeCost(t: Tower): number | null {
+    return t.level >= MAX_LEVEL ? null : TOWERS[t.kind].levels[t.level].cost;
+  }
+
+  // ---------- 타워 ----------
+
+  checkTower(kind: TowerKind, p: Point): Result {
+    if (!this.chapterTowers().includes(kind)) return fail('이 챕터에서는 쓸 수 없는 타워예요');
+    if (!this.towerUnlocked(kind)) return fail('아직 이 타워를 지을 동료가 없어요');
+    if (this.phase === 'won' || this.phase === 'lost') return fail('게임이 끝났어요');
+    if (!this.inBounds(p)) return fail('맵 밖이에요');
+    if (kind === 'vine') {
+      // 가시 덩굴 덫만 길 위에 짓는다(동굴 안은 안 됨)
+      if (!this.isPath(p)) return fail('가시 덩굴 덫은 길 위에만 지을 수 있어요');
+      if (this.terrainAt(p) === 'tunnel') return fail('동굴 안에는 지을 수 없어요');
+      if (this.towerAt(p)) return fail('이미 덫이 있어요');
+      if (this.gold < TOWERS[kind].levels[0].cost) return fail('골드가 부족해요');
+      return OK;
+    }
+    if (this.isPath(p)) return fail('길 위에는 지을 수 없어요');
+    const t = this.terrainAt(p);
+    if (t === 'water') {
+      if (!this.waterUnlocked()) return fail(this.chapter.companions.some((c) => 'water' in c.unlock) ? '물 위에는 뱃사공이 있어야 지을 수 있어요' : '물 위에는 지을 수 없어요');
+    } else if (t !== 'grass' && t !== 'flower' && t !== 'hill' && t !== 'crystal' && t !== 'pedestal') return fail('여기에는 지을 수 없어요');
+    if (this.towerAt(p)) return fail('이미 타워가 있어요');
+    if (this.gold < TOWERS[kind].levels[0].cost) return fail('골드가 부족해요');
+    return OK;
+  }
+
+  placeTower(kind: TowerKind, p: Point): Result {
+    const c = this.checkTower(kind, p);
+    if (!c.ok) return c;
+    const cost = TOWERS[kind].levels[0].cost;
+    this.gold -= cost;
+    this.towers.push({ id: this.nextId++, kind, x: p.x, y: p.y, level: 1, cooldown: 0, invested: cost });
+    return OK;
+  }
+
+  upgradeTower(id: number): Result {
+    const t = this.towers.find((x) => x.id === id);
+    if (!t) return fail('타워가 없어요');
+    if (this.phase === 'won' || this.phase === 'lost') return fail('게임이 끝났어요');
+    const cost = this.upgradeCost(t);
+    if (cost === null) return fail('이미 최고 단계예요');
+    if (this.gold < cost) return fail('골드가 부족해요');
+    this.gold -= cost;
+    t.invested += cost;
+    t.level++;
+    return OK;
+  }
+
+  sellTower(id: number): Result {
+    const i = this.towers.findIndex((x) => x.id === id);
+    if (i < 0) return fail('타워가 없어요');
+    if (this.phase === 'won' || this.phase === 'lost') return fail('게임이 끝났어요');
+    this.gold += Math.floor(this.towers[i].invested * SELL_RATE);
+    this.towers.splice(i, 1);
+    return OK;
+  }
+
+  // ---------- 라운드 ----------
+
+  startRound(): Result {
+    if (this.phase !== 'build') return fail('지금은 라운드를 시작할 수 없어요');
+    this.round++;
+    this.phase = 'wave';
+    this.waveTime = 0;
+    this.spawnQueue = buildWave(this.chapter, this.round, this.lanes.length);
+    return OK;
+  }
+
+  step(dt: number): void {
+    if (this.phase !== 'wave') return;
+    this.time += dt;
+    this.waveTime += dt;
+
+    while (this.spawnQueue.length && this.spawnQueue[0].at <= this.waveTime) {
+      const s = this.spawnQueue.shift()!;
+      this.spawnEnemy(s.kind, s.lane);
+    }
+
+    this.moveEnemies(dt);
+    if (this.phase !== 'wave') return; // 패배
+    this.fireTowers(dt);
+    this.moveProjectiles(dt);
+    this.collectDead();
+
+    if (this.spawnQueue.length === 0 && this.enemies.length === 0) this.endRound();
+  }
+
+  debugState() {
+    return {
+      chapter: this.chapter.id,
+      phase: this.phase,
+      round: this.round,
+      gold: this.gold,
+      campHp: this.campHp,
+      towers: this.towers.map((t) => `${t.kind}${t.level}@${t.x},${t.y}`),
+      enemies: this.enemies.length,
+      companions: [...this.companions],
+    };
+  }
+
+  // ---------- 내부 ----------
+
+  private emit(text: string): void {
+    this.events.push({ type: 'message', text });
+  }
+
+  private posAt(lane: number, d: number): Point {
+    const { cum, pts } = this.lanes[lane];
+    for (let i = 1; i < cum.length; i++) {
+      if (cum[i] >= d) {
+        const t = (d - cum[i - 1]) / (cum[i] - cum[i - 1] || 1);
+        const a = pts[i - 1];
+        const b = pts[i];
+        return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+      }
+    }
+    return { ...pts[pts.length - 1] };
+  }
+
+  /** 이번 라운드 일반 적의 체력 배율 */
+  private roundScale(): number {
+    const w = this.chapter.wave;
+    return w.hpScale * (1 + w.hpGrowth * (this.round - 1));
+  }
+
+  private spawnEnemy(kind: EnemyKind, lane: number, dist = 0, scaleOverride?: number): void {
+    const def = ENEMIES[kind];
+    const scale = scaleOverride ?? (def.boss ? 1 : this.roundScale());
+    const hp = Math.round(def.hp * scale);
+    const p = this.posAt(lane, dist);
+    this.enemies.push({ id: this.nextId++, kind, lane, hp, maxHp: hp, dist, x: p.x, y: p.y, slowFactor: 1, slowUntil: 0, scale });
+    if (def.boss) {
+      this.emit(`${def.name}이(가) 나타났다!`);
+      if (def.lore) this.emit(def.lore);
+    }
+  }
+
+  private speedFactor(e: Enemy): number {
+    let f = e.slowUntil > this.time ? e.slowFactor : 1;
+    const tile = { x: Math.floor(e.x), y: Math.floor(e.y) };
+    if (this.inBounds(tile) && this.isPath(tile)) {
+      const t = this.terrainAt(tile);
+      if (t === 'swamp') f *= SWAMP_SLOW;
+      else if (t === 'ice') f *= ICE_FAST;
+    }
+    return f;
+  }
+
+  private moveEnemies(dt: number): void {
+    const survivors: Enemy[] = [];
+    for (const e of this.enemies) {
+      e.dist += ENEMIES[e.kind].speed * this.speedFactor(e) * dt;
+      // 불탄 길: 방어와 상관없이 화상 피해
+      const tile = { x: Math.floor(e.x), y: Math.floor(e.y) };
+      if (this.inBounds(tile) && this.isPath(tile) && this.terrainAt(tile) === 'scorch') e.hp -= SCORCH_DPS * dt;
+      // 치유 오라: 주변 적(자신 포함)의 체력을 채운다
+      const aura = ENEMIES[e.kind].healAura;
+      if (aura && e.hp > 0)
+        for (const o of this.enemies)
+          if (o.hp > 0 && Math.hypot(o.x - e.x, o.y - e.y) <= aura.radius) o.hp = Math.min(o.maxHp, o.hp + o.maxHp * aura.perSec * dt);
+      if (e.dist >= this.lanes[e.lane].length) {
+        const leak = ENEMIES[e.kind].leak;
+        this.campHp = Math.max(0, this.campHp - leak);
+        this.events.push({ type: 'leak', amount: leak, kind: e.kind });
+        continue;
+      }
+      const p = this.posAt(e.lane, e.dist);
+      e.x = p.x;
+      e.y = p.y;
+      survivors.push(e);
+    }
+    this.enemies = survivors;
+    if (this.campHp <= 0) {
+      this.phase = 'lost';
+      this.emit('야영지가 무너졌다…');
+    }
+  }
+
+  private fireTowers(dt: number): void {
+    for (const t of this.towers) {
+      if (t.kind === 'drum') continue; // 응원 북은 쏘지 않는다
+      t.cooldown -= dt;
+      if (t.cooldown > 0) continue;
+      const def = TOWERS[t.kind];
+      const lv = this.stats(t);
+      const cx = t.x + 0.5;
+      const cy = t.y + 0.5;
+      const range = this.towerRange(t);
+      const minRange = lv.minRange ?? 0;
+      const groundOnly = GROUND_ONLY.includes(t.kind);
+      const inRange = this.enemies.filter((e) => {
+        // 덩굴 덫은 땅속에 숨은 적도 찌른다. 지상 공격 타워는 날개 달린 적을 못 맞힌다
+        if (t.kind === 'vine' ? e.hp <= 0 || !this.visibleOnPath(e) : !this.targetable(e)) return false;
+        if (groundOnly && ENEMIES[e.kind].flying) return false;
+        const d = Math.hypot(e.x - cx, e.y - cy);
+        return d <= range && d >= minRange;
+      });
+      if (inRange.length === 0) continue;
+      t.cooldown = this.cooldownOf(t);
+      const damage = this.damageOf(t);
+      if (t.kind === 'frost' || t.kind === 'vine') {
+        for (const e of inRange) {
+          this.hit(e, damage);
+          // 더 강한 감속이 걸려 있으면 덮어쓰지 않는다
+          if (e.slowUntil <= this.time || lv.slow! <= e.slowFactor) e.slowFactor = lv.slow!;
+          e.slowUntil = this.time + def.slowDuration!;
+        }
+        if (t.kind === 'frost') this.events.push({ type: 'pulse', x: cx, y: cy, radius: range });
+        continue;
+      }
+      // 야영지에 가장 가까운 적을 노린다
+      const target = inRange.reduce((a, b) => (this.distanceLeft(b) < this.distanceLeft(a) ? b : a));
+      this.projectiles.push({
+        id: this.nextId++,
+        kind: t.kind === 'oven' ? 'oven' : t.kind === 'catapult' ? 'stone' : 'arrow',
+        x: cx,
+        y: cy,
+        targetId: target.id,
+        tx: target.x,
+        ty: target.y,
+        speed: def.projectileSpeed,
+        damage,
+        splash: lv.splash,
+      });
+    }
+  }
+
+  private moveProjectiles(dt: number): void {
+    const flying: Projectile[] = [];
+    for (const p of this.projectiles) {
+      const target = this.enemies.find((e) => e.id === p.targetId && this.targetable(e));
+      if (target) {
+        p.tx = target.x;
+        p.ty = target.y;
+      } else if (p.kind === 'arrow') {
+        continue; // 표적이 사라진 화살은 버린다
+      }
+      const d = Math.hypot(p.tx - p.x, p.ty - p.y);
+      const stepLen = p.speed * dt;
+      if (d > stepLen) {
+        p.x += ((p.tx - p.x) / d) * stepLen;
+        p.y += ((p.ty - p.y) / d) * stepLen;
+        flying.push(p);
+        continue;
+      }
+      if (p.splash > 0) {
+        // 화덕·투석기 폭발은 땅 위에서만 터진다(날개 달린 적은 피한다)
+        for (const e of this.enemies) if (this.targetable(e) && !ENEMIES[e.kind].flying && Math.hypot(e.x - p.tx, e.y - p.ty) <= p.splash) this.hit(e, p.damage);
+        this.events.push({ type: 'explosion', x: p.tx, y: p.ty, radius: p.splash });
+      } else if (target) {
+        this.hit(target, p.damage);
+      }
+    }
+    this.projectiles = flying;
+  }
+
+  private collectDead(): void {
+    const alive: Enemy[] = [];
+    for (const e of this.enemies) {
+      if (e.hp > 0) {
+        alive.push(e);
+        continue;
+      }
+      const def = ENEMIES[e.kind];
+      const gold = def.gold;
+      this.gold += gold;
+      if (def.split) {
+        // 쓰러진 자리에서 나뉜다(보스가 낳은 적은 이번 라운드 일반 적 체력)
+        const childScale = def.boss ? this.roundScale() : e.scale;
+        for (let k = 0; k < def.split.count; k++) this.spawnEnemy(def.split.kind, e.lane, Math.max(0, e.dist - 0.25 * k), childScale);
+      }
+      this.events.push({ type: 'kill', x: e.x, y: e.y, gold, kind: e.kind });
+      if (ENEMIES[e.kind].boss) this.emit(`${ENEMIES[e.kind].name}을(를) 물리쳤다!`);
+    }
+    this.enemies = alive;
+  }
+
+  private endRound(): void {
+    this.projectiles = [];
+    if (this.round >= this.finalRound) {
+      this.phase = 'won';
+      return;
+    }
+    this.phase = 'build';
+    this.emit(`${this.round}라운드를 막아 냈다!`);
+    for (const companion of this.chapter.companions.filter((c) => c.afterRound === this.round)) {
+      this.companions.push(companion.id);
+      this.emit(`${companion.name}이(가) 종소리를 듣고 달려왔다! ${companion.text}`);
+      if (companion.line) this.emit(`${companion.name}: "${companion.line}"`);
+    }
+  }
+}
