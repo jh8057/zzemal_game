@@ -325,6 +325,8 @@ export interface Chapter {
   heroLimit?: number;
   /** 갈림길에 둘 수 있는 바리케이드 수(없으면 0) */
   barricades?: number;
+  /** 들고 갈 타워 수(2026-11-29 컨셉 방향 21차 시험). 있으면 챕터 시작 때 8종 중 이만큼 골라 처음부터 쓴다(동료가 타워를 열지 않는다) */
+  loadout?: number;
 }
 
 // 맵 기호
@@ -363,6 +365,7 @@ export const CHAPTERS: Chapter[] = [
     finalRound: 7,
     heroLimit: 1,
     barricades: 1,
+    loadout: 4,
     wave: {
       baseCount: 9,
       perRound: 4,
@@ -371,7 +374,7 @@ export const CHAPTERS: Chapter[] = [
       firstInterval: 1.2,
       intervalStep: 0.07,
       minInterval: 0.45,
-      hpScale: 1.1,
+      hpScale: 1.32,
       hpGrowth: 0.6,
     },
     bosses: [
