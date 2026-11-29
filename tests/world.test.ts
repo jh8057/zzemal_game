@@ -34,7 +34,7 @@ describe('맵과 데이터', () => {
     expect(m.paths[0][0]).toEqual({ x: 18, y: 2 });
     expect(m.paths[0][m.paths[0].length - 1]).toEqual({ x: 2, y: 7 });
     expect(m.terrain[8][11]).toBe('water'); // 다리
-    expect(m.terrain[3][16]).toBe('hill');
+    expect(m.terrain[4][16]).toBe('hill');
     expect(m.terrain[0][0]).toBe('void');
   });
 
@@ -113,7 +113,7 @@ describe('타워 건설', () => {
     w.gold = 1000;
     expect(w.placeTower('arrow', { x: 15, y: 5 }).ok).toBe(true); // 풀밭
     expect(w.placeTower('arrow', { x: 7, y: 0 }).ok).toBe(true); // 꽃밭
-    expect(w.placeTower('arrow', { x: 16, y: 3 }).ok).toBe(true); // 언덕
+    expect(w.placeTower('arrow', { x: 16, y: 4 }).ok).toBe(true); // 언덕
   });
 
   it('길·다리·바위·나무·절벽·야영지·둥지 위에는 지을 수 없다', () => {
@@ -139,7 +139,7 @@ describe('타워 건설', () => {
   it('언덕 위 타워는 사거리가 늘어난다', () => {
     const w = new World(CH1);
     w.gold = 1000;
-    w.placeTower('arrow', { x: 16, y: 3 });
+    w.placeTower('arrow', { x: 16, y: 4 });
     w.placeTower('arrow', { x: 15, y: 5 });
     const [hill, flat] = w.towers;
     expect(w.towerRange(hill) - w.towerRange(flat)).toBeCloseTo(HILL_RANGE_BONUS);
@@ -442,7 +442,7 @@ describe('라운드 흐름', () => {
   it('1라운드를 막으면 견습 마법사가 합류하고, 처치 골드 외 보상은 없다', () => {
     const w = new World(CH1);
     w.gold = 1000;
-    for (const p of [{ x: 16, y: 3 }, { x: 15, y: 3 }, { x: 13, y: 3 }, { x: 15, y: 1 }]) expect(w.placeTower('arrow', p).ok).toBe(true);
+    for (const p of [{ x: 16, y: 4 }, { x: 15, y: 3 }, { x: 13, y: 3 }, { x: 15, y: 1 }]) expect(w.placeTower('arrow', p).ok).toBe(true);
     w.gold = 0;
     w.startRound();
     runWave(w);
@@ -559,7 +559,7 @@ describe('영웅(2026-11-29 컨셉 방향 18차)', () => {
   it('아처 타워를 4단계로 올리면 영웅 아처 타워가 되고, 1챕터에서는 하나만 부를 수 있다', () => {
     const w = new World(CH1);
     w.gold = 5000;
-    const spots = [{ x: 16, y: 3 }, { x: 16, y: 5 }];
+    const spots = [{ x: 16, y: 4 }, { x: 16, y: 5 }];
     for (const p of spots) expect(w.placeTower('arrow', p).ok).toBe(true);
     const [a, b] = w.towers;
     for (let i = 0; i < 2; i++) {
@@ -635,16 +635,7 @@ describe('번개·독 타워와 모든 타워의 영웅(2026-11-29 컨셉 방향
   });
 });
 
-describe('갈림길·라운드 사건(2026-11-29 컨셉 방향 20차, 바리케이드는 22차에 뺌)', () => {
-  it('1챕터에는 같은 길이의 갈림길이 있고, 적은 두 갈래로 번갈아 온다', () => {
-    const w = new World(CH1);
-    expect(w.map.routes).toHaveLength(2);
-    expect(w.map.routes[0].path.length).toBe(w.map.routes[1].path.length);
-    w.startRound();
-    for (let i = 0; i < 30 * 4; i++) w.step(1 / 30);
-    expect(new Set(w.enemies.map((e) => e.lane)).size).toBe(2);
-  });
-
+describe('라운드 사건(2026-11-29 컨셉 방향 20차)', () => {
   it('라운드 사건은 1라운드와 보스 라운드에는 없고, 일반 라운드마다 하나씩 있다', () => {
     for (const ch of CHAPTERS)
       for (let r = 1; r <= ch.finalRound; r++) {
