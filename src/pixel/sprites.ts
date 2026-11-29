@@ -266,23 +266,6 @@ export function poisonTower(lv: number): Pix {
   return p;
 }
 
-/** 바리케이드: 뾰족한 나무 말뚝을 X자로 엮은 길막이 */
-export function barricade(): Pix {
-  const p = new Pix(16, 16);
-  for (const [x0, y0, x1, y1] of [[2, 4, 14, 13], [14, 4, 2, 13]]) {
-    for (let k = 0; k <= 12; k++) {
-      const t = k / 12;
-      p.rect(x0 + (x1 - x0) * t - 1, y0 + (y1 - y0) * t - 1, 2.4, 2.4, k % 4 === 0 ? WOOD_L : WOOD);
-    }
-  }
-  p.rect(1, 9, 14, 2, WOOD_D).rect(1, 9, 14, 1, WOOD);
-  for (const x of [2, 14]) p.tri(x - 1.4, 4, x, 1, x + 1.4, 4, '#e8dcc0');
-  p.set(7, 10, '#c8c0b0').set(8, 10, '#c8c0b0');
-  p.outline(OUT);
-  shadow(p, 8, 14.6, 6.5, 1.2);
-  return p;
-}
-
 /** 영웅 타워(4단계): 3단계 그림 위에 금 왕관을 씌우고 금빛 반짝이를 두른다(아처는 따로 그린 그림) */
 export function heroize(base: Pix): Pix {
   const add = 5;
@@ -1155,7 +1138,6 @@ export function buildStyleSprites(style: PixelStyle): [string, HTMLCanvasElement
   for (const [kind, make] of Object.entries(TOWER_MAKERS)) out.push([`${prefix}-${kind}-4`, stylize(kind === 'arrow' ? heroArcherTower() : heroize(make(3)), style).toCanvas()]);
   for (const [kind, make] of Object.entries(ENEMY_MAKERS)) for (const f of [0, 1, 2, 3]) out.push([`${prefix}-${kind}-${f}`, stylize(make(f), style).toCanvas()]);
   out.push([`${prefix}-raft`, stylize(raft(), style).toCanvas()]);
-  out.push([`${prefix}-barricade`, stylize(barricade(), style).toCanvas()]);
   for (const id of Object.keys(HERALDS).map(Number)) for (const f of [0, 1, 2, 3]) out.push([`${prefix}-herald-${id}-${f}`, heraldCanvas(id, f)]);
   Pix.unit = prev;
   return out;

@@ -633,7 +633,7 @@ describe('번개·독 타워와 모든 타워의 영웅(2026-11-29 컨셉 방향
   });
 });
 
-describe('갈림길·바리케이드·라운드 사건(2026-11-29 컨셉 방향 20차)', () => {
+describe('갈림길·라운드 사건(2026-11-29 컨셉 방향 20차, 바리케이드는 22차에 뺌)', () => {
   it('1챕터에는 같은 길이의 갈림길이 있고, 적은 두 갈래로 번갈아 온다', () => {
     const w = new World(CH1);
     expect(w.map.routes).toHaveLength(2);
@@ -641,20 +641,6 @@ describe('갈림길·바리케이드·라운드 사건(2026-11-29 컨셉 방향 
     w.startRound();
     for (let i = 0; i < 30 * 4; i++) w.step(1 / 30);
     expect(new Set(w.enemies.map((e) => e.lane)).size).toBe(2);
-  });
-
-  it('바리케이드로 한쪽 갈래를 막으면 그쪽으로 오지 않고, 길을 다 막을 수는 없다', () => {
-    const w = new World(CH1);
-    expect(w.toggleBarricade({ x: 18, y: 4 }).ok).toBe(true);
-    expect(w.lanes).toHaveLength(1);
-    expect(w.lanes[0].pts.some((p) => p.x === 18.5 && p.y === 4.5)).toBe(false);
-    // 두 번째는 한도 초과
-    expect(w.toggleBarricade({ x: 16, y: 2 }).ok).toBe(false);
-    // 걷고 공용 구간을 막으면 길이 끊겨 안 된다
-    expect(w.toggleBarricade({ x: 18, y: 4 }).ok).toBe(true);
-    const res = w.toggleBarricade({ x: 9, y: 6 });
-    expect(res.ok).toBe(false);
-    expect(w.barricades).toHaveLength(0);
   });
 
   it('라운드 사건은 1라운드와 보스 라운드에는 없고, 일반 라운드마다 하나씩 있다', () => {

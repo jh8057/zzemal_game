@@ -323,8 +323,6 @@ export interface Chapter {
   companions: Companion[];
   /** 이 챕터에서 부를 수 있는 영웅 수(없으면 HERO_LIMIT_DEFAULT) */
   heroLimit?: number;
-  /** 갈림길에 둘 수 있는 바리케이드 수(없으면 0) */
-  barricades?: number;
 }
 
 // 맵 기호
@@ -362,7 +360,6 @@ export const CHAPTERS: Chapter[] = [
     startGold: 180,
     finalRound: 7,
     heroLimit: 1,
-    barricades: 1,
     wave: {
       baseCount: 9,
       perRound: 4,
