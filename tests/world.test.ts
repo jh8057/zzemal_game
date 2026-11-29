@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHAPTERS, COLS, CRYSTAL_DAMAGE_BONUS, ENEMIES, HILL_RANGE_BONUS, ROWS, TOWERS, enemyTraits } from '../src/config';
+import { BRIDGE_SLOW, WET_FROST_MUL, CHAPTERS, COLS, CRYSTAL_DAMAGE_BONUS, ENEMIES, HILL_RANGE_BONUS, ROWS, TOWERS, enemyTraits } from '../src/config';
 import { key, parseMap } from '../src/logic/grid';
 import { buildWave, normalCount } from '../src/logic/waves';
 import { World } from '../src/logic/world';
@@ -516,5 +516,38 @@ describe('상성(2026-11-29)', () => {
   it('적 특성 표시', () => {
     expect(enemyTraits(ENEMIES.bat)).toContain('날개');
     expect(enemyTraits(ENEMIES.hedgehog).some((t) => t.startsWith('단단함'))).toBe(true);
+  });
+});
+
+describe('강(2026-11-29 컨셉 방향 17차)', () => {
+  const spawnAtBridge = () => {
+    const w = new World(CH1);
+    w.phase = 'wave';
+    const path = w.map.paths[0];
+    const bridgeIdx = path.findIndex((p) => w.terrainAt(p) === 'water');
+    (w as unknown as { spawnEnemy: (k: string, l: number, d: number) => void }).spawnEnemy('mushroom', 0, bridgeIdx + 1);
+    const e = w.enemies[0];
+    e.hp = e.maxHp = 1e6;
+    return { w, e };
+  };
+
+  it('다리 위에서는 적이 느려지고, 건넌 뒤 젖는다', () => {
+    const { w, e } = spawnAtBridge();
+    const d0 = e.dist;
+    w.step(0.1);
+    expect((e.dist - d0) / 0.1).toBeCloseTo(ENEMIES.mushroom.speed * BRIDGE_SLOW, 3);
+    expect(w.wet(e)).toBe(true);
+  });
+
+  it('젖은 적은 서리 등대에 더 느려진다', () => {
+    const { w, e } = spawnAtBridge();
+    w.step(0.05);
+    // 서리 등대를 적 바로 옆 풀밭에 짓는다
+    w.gold = 999;
+    w.companions.push('mage');
+    const spot = [[0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dy]) => ({ x: Math.floor(e.x) + dx, y: Math.floor(e.y) + dy })).find((p) => w.inBounds(p) && !w.isPath(p) && w.terrainAt(p) !== 'water');
+    w.towers.push({ id: 999, kind: 'frost', x: spot!.x, y: spot!.y, level: 1, cooldown: 0, invested: 70 });
+    w.step(1 / 30);
+    expect(e.slowFactor).toBeCloseTo(TOWERS.frost.levels[0].slow! * WET_FROST_MUL, 5);
   });
 });

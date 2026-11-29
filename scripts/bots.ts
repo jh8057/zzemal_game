@@ -7,7 +7,7 @@
 //   - arrow(망루만 봇): 자리는 잘 고르지만 망루만 짓는다 → 져야 한다(특정 타워가 필요).
 //   - naive(단순 봇): 모든 타워를 쓰지만 지형·상성을 모르고 기본 사거리로 길을 많이 덮는 곳에 짓는다 → 져야 한다.
 // 봇은 매 정비 시간에 "길을 덮는 정도 × 화력 ÷ 비용"이 가장 큰 행동(새로 짓기 또는 강화)을 고른다. 무작위 요소는 없다.
-import { CRYSTAL_DAMAGE_BONUS, ICE_FAST, SWAMP_SLOW, ENEMIES, PEDESTAL_DAMAGE_BONUS, SPRING_COOLDOWN, GROUND_ONLY, MAX_LEVEL, TOWERS, type Chapter, type EnemyKind, type TowerKind } from '../src/config';
+import { BRIDGE_SLOW, CRYSTAL_DAMAGE_BONUS, ICE_FAST, SWAMP_SLOW, ENEMIES, PEDESTAL_DAMAGE_BONUS, SPRING_COOLDOWN, GROUND_ONLY, MAX_LEVEL, TOWERS, type Chapter, type EnemyKind, type TowerKind } from '../src/config';
 import { key, type Point } from '../src/logic/grid';
 import { World } from '../src/logic/world';
 
@@ -101,7 +101,7 @@ function smartWeight(w: World, base: Map<string, number>): Map<string, number> {
   const out = new Map<string, number>();
   for (const p of w.map.pathTiles) {
     const t = w.terrainAt(p);
-    let v = (base.get(key(p)) ?? 1) * (t === 'swamp' ? 1 / SWAMP_SLOW : t === 'ice' ? 1 / ICE_FAST : 1);
+    let v = (base.get(key(p)) ?? 1) * (t === 'swamp' ? 1 / SWAMP_SLOW : t === 'ice' ? 1 / ICE_FAST : t === 'water' ? 1 / BRIDGE_SLOW : 1);
     if (bossTiles.has(key(p))) v *= 3;
     out.set(key(p), v);
   }

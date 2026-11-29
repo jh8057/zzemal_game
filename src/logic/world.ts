@@ -1,6 +1,9 @@
 // Phaser 없이 돌아가는 게임 규칙 전체. 화면(GameScene)은 이 상태를 그리기만 한다.
 import {
   BASE_TOWER,
+  BRIDGE_SLOW,
+  WET_SECONDS,
+  WET_FROST_MUL,
   CAMP_HP,
   CHAPTERS,
   ENEMIES,
@@ -48,6 +51,8 @@ export interface Enemy {
   y: number;
   slowFactor: number;
   slowUntil: number;
+  /** 강(다리)을 건너 젖어 있는 시각까지. 젖은 적은 서리에 더 느려진다 */
+  wetUntil: number;
   /** 체력 배율(나뉜 젤리가 물려받는다) */
   scale: number;
 }
@@ -230,6 +235,11 @@ export class World {
     return (this.time + e.id * 0.7) % b.cycle < b.hidden;
   }
 
+  /** 강을 건너 젖어 있는지 */
+  wet(e: Enemy): boolean {
+    return e.wetUntil > this.time;
+  }
+
   /** 샘 바로 옆(대각선 포함)인지 */
   nearSpring(p: Point): boolean {
     for (let dy = -1; dy <= 1; dy++)
@@ -385,7 +395,7 @@ export class World {
     const scale = scaleOverride ?? (def.boss ? 1 : this.roundScale());
     const hp = Math.round(def.hp * scale);
     const p = this.posAt(lane, dist);
-    this.enemies.push({ id: this.nextId++, kind, lane, hp, maxHp: hp, dist, x: p.x, y: p.y, slowFactor: 1, slowUntil: 0, scale });
+    this.enemies.push({ id: this.nextId++, kind, lane, hp, maxHp: hp, dist, x: p.x, y: p.y, slowFactor: 1, slowUntil: 0, wetUntil: 0, scale });
     if (def.boss) {
       this.emit(`${def.name}이(가) 나타났다!`);
       if (def.lore) this.emit(def.lore);
@@ -399,6 +409,10 @@ export class World {
       const t = this.terrainAt(tile);
       if (t === 'swamp') f *= SWAMP_SLOW;
       else if (t === 'ice') f *= ICE_FAST;
+      else if (t === 'water' && !ENEMIES[e.kind].flying) {
+        f *= BRIDGE_SLOW;
+        e.wetUntil = this.time + WET_SECONDS;
+      }
     }
     return f;
   }
@@ -459,7 +473,9 @@ export class World {
         for (const e of inRange) {
           this.hit(e, damage);
           // 더 강한 감속이 걸려 있으면 덮어쓰지 않는다
-          if (e.slowUntil <= this.time || lv.slow! <= e.slowFactor) e.slowFactor = lv.slow!;
+          // 강을 건너 젖은 적은 서리에 더 꽁꽁 언다
+          const slow = t.kind === 'frost' && this.wet(e) ? lv.slow! * WET_FROST_MUL : lv.slow!;
+          if (e.slowUntil <= this.time || slow <= e.slowFactor) e.slowFactor = slow;
           e.slowUntil = this.time + def.slowDuration!;
         }
         if (t.kind === 'frost') this.events.push({ type: 'pulse', x: cx, y: cy, radius: range });

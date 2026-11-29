@@ -412,6 +412,81 @@ export function renderPixelMap(w: World, style: PixelStyle = 'gothic', theme = '
     return (L && inBandY && lx < B0) || (R && inBandY && lx >= B1) || (U && inBandX && ly < B0) || (D && inBandX && ly >= B1);
   };
 
+  // ---- 부드러운 흙길(2026-11-29 개편): 둥지→야영지 길 중심선을 곡선으로 다듬고, 거리로 길 폭을 정한다 ----
+  // 칸마다 각진 띠 대신 굽이가 둥글고 가장자리가 들쭉날쭉한 길. 다리·동굴 칸만 예전 띠 모양을 쓴다.
+  const vnoise = (x: number, y: number, seed: number) => {
+    const xi = Math.floor(x);
+    const yi = Math.floor(y);
+    const fx = x - xi;
+    const fy = y - yi;
+    const sx = fx * fx * (3 - 2 * fx);
+    const sy = fy * fy * (3 - 2 * fy);
+    const a = hash(xi, yi, seed);
+    const b = hash(xi + 1, yi, seed);
+    const c2 = hash(xi, yi + 1, seed);
+    const d = hash(xi + 1, yi + 1, seed);
+    return a + (b - a) * sx + (c2 - a) * sy + (a - b - c2 + d) * sx * sy;
+  };
+  type V = [number, number];
+  const segs: [V, V][] = [];
+  const camp = w.map.camp;
+  w.map.paths.forEach((path, i) => {
+    const nest = w.map.nests[i];
+    let pts: V[] = [nest, ...path, camp].map((p) => [(p.x + 0.5) * T, (p.y + 0.5) * T] as V);
+    // 차이킨 다듬기 두 번: 꺾인 곳이 둥근 굽이가 된다(끝점은 그대로)
+    for (let it = 0; it < 2; it++) {
+      const out: V[] = [pts[0]];
+      for (let k = 0; k < pts.length - 1; k++) {
+        const [ax, ay] = pts[k];
+        const [bx, by] = pts[k + 1];
+        out.push([ax * 0.75 + bx * 0.25, ay * 0.75 + by * 0.25], [ax * 0.25 + bx * 0.75, ay * 0.25 + by * 0.75]);
+      }
+      out.push(pts[pts.length - 1]);
+      pts = out;
+    }
+    for (let k = 0; k < pts.length - 1; k++) segs.push([pts[k], pts[k + 1]]);
+  });
+  // 칸별로 가까운 선분만 모아 둔다
+  const buckets: [V, V][][] = Array.from({ length: w.map.width * w.map.height }, () => []);
+  for (const sg of segs) {
+    const x0 = Math.floor(Math.min(sg[0][0], sg[1][0]) / T) - 1;
+    const x1 = Math.floor(Math.max(sg[0][0], sg[1][0]) / T) + 1;
+    const y0 = Math.floor(Math.min(sg[0][1], sg[1][1]) / T) - 1;
+    const y1 = Math.floor(Math.max(sg[0][1], sg[1][1]) / T) + 1;
+    for (let ty = Math.max(0, y0); ty <= Math.min(w.map.height - 1, y1); ty++)
+      for (let tx = Math.max(0, x0); tx <= Math.min(w.map.width - 1, x1); tx++) buckets[ty * w.map.width + tx].push(sg);
+  }
+  const roadDist = new Float32Array(W * H).fill(1e9);
+  for (let Y = 0; Y < H; Y++)
+    for (let X = 0; X < W; X++) {
+      const list = buckets[Math.floor(Y / T) * w.map.width + Math.floor(X / T)];
+      let best = 1e9;
+      const px = X + 0.5;
+      const py = Y + 0.5;
+      for (const [[ax, ay], [bx, by]] of list) {
+        const dx = bx - ax;
+        const dy = by - ay;
+        const L = dx * dx + dy * dy || 1;
+        const u = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L));
+        const ex = ax + dx * u - px;
+        const ey = ay + dy * u - py;
+        const d = ex * ex + ey * ey;
+        if (d < best) best = d;
+      }
+      roadDist[Y * W + X] = Math.sqrt(best);
+    }
+  const halfAt = (X: number, Y: number) => s(5.1) + (vnoise(X / s(5), Y / s(5), 71) - 0.5) * s(1.8);
+  const NO_ROAD: (Terrain | null)[] = ['water', 'lava', 'void', 'tunnel', null];
+  const softRoad = (X: number, Y: number): boolean => {
+    if (X < 0 || Y < 0 || X >= W || Y >= H) return false;
+    const tx = Math.floor(X / T);
+    const ty = Math.floor(Y / T);
+    const t = terr(tx, ty);
+    if (isPathTile(tx, ty) && (t === 'water' || t === 'tunnel')) return road(X, Y);
+    if (NO_ROAD.includes(t)) return false;
+    return roadDist[Y * W + X] < halfAt(X, Y);
+  };
+
   const cv = document.createElement('canvas');
   cv.width = W;
   cv.height = H;
@@ -503,6 +578,11 @@ export function renderPixelMap(w: World, style: PixelStyle = 'gothic', theme = '
         }
       }
       if (!hill(X, Y) && (hill(X, Y - 1) || hill(X, Y - Math.round(s(2))))) c = P.hillShadow;
+      // 길 가장자리 바깥: 밟혀 눌린 풀(조금 어둡게), 가끔 흙이 튀어 나간 자국
+      {
+        const d = roadDist[Y * W + X] - halfAt(X, Y);
+        if (d >= 0 && d < s(1.2) && t !== 'water' && t !== 'lava') c = hash(X, Y, 72) < 0.25 ? P.roadEdge : P.grassDark;
+      }
 
       // 3. 물·늪·빙판
       if (water(X, Y)) {
@@ -556,8 +636,8 @@ export function renderPixelMap(w: World, style: PixelStyle = 'gothic', theme = '
       if (ridge(X, Y)) c = raised(ridge, P.rockTop, P.rockLight, P.rockFaceDark, P.rockFace, P.rockFaceDark);
 
       // 5. 길·다리·늪길·얼음길·동굴
-      if (road(X, Y)) {
-        const edge = !road(X - 1, Y) || !road(X + 1, Y) || !road(X, Y - 1) || !road(X, Y + 1);
+      if (softRoad(X, Y)) {
+        const edge = !softRoad(X - 1, Y) || !softRoad(X + 1, Y) || !softRoad(X, Y - 1) || !softRoad(X, Y + 1);
         if (t === 'water' && pt) {
           const horiz = isPathTile(tx - 1, ty) || isPathTile(tx + 1, ty);
           if (edge) c = P.rail;
@@ -579,8 +659,17 @@ export function renderPixelMap(w: World, style: PixelStyle = 'gothic', theme = '
           c = edge ? rgb('#2a1a16') : r < 0.1 ? rgb('#ff8a3a') : r < 0.16 ? rgb('#ffd27a') : r < 0.5 ? rgb('#3e2c26') : rgb('#4a3630');
         } else if (edge) c = edgeOf(P.roadEdge, P.road);
         else {
-          const r = hash(X, Y, 10);
-          c = r < 0.08 ? P.roadDark : r < 0.13 ? P.roadLight : P.road;
+          // 흙길: 수레바퀴 자국 두 줄, 큰 얼룩, 자갈. 가장자리로 갈수록 풀이 비집고 들어온다
+          const d = roadDist[Y * W + X];
+          const half = halfAt(X, Y);
+          const u = Math.max(1, Math.round(unit));
+          const r = hash(Math.floor(X / u), Math.floor(Y / u), 10);
+          const blot = vnoise(X / s(4), Y / s(4), 73);
+          c = blot < 0.3 ? P.roadDark : blot > 0.78 ? P.roadLight : P.road;
+          if (Math.abs(d - half * 0.42) < s(0.55) && vnoise(X / s(3), Y / s(3), 74) > 0.3) c = P.roadDark;
+          if (r < 0.035) c = P.roadLight;
+          else if (r < 0.06) c = P.roadEdge;
+          if (d > half - s(1.6) && hash(Math.floor(X / u), Math.floor(Y / u), 75) < 0.22) c = P.grassDark;
         }
       }
       put(X, Y, c);

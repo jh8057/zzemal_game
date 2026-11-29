@@ -26,6 +26,12 @@ export const SPRING_COOLDOWN = 0.7;
 /** 받침돌(P) 위 타워: 사거리 보너스와 피해 증가율 */
 export const PEDESTAL_RANGE_BONUS = 1.0;
 export const PEDESTAL_DAMAGE_BONUS = 0.5;
+/** 다리(H) 위를 건너는 적의 속도 배율(좁은 다리에 줄지어 건넌다) */
+export const BRIDGE_SLOW = 0.7;
+/** 강을 건넌 적은 이 시간(초) 동안 젖는다 */
+export const WET_SECONDS = 4;
+/** 젖은 적이 서리 등대에 맞으면 감속 배율에 이 값을 한 번 더 곱한다(더 꽁꽁 언다) */
+export const WET_FROST_MUL = 0.7;
 /** 불탄 길(h) 위 적이 초마다 받는 피해 */
 export const SCORCH_DPS = 12;
 
@@ -209,8 +215,9 @@ export interface Companion {
 // 전제(AI 가안, 보관함 03-Projects/인디 디펜스 게임/스토리 설계안.md):
 // 구름 위 길 끝의 대종이 멈추자 땅의 노래가 끊기고 잿빛 고요가 번진다. 고요에 홀린 생물들이 길을 막는다.
 // 견습 종지기인 나는 대종을 다시 울릴 종추를 지고, 길목마다 멈춘 종을 하나씩 울리며 길 끝으로 간다.
+// 2026-11-29 컨셉 방향 17차: 땅 곳곳이 전쟁 중이고, 나는 챕터마다 그 싸움을 도우러 간다.
 export const PROLOGUE =
-  '구름 위 길 끝의 대종이 멈추자, 땅의 노래가 끊기고 잿빛 고요가 번지기 시작했다. 견습 종지기인 나는 종추를 지고, 길목마다 멈춘 종을 울리며 길 끝으로 간다.';
+  '구름 위 길 끝의 대종이 멈추자 잿빛 고요가 번졌고, 고요에 홀린 무리가 땅 곳곳을 덮쳤다. 마을마다 싸움이 한창이다. 견습 종지기인 나는 종추를 지고, 싸우는 이들을 도우며 멈춘 종을 울리러 간다.';
 
 // ---------- 챕터 ----------
 
@@ -271,7 +278,7 @@ export const CHAPTERS: Chapter[] = [
     theme: 'forest',
     art: 'hires',
     title: '1챕터 · 굽이 강 숲길',
-    intro: '길을 떠난 첫날 밤. 숲 예배당의 종이 멈췄고, 동쪽 둥지에서 고요에 홀린 숲의 무리가 몰려온다.',
+    intro: '숲 마을이 사흘째 불타고 있다. 숲 예배당의 종이 멈추자 고요에 홀린 숲의 무리가 동쪽 둥지에서 쏟아졌고, 마을 사람들이 강가 목책에서 버틴다. 다리를 건넌 적은 젖어서 서리에 약하다.',
     goal: '새벽까지 버텨 숲 예배당의 종을 다시 울린다.',
     outro: '숲 예배당의 종이 울렸다. 홀렸던 숲의 무리가 잠에서 깬 듯 흩어지고, 종소리가 늪지 쪽 길을 가리킨다.',
     map: [
@@ -315,7 +322,7 @@ export const CHAPTERS: Chapter[] = [
     art: 'dusk',
     artTheme: 'swamp',
     title: '2챕터 · 두 갈래 늪지',
-    intro: '늪 수도원으로 가는 두 갈래 길. 노래를 잃은 늪의 생물들이 양쪽 둥지에서 밀려온다. 늪길에서는 적이 느려진다.',
+    intro: '늪 수도원이 포위당했다. 노래를 잃은 늪의 생물들이 두 갈래 길로 밀려오고, 수도사들은 종탑에 갇혀 있다. 늪길에서는 적이 느려진다.',
     goal: '수도원 종탑을 지켜 내고 종을 울린다.',
     outro: '수도원 종이 다시 울렸다. 늪에 노래가 돌아오고, 종소리가 서리 고개를 가리킨다.',
     map: [
@@ -360,7 +367,7 @@ export const CHAPTERS: Chapter[] = [
     art: 'hires',
     artTheme: 'snow',
     title: '3챕터 · 서리 고개',
-    intro: '눈 덮인 고개의 종탑. 고요가 바람 소리마저 삼켜, 얼어붙은 짐승들이 얼음길을 미끄러져 내려온다.',
+    intro: '서리 고개의 파수꾼들이 마지막 초소에서 버티고 있다. 고요가 바람 소리마저 삼켜, 얼어붙은 짐승들이 얼음길을 미끄러져 내려온다.',
     goal: '고개 종탑의 얼어붙은 종을 녹여 울린다.',
     outro: '얼음 종이 깨어나 맑게 울렸다. 눈보라가 걷히고 단풍 협곡으로 내려가는 길이 보인다.',
     map: [
@@ -406,7 +413,7 @@ export const CHAPTERS: Chapter[] = [
     art: 'hires',
     artTheme: 'autumn',
     title: '4챕터 · 단풍 협곡',
-    intro: '옛 광부들이 판 동굴 협곡. 갱도 종이 멈추자 땅속 짐승들이 동굴을 타고 쏟아진다. 동굴 안의 적은 공격할 수 없다.',
+    intro: '광부 마을 사람들이 갱도 안으로 몰렸다. 갱도 종이 멈추자 땅속 짐승들이 동굴을 타고 쏟아진다. 동굴 안의 적은 공격할 수 없다.',
     goal: '갱도 입구의 광부 종을 울려 동굴을 잠재운다.',
     outro: '광부 종이 협곡에 메아리쳤다. 동굴이 조용해지고, 별빛 들판으로 가는 고갯길이 열린다.',
     map: [
@@ -453,7 +460,7 @@ export const CHAPTERS: Chapter[] = [
     art: 'hires',
     artTheme: 'starlight',
     title: '5챕터 · 별빛 수정 들판',
-    intro: '별을 재던 관측소 들판. 수정이 고요를 머금고, 세 둥지에서 빛나는 것들이 몰려온다. 수정 밭의 타워는 더 세게 친다.',
+    intro: '별 관측소가 세 방향에서 공격받고 있다. 고요를 머금은 수정에서 빛나는 것들이 깨어났다. 수정 밭의 타워는 더 세게 친다.',
     goal: '관측소의 별종을 울려 하늘 길을 연다.',
     outro: '별종이 울리자 수정이 맑게 노래했다. 밤하늘에 길 끝으로 가는 별자리가 떠오른다. 아직 절반이다.',
     map: [
@@ -501,7 +508,7 @@ export const CHAPTERS: Chapter[] = [
     art: 'hires',
     artTheme: 'meadow',
     title: '6챕터 · 샘물 초원',
-    intro: '맑은 샘이 솟던 성소. 고요가 샘물 소리를 막자, 가시를 세운 초원의 무리가 몰려온다. 샘 옆 타워는 더 빨리 쏜다.',
+    intro: '샘의 성소를 지키던 순례자들이 하나둘 쓰러진다. 가시를 세운 초원의 무리가 샘을 에워쌌다. 샘 옆 타워는 더 빨리 쏜다.',
     goal: '샘의 성소에 걸린 물종을 울려 샘을 다시 노래하게 한다.',
     outro: '물종 소리에 샘이 다시 솟았다. 샘물이 흘러가는 쪽, 바다의 섬들로 길이 이어진다.',
     map: [
@@ -550,7 +557,7 @@ export const CHAPTERS: Chapter[] = [
     art: 'hires',
     artTheme: 'sea',
     title: '7챕터 · 물결 군도',
-    intro: '강 두 줄기 사이 섬들. 등대 종이 멈추자 물속 것들이 다리를 건너온다. 물길이 땅을 갈라 지을 자리가 좁다.',
+    intro: '섬마을 등대의 불이 꺼졌다. 물속 것들이 다리를 건너 섬마다 올라오고 있다. 물길이 땅을 갈라 지을 자리가 좁다.',
     goal: '섬 등대의 종을 울려 바닷길을 밝힌다.',
     outro: '등대 종이 울리고 불이 켜졌다. 불빛이 가리키는 언덕 위로 무너진 성이 보인다.',
     map: [
@@ -599,7 +606,7 @@ export const CHAPTERS: Chapter[] = [
     art: 'hires',
     artTheme: 'ruins',
     title: '8챕터 · 옛 성터',
-    intro: '대종을 지키던 기사단의 무너진 성. 성 예배당 종이 멈추고, 갑옷과 돌이 일어선다. 받침돌 위 타워는 더 멀리, 더 세게 친다.',
+    intro: '옛 기사단의 성이 다시 무너지기 직전이다. 성 예배당 종이 멈추자 쓰러진 갑옷과 돌이 일어나 적이 되었다. 받침돌 위 타워는 더 멀리, 더 세게 친다.',
     goal: '성 예배당의 종을 울려 옛 기사단의 맹세를 깨운다.',
     outro: '예배당 종이 울리자 갑옷 유령이 무릎을 꿇었다. 기사단의 기록에, 대종의 종추를 벼린 화산 대장간이 적혀 있다.',
     map: [
@@ -648,7 +655,7 @@ export const CHAPTERS: Chapter[] = [
     art: 'hires',
     artTheme: 'volcano',
     title: '9챕터 · 용암 기슭',
-    intro: '대종의 종추를 처음 벼린 화산 대장간. 고요가 불꽃 소리까지 삼켜 불의 생물들이 날뛴다. 불탄 길을 지나는 적은 화상을 입는다.',
+    intro: '화산 대장간의 대장장이들이 불길 속에서 싸우고 있다. 고요가 불꽃 소리까지 삼켜 불의 생물들이 날뛴다. 불탄 길을 지나는 적은 화상을 입는다.',
     goal: '대장간 모루종을 울려 종추를 다시 벼린다.',
     outro: '모루종이 울리고 종추가 붉게 빛났다. 이제 대종을 울릴 수 있다. 구름 위로 오르는 길만 남았다.',
     map: [
@@ -697,7 +704,7 @@ export const CHAPTERS: Chapter[] = [
     art: 'hires',
     artTheme: 'sky',
     title: '10챕터 · 구름 위 길 끝',
-    intro: '길의 끝, 구름 위 대종탑. 고요의 한가운데에서 지금까지의 모든 것이 세 갈래로 몰려온다.',
+    intro: '길의 끝, 구름 위 대종탑. 마지막 전장에 지금까지 도운 이들이 모였다. 고요의 한가운데에서 모든 것이 세 갈래로 몰려온다.',
     goal: '대종탑을 지켜 내고, 대종을 울린다.',
     outro: '대종이 울렸다. 잿빛 고요가 걷히고 땅의 노래가 돌아온다. 길 끝에서, 순례단이 처음으로 한자리에 모였다.',
     map: [
@@ -744,3 +751,35 @@ export const CHAPTERS: Chapter[] = [
 
 /** 챕터에서 처음부터 지을 수 있는 타워 */
 export const BASE_TOWER: TowerKind = 'arrow';
+
+// ---------- 도감 ----------
+
+/** 적마다 나오는 챕터 번호(도감용). 일반 적·특별한 적·보스·분열로 생기는 적까지 */
+export function enemyAppearances(): Map<EnemyKind, number[]> {
+  const out = new Map<EnemyKind, number[]>();
+  const add = (k: EnemyKind, id: number) => {
+    const list = out.get(k) ?? [];
+    if (!list.includes(id)) list.push(id);
+    out.set(k, list);
+    const sp = ENEMIES[k].split;
+    if (sp) add(sp.kind, id);
+  };
+  for (const ch of CHAPTERS) {
+    add('mushroom', ch.id);
+    if (ch.wave.squirrelFrom <= ch.finalRound) add('squirrel', ch.id);
+    if (ch.wave.turtleFrom <= ch.finalRound) add('turtle', ch.id);
+    for (const s of ch.wave.specials ?? []) add(s.kind, ch.id);
+    for (const b of ch.bosses) add(b.kind, ch.id);
+  }
+  return out;
+}
+
+/** 타워가 처음 쓰이는 챕터와 여는 동료(도감용) */
+export function towerOrigin(kind: TowerKind): { chapter: number; companion: string | null } {
+  if (kind === BASE_TOWER) return { chapter: 1, companion: null };
+  for (const ch of CHAPTERS) {
+    const c = ch.companions.find((m) => 'tower' in m.unlock && m.unlock.tower === kind);
+    if (c) return { chapter: ch.id, companion: c.name };
+  }
+  return { chapter: 0, companion: null };
+}

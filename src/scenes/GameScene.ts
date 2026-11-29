@@ -5,6 +5,10 @@ import Phaser from 'phaser';
 import {
   CHAPTERS,
   PROLOGUE,
+  BRIDGE_SLOW,
+  WET_SECONDS,
+  enemyAppearances,
+  towerOrigin,
   COLS,
   ENEMIES,
   enemyTraits,
@@ -33,6 +37,7 @@ import type { Point, Terrain } from '../logic/grid';
 import { buildWave } from '../logic/waves';
 import { World, type Enemy, type Tower } from '../logic/world';
 import { renderPixelMap } from '../pixel/mapArt';
+import { renderWarLayer } from '../pixel/warArt';
 import { ENEMY_COLOR, ENEMY_MOTION, ICON_SPRITES, STYLES, buildStyleSprites, type PixelStyle } from '../pixel/sprites';
 
 type Mode = { kind: 'none' } | { kind: 'tower'; tower: TowerKind };
@@ -62,6 +67,12 @@ type Tone = 'info' | 'warn' | 'good';
 const FALLBACK = '"Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif';
 const FONT = `"Galmuri11", ${FALLBACK}`;
 /** 갈무리 픽셀 폰트는 제 크기(11·14px)나 그 두 배에서 또렷하다. 원하는 크기를 가까운 크기로 맞춘다 */
+/** 받침 있으면 '이', 없으면 '가' */
+function josaIGa(word: string): string {
+  const c = word.charCodeAt(word.length - 1) - 0xac00;
+  return c >= 0 && c <= 11171 && c % 28 !== 0 ? '이' : '가';
+}
+
 function pf(size: number): { fontFamily: string; fontSize: string } {
   if (size >= 16) return { fontFamily: FONT, fontSize: '22px' };
   if (size >= 14) return { fontFamily: `"Galmuri14", ${FALLBACK}`, fontSize: '14px' };
@@ -280,7 +291,7 @@ const TERRAIN_INFO: Partial<Record<Terrain, string>> = {
   grass: '풀밭: 타워를 지을 수 있다.',
   flower: '꽃밭: 타워를 지을 수 있다.',
   hill: `언덕: 여기 지은 타워는 사거리 +${HILL_RANGE_BONUS}.`,
-  water: '물: 지을 수 없다.',
+  water: '강: 지을 수 없다. 다리를 건넌 적은 젖어서 서리 등대에 더 느려진다.',
   swamp: '늪: 지을 수 없다. 늪을 지나는 길에서는 적이 느려진다.',
   ice: '빙판: 지을 수 없다. 얼음길에서는 적이 미끄러져 빨라진다.',
   spring: `샘: 지을 수 없다. 바로 옆(대각선 포함) 타워는 ${Math.round((1 / SPRING_COOLDOWN - 1) * 100)}% 더 빨리 쏜다.`,
@@ -309,6 +320,17 @@ export class GameScene extends Phaser.Scene {
   private towerSprites = new Map<number, { body: Phaser.GameObjects.Image; raft: Phaser.GameObjects.Image | null }>();
   private enemySprites = new Map<number, { img: Phaser.GameObjects.Image; lastX: number; flip: boolean; lastHp: number; flashUntil: number; born: number }>();
   private previewSprite: Phaser.GameObjects.Image | null = null;
+  // 전쟁 분위기(컨셉 방향 17차): 챕터는 어둡게 시작하고, 깨면 밝아진다
+  private warImage: Phaser.GameObjects.Image | null = null;
+  private warFires: { x: number; y: number }[] = [];
+  private warEmitters: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
+  private fxG!: Phaser.GameObjects.Graphics;
+  private brighten: { start: number; dur: number } | null = null;
+  private revealAt = 0;
+  private lastPhase = '';
+  // 도감
+  private codex: 'enemy' | 'tower' | null = null;
+  private codexSel = 0;
 
   private mapG!: Phaser.GameObjects.Graphics;
   private entG!: Phaser.GameObjects.Graphics;
@@ -348,6 +370,16 @@ export class GameScene extends Phaser.Scene {
     this.shadowG = this.add.graphics().setDepth(0.9).setPosition(MAP_X, 0);
     this.uiG = this.add.graphics().setDepth(2);
     this.modalG = this.add.graphics().setDepth(10);
+    this.fxG = this.add.graphics().setDepth(0.6).setPosition(MAP_X, TOP);
+    if (!this.textures.exists('fx-dot')) {
+      const cv = document.createElement('canvas');
+      cv.width = 3;
+      cv.height = 3;
+      const c = cv.getContext('2d')!;
+      c.fillStyle = '#ffffff';
+      c.fillRect(0, 0, 3, 3);
+      this.textures.addCanvas('fx-dot', cv);
+    }
     this.createVignette();
 
     this.input.mouse?.disableContextMenu();
@@ -394,6 +426,13 @@ export class GameScene extends Phaser.Scene {
     this.newGame(n - 1);
   }
 
+  /** 자동 검증용: 도감을 연다 */
+  debugCodex(kind: 'enemy' | 'tower', sel = 0): void {
+    this.menuOpen = true;
+    this.codex = kind;
+    this.codexSel = sel;
+  }
+
   /** 자동 검증용: 메뉴를 열고 닫는다 */
   debugMenu(open: boolean): void {
     this.menuOpen = open;
@@ -412,7 +451,12 @@ export class GameScene extends Phaser.Scene {
     this.floaters.forEach((f) => f.text.destroy());
     this.floaters = [];
     this.mapDirty = true;
+    this.codex = null;
+    this.brighten = null;
+    this.revealAt = 0;
+    this.lastPhase = 'build';
     this.setupPixelArt();
+    this.setupWar();
     const ch = this.world.chapter;
     // 챕터 시작 띠: 1챕터는 전제부터
     const lines = index === 0 ? [PROLOGUE, ch.intro] : [ch.intro];
@@ -460,6 +504,11 @@ export class GameScene extends Phaser.Scene {
   /** 이긴 뒤에는 다음 챕터로, 진 뒤에는 같은 챕터를 처음부터 */
   private afterEnd(): void {
     const w = this.world;
+    // 밝아지는 연출 중이면 먼저 결과 창부터 띄운다
+    if (w.phase === 'won' && this.time.now < this.revealAt) {
+      this.revealAt = this.time.now;
+      return;
+    }
     if (w.phase === 'won' && this.chapterIndex + 1 < CHAPTERS.length) this.newGame(this.chapterIndex + 1);
     else this.newGame(this.chapterIndex);
   }
@@ -501,17 +550,26 @@ export class GameScene extends Phaser.Scene {
     const w = this.world;
     if (e.code === 'KeyM' || (e.code === 'KeyR' && e.shiftKey)) {
       this.menuOpen = !this.menuOpen;
+      this.codex = null;
       return;
     }
     if (e.code === 'Escape') {
-      if (this.menuOpen) this.menuOpen = false;
+      if (this.codex) this.codex = null;
+      else if (this.menuOpen) this.menuOpen = false;
       else if (this.mode.kind !== 'none' || this.selectedTower !== null) {
         this.mode = { kind: 'none' };
         this.selectedTower = null;
       } else this.menuOpen = true;
       return;
     }
-    if (this.menuOpen) return;
+    if (this.menuOpen) {
+      if (this.codex && (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
+        const n = this.codex === 'enemy' ? this.codexEnemies().length : 6;
+        const step = e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowRight' ? 1 : e.code === 'ArrowUp' ? -5 : 5;
+        this.codexSel = (this.codexSel + step + n) % n;
+      }
+      return;
+    }
     if (e.code === 'Space') {
       e.preventDefault();
       if (w.phase === 'build') this.startRound();
@@ -562,6 +620,11 @@ export class GameScene extends Phaser.Scene {
       for (let i = 0; i < steps; i++) w.step(total / steps);
     }
     this.consumeEvents();
+    if (w.phase !== this.lastPhase) {
+      if (w.phase === 'won') this.brightenWorld();
+      this.lastPhase = w.phase;
+    }
+    this.drawWarFx();
 
     if (this.mapDirty) {
       this.mapDirty = false;
@@ -673,6 +736,126 @@ export class GameScene extends Phaser.Scene {
 
   private enemyKey(kind: EnemyKind, frame: number): string {
     return `${this.prefix}-${kind}-${frame}`;
+  }
+
+  /** 전쟁 중인 겉모습: 어두운 맵 층, 불, 연기, 재. 챕터를 깨면 brightenWorld()로 걷어 낸다 */
+  private setupWar(): void {
+    this.warImage?.destroy();
+    this.warImage = null;
+    this.warEmitters.forEach((e) => e.destroy());
+    this.warEmitters = [];
+    this.warFires = [];
+    if (!this.art || !this.textures.exists('px-map')) return;
+    const bright = this.textures.get('px-map').getSourceImage() as HTMLCanvasElement;
+    const layer = renderWarLayer(bright, this.world, STYLES[this.art].unit, this.world.chapter.artTheme ?? 'forest');
+    if (this.textures.exists('px-war')) this.textures.remove('px-war');
+    this.textures.addCanvas('px-war', layer.canvas);
+    this.warImage = this.add.image(MAP_X, TOP, 'px-war').setOrigin(0, 0).setScale(this.pxScale).setDepth(0.55);
+    this.warFires = layer.fires;
+    for (const f of layer.fires) {
+      const fx = MAP_X + (f.x + 0.5) * TILE;
+      const fy = TOP + (f.y + 0.6) * TILE;
+      // 검은 연기 기둥
+      this.warEmitters.push(
+        this.add
+          .particles(fx, fy - 10, 'fx-dot', {
+            speedY: { min: -34, max: -18 },
+            speedX: { min: -8, max: 10 },
+            accelerationX: 6,
+            lifespan: 2600,
+            scale: { start: 2, end: 6 },
+            alpha: { start: 0.5, end: 0 },
+            tint: [0x2a2430, 0x3a3240, 0x4a4250],
+            frequency: 140,
+          })
+          .setDepth(1.7),
+      );
+      // 불티
+      this.warEmitters.push(
+        this.add
+          .particles(fx, fy - 6, 'fx-dot', {
+            speedY: { min: -70, max: -36 },
+            speedX: { min: -14, max: 14 },
+            lifespan: 1100,
+            scale: { start: 1, end: 0.4 },
+            alpha: { start: 1, end: 0 },
+            tint: [0xffd27a, 0xff8a3a, 0xe8572f],
+            frequency: 260,
+          })
+          .setDepth(1.75),
+      );
+    }
+    // 맵 전체에 내려앉는 재
+    this.warEmitters.push(
+      this.add
+        .particles(MAP_X, TOP, 'fx-dot', {
+          x: { min: 0, max: MAP_W },
+          y: { min: -10, max: MAP_H },
+          speedY: { min: 8, max: 22 },
+          speedX: { min: -10, max: 4 },
+          lifespan: 4200,
+          scale: { start: 1, end: 0.7 },
+          alpha: { start: 0.55, end: 0 },
+          tint: [0x9a9098, 0x7a7080, 0xb4a8a0],
+          frequency: 70,
+        })
+        .setDepth(1.7),
+    );
+  }
+
+  /** 이 챕터의 싸움이 끝났다: 어두운 층을 걷고 불을 끄고 금빛을 뿌린다 */
+  private brightenWorld(): void {
+    const dur = 3000;
+    this.brighten = { start: this.time.now, dur };
+    this.revealAt = this.time.now + dur + 400;
+    this.warEmitters.forEach((e) => e.stop());
+    if (this.warImage) this.tweens.add({ targets: this.warImage, alpha: 0, duration: dur, ease: 'Sine.easeInOut' });
+    const sparkle = this.add
+      .particles(MAP_X, TOP, 'fx-dot', {
+        x: { min: 0, max: MAP_W },
+        y: { min: 0, max: MAP_H },
+        speedY: { min: -40, max: -14 },
+        lifespan: 1800,
+        scale: { start: 1.4, end: 0 },
+        alpha: { start: 1, end: 0 },
+        tint: [0xfff4c8, 0xffe07a, 0xffffff],
+        frequency: 18,
+      })
+      .setDepth(1.76);
+    this.warEmitters.push(sparkle);
+    this.time.delayedCall(dur, () => sparkle.stop());
+    this.pushMessage('종소리가 퍼지자 연기가 걷히고, 빛이 돌아온다', 'good');
+  }
+
+  /** 불꽃(전쟁 중)과 승리의 빛 고리 */
+  private drawWarFx(): void {
+    const g = this.fxG;
+    g.clear();
+    const now = this.time.now;
+    const fade = this.brighten ? Math.max(0, 1 - (now - this.brighten.start) / (this.brighten.dur * 0.5)) : 1;
+    if (fade > 0)
+      for (const f of this.warFires) {
+        const cx = (f.x + 0.5) * TILE;
+        const by = (f.y + 0.85) * TILE;
+        for (let k = 0; k < 3; k++) {
+          const flick = Math.sin(now / 90 + k * 2.1 + f.x) * 0.5 + 0.5;
+          const h = (TILE * (0.55 - k * 0.13)) * (0.8 + flick * 0.35);
+          const half = TILE * (0.22 - k * 0.05);
+          const col = [0xe8572f, 0xff8a3a, 0xffd27a][k];
+          const ox = Math.sin(now / 130 + k) * 2;
+          g.fillStyle(col, fade).fillTriangle(cx - half + ox, by, cx + half + ox, by, cx + ox * 2, by - h);
+        }
+      }
+    if (this.brighten) {
+      // 야영지에서 금빛 고리가 퍼져 나간다
+      const t = (now - this.brighten.start) / this.brighten.dur;
+      if (t < 1) {
+        const c = this.world.map.camp;
+        const r = t * MAP_W * 1.1;
+        g.lineStyle(6, 0xffe07a, 0.7 * (1 - t)).strokeCircle((c.x + 0.5) * TILE, (c.y + 0.5) * TILE, r);
+        g.lineStyle(2, 0xffffff, 0.8 * (1 - t)).strokeCircle((c.x + 0.5) * TILE, (c.y + 0.5) * TILE, r - 6);
+      }
+    }
   }
 
   /** 챕터가 바뀔 때 맵 그림과 스프라이트를 새로 준비한다 */
@@ -2032,7 +2215,7 @@ export class GameScene extends Phaser.Scene {
       if (ht === 'scorch') return `불탄 길: 지나는 적이 초마다 ${SCORCH_DPS} 화상 피해를 입는다.`;
       if (ht === 'tunnel') return '동굴: 안을 지나는 적은 공격할 수 없다.';
       if (ht === 'ice') return `얼음길: 지나는 적이 ${Math.round((ICE_FAST - 1) * 100)}% 빨라진다.`;
-      if (ht === 'water') return '다리: 적이 다니는 길이다.';
+      if (ht === 'water') return `다리: 좁아서 적이 ${Math.round((1 - BRIDGE_SLOW) * 100)}% 느려진다. 건넌 적은 ${WET_SECONDS}초 동안 젖어, 서리 등대에 더 꽁꽁 언다.`;
       return '길: 적이 다니는 길이다.';
     }
     if (ht === 'camp') return '야영지: 우리가 지키는 곳.';
@@ -2198,6 +2381,7 @@ export class GameScene extends Phaser.Scene {
   private drawEndModal(): void {
     const w = this.world;
     if (w.phase !== 'won' && w.phase !== 'lost') return;
+    if (w.phase === 'won' && this.time.now < this.revealAt) return;
     const g = this.modalG;
     const next = CHAPTERS[this.chapterIndex + 1];
     g.fillStyle(0x000000, 0.6).fillRect(MAP_X, TOP, MAP_W, MAP_H);
@@ -2223,11 +2407,15 @@ export class GameScene extends Phaser.Scene {
     g.fillStyle(0x000000, 0.7).fillRect(0, 0, WIDTH, HEIGHT);
     // 메뉴 밖은 눌러도 아무 일 없게 막는다
     this.hit(0, 0, WIDTH, HEIGHT, () => {});
+    if (this.codex) return this.drawCodex(g);
     const pw = 460;
-    const ph = 330;
+    const ph = 400;
     const px = WIDTH / 2 - pw / 2;
     const py = HEIGHT / 2 - ph / 2;
     this.frame(g, px, py, pw, ph, UI.panel, UI.bronzeLight);
+    this.label(px + 40, py + 250, '도감', { size: 14, color: UI.goldText, depth: 11 });
+    this.button(g, px + 40, py + 276, pw / 2 - 50, 34, '몬스터 도감', () => this.openCodex('enemy'), { size: 14, depth: 11 });
+    this.button(g, px + pw / 2 + 10, py + 276, pw / 2 - 50, 34, '타워 도감', () => this.openCodex('tower'), { size: 14, depth: 11 });
     this.label(px + pw / 2, py + 32, '메뉴', { size: 22, ox: 0.5, oy: 0.5, color: UI.goldText, depth: 11 });
     this.button(g, px + 40, py + 62, pw / 2 - 50, 34, '계속하기', () => (this.menuOpen = false), { state: 'on', size: 14, depth: 11 });
     this.button(g, px + pw / 2 + 10, py + 62, pw / 2 - 50, 34, '이 챕터 처음부터', () => this.newGame(this.chapterIndex), { state: 'danger', size: 14, depth: 11 });
@@ -2239,5 +2427,146 @@ export class GameScene extends Phaser.Scene {
       this.button(g, bx, by, bw, 34, `${ch.id}`, () => this.newGame(i), { state: i === this.chapterIndex ? 'on' : 'normal', size: 14, depth: 11 });
     });
     this.label(px + pw / 2, py + ph - 34, '다시 시작하거나 챕터를 바꾸면 지금 진행은 사라집니다.', { ox: 0.5, oy: 0.5, color: UI.faint, depth: 11 });
+  }
+
+  // ---------- 도감 ----------
+
+  private openCodex(kind: 'enemy' | 'tower'): void {
+    this.codex = kind;
+    this.codexSel = 0;
+  }
+
+  /** 도감 순서: 처음 나오는 챕터 순, 같은 챕터면 일반 적 다음 보스 */
+  private codexEnemies(): { kind: EnemyKind; chapters: number[] }[] {
+    const ap = enemyAppearances();
+    return [...ap.entries()]
+      .map(([kind, chapters]) => ({ kind, chapters: chapters.sort((a, b) => a - b) }))
+      .sort((a, b) => a.chapters[0] - b.chapters[0] || Number(ENEMIES[a.kind].boss) - Number(ENEMIES[b.kind].boss));
+  }
+
+  /** 그림을 box 안에 맞추는 배율(픽셀이 뭉개지지 않게 0.5 단위) */
+  private fitScale(key: string, box: number, max = 4): number {
+    if (!this.textures.exists(key)) return 1;
+    const img = this.textures.get(key).getSourceImage() as HTMLCanvasElement;
+    const k = Math.min(box / img.width, box / img.height, max);
+    return Math.max(0.5, Math.floor(k * 2) / 2);
+  }
+
+  private drawCodex(g: Phaser.GameObjects.Graphics): void {
+    const pw = 1040;
+    const ph = 640;
+    const px = WIDTH / 2 - pw / 2;
+    const py = HEIGHT / 2 - ph / 2;
+    this.frame(g, px, py, pw, ph, UI.panel, UI.bronzeLight);
+    const enemyTab = this.codex === 'enemy';
+    this.label(px + 30, py + 22, enemyTab ? '몬스터 도감' : '타워 도감', { size: 22, color: UI.goldText, depth: 11 });
+    this.button(g, px + 250, py + 18, 120, 30, '몬스터', () => this.openCodex('enemy'), { state: enemyTab ? 'on' : 'normal', depth: 11 });
+    this.button(g, px + 378, py + 18, 120, 30, '타워', () => this.openCodex('tower'), { state: enemyTab ? 'normal' : 'on', depth: 11 });
+    this.button(g, px + pw - 150, py + 18, 120, 30, '메뉴로 (Esc)', () => (this.codex = null), { depth: 11 });
+    g.fillStyle(UI.bronze, 1).fillRect(px + 20, py + 60, pw - 40, 1);
+    const frame = Math.floor(this.time.now / 220) % 4;
+    const style = 'hr';
+
+    if (enemyTab) {
+      const list = this.codexEnemies();
+      this.codexSel = Math.min(this.codexSel, list.length - 1);
+      const cell = 66;
+      const gx = px + 30;
+      const gy = py + 76;
+      list.forEach((e, i) => {
+        const cx = gx + (i % 5) * (cell + 6);
+        const cy = gy + Math.floor(i / 5) * (cell + 6);
+        const def = ENEMIES[e.kind];
+        const sel = i === this.codexSel;
+        g.fillStyle(UI.frameDark, 1).fillRect(cx, cy, cell, cell);
+        g.fillStyle(sel ? UI.panel2 : def.boss ? 0x4a2236 : UI.inset, 1).fillRect(cx + 2, cy + 2, cell - 4, cell - 4);
+        if (sel) g.lineStyle(2, UI.gold, 1).strokeRect(cx - 1, cy - 1, cell + 2, cell + 2);
+        const key = `${style}-${e.kind}-${sel ? frame : 0}`;
+        this.icon(cx + cell / 2, cy + cell / 2 + 4, key, { scale: this.fitScale(key, cell - 14, 2), depth: 11 });
+        this.label(cx + 4, cy + 3, `${e.chapters[0]}`, { color: def.boss ? UI.red : UI.faint, depth: 11 });
+        this.hit(cx, cy, cell, cell, () => (this.codexSel = i));
+      });
+      this.label(gx, py + ph - 34, '칸을 누르거나 방향키로 고른다. 왼쪽 위 숫자는 처음 나오는 챕터.', { color: UI.faint, depth: 11 });
+
+      // 오른쪽: 자세히
+      const sel = list[this.codexSel];
+      const def = ENEMIES[sel.kind];
+      const dx = px + 420;
+      const dy = py + 80;
+      g.fillStyle(UI.frameDark, 1).fillRect(dx, dy, 170, 170);
+      g.fillStyle(def.boss ? 0x4a2236 : UI.inset, 1).fillRect(dx + 3, dy + 3, 164, 164);
+      const big = `${style}-${sel.kind}-${frame}`;
+      this.icon(dx + 85, dy + 92, big, { scale: this.fitScale(big, 140, 5), depth: 11 });
+      const tx = dx + 190;
+      this.label(tx, dy, def.name, { size: 22, color: def.boss ? UI.red : UI.goldText, depth: 11 });
+      const traits = enemyTraits(def);
+      this.label(tx, dy + 34, [def.boss ? '보스' : '일반 적', ...traits].join(' · '), { color: traits.length ? UI.goldText : UI.dim, depth: 11 });
+      const stats = [
+        `기본 체력 ${def.hp}${def.boss ? '' : ' (챕터·라운드마다 늘어난다)'}`,
+        `속도 ${def.speed}칸/초 · 처치 골드 ${def.gold}`,
+        `야영지에 닿으면 체력 −${def.leak}`,
+      ];
+      if (def.split) stats.push(`쓰러지면 ${ENEMIES[def.split.kind].name} ${def.split.count}마리로 나뉜다`);
+      this.label(tx, dy + 62, stats.join('\n'), { color: UI.bone, depth: 11, wrap: pw - (tx - px) - 30 });
+      this.label(tx, dy + 140, `나오는 곳: ${sel.chapters.map((c) => `${c}챕터`).join(', ')}`, { color: UI.dim, depth: 11, wrap: pw - (tx - px) - 30 });
+      g.fillStyle(UI.bronze, 1).fillRect(dx, dy + 190, pw - (dx - px) - 30, 1);
+      this.label(dx, dy + 206, '상대하는 법', { size: 14, color: UI.goldText, depth: 11 });
+      this.label(dx, dy + 232, this.enemyCounterInfo(sel.kind), { color: UI.bone, depth: 11, wrap: pw - (dx - px) - 40 });
+      if (def.lore) {
+        this.label(dx, dy + 320, '사연', { size: 14, color: UI.goldText, depth: 11 });
+        this.label(dx, dy + 346, def.lore, { color: UI.dim, depth: 11, wrap: pw - (dx - px) - 40 });
+      }
+      return;
+    }
+
+    // 타워 도감
+    const kinds = Object.keys(TOWERS) as TowerKind[];
+    this.codexSel = Math.min(this.codexSel, kinds.length - 1);
+    const cell = 108;
+    const gx = px + 30;
+    const gy = py + 80;
+    kinds.forEach((kind, i) => {
+      const cx = gx + (i % 3) * (cell + 10);
+      const cy = gy + Math.floor(i / 3) * (cell + 34);
+      const sel = i === this.codexSel;
+      g.fillStyle(UI.frameDark, 1).fillRect(cx, cy, cell, cell);
+      g.fillStyle(sel ? UI.panel2 : UI.inset, 1).fillRect(cx + 2, cy + 2, cell - 4, cell - 4);
+      g.fillStyle(GLASS[kind], 0.35).fillRect(cx + 2, cy + 2, cell - 4, cell - 4);
+      if (sel) g.lineStyle(2, UI.gold, 1).strokeRect(cx - 1, cy - 1, cell + 2, cell + 2);
+      const key = `${style}-${kind}-3`;
+      this.icon(cx + cell / 2, cy + cell - 8, key, { scale: this.fitScale(key, cell - 20, 3), oy: 1, depth: 11 });
+      this.label(cx + cell / 2, cy + cell + 6, TOWERS[kind].name, { ox: 0.5, color: sel ? UI.goldText : UI.bone, depth: 11 });
+      this.hit(cx, cy, cell, cell + 24, () => (this.codexSel = i));
+    });
+
+    const kind = kinds[this.codexSel];
+    const def = TOWERS[kind];
+    const origin = towerOrigin(kind);
+    const dx = px + 420;
+    const dy = py + 80;
+    this.label(dx, dy, def.name, { size: 22, color: UI.goldText, depth: 11 });
+    this.label(dx, dy + 32, origin.companion ? `${origin.chapter}챕터부터 · ${origin.companion}${josaIGa(origin.companion)} 합류하면 지을 수 있다` : '처음부터 지을 수 있는 기본 타워', { color: UI.dim, depth: 11 });
+    this.label(dx, dy + 56, this.towerBlurb(kind), { color: UI.bone, depth: 11, wrap: pw - (dx - px) - 40 });
+    // 단계별 그림과 수치
+    for (let lv = 1; lv <= MAX_LEVEL; lv++) {
+      const L = def.levels[lv - 1];
+      const bx = dx + (lv - 1) * 196;
+      const by = dy + 118;
+      g.fillStyle(UI.frameDark, 1).fillRect(bx, by, 184, 300);
+      g.fillStyle(UI.inset, 1).fillRect(bx + 2, by + 2, 180, 296);
+      const key = `${style}-${kind}-${lv}`;
+      this.icon(bx + 92, by + 128, key, { scale: this.fitScale(key, 110, 4), oy: 1, depth: 11 });
+      this.label(bx + 92, by + 140, `${lv}단계 ${'★'.repeat(lv)}`, { ox: 0.5, size: 14, color: UI.goldText, depth: 11 });
+      const lines = [lv === 1 ? `건설 ${L.cost}G` : `강화 ${L.cost}G`];
+      if (kind === 'drum') lines.push(`옆 타워 피해 +${Math.round(L.buff! * 100)}%`, `범위 ${L.range}칸`);
+      else {
+        lines.push(`피해 ${L.damage} · 사거리 ${L.range}`, `재사용 ${L.cooldown}초`);
+        if (L.splash) lines.push(`폭발 반경 ${L.splash}`);
+        if (L.slow) lines.push(`감속 ${Math.round((1 - L.slow) * 100)}%`);
+        if (L.minRange) lines.push(`${L.minRange}칸 안은 못 맞힘`);
+      }
+      this.label(bx + 14, by + 168, lines.join('\n'), { color: UI.bone, depth: 11, wrap: 160 });
+    }
+    this.label(gx, py + ph - 34, '칸을 누르거나 방향키로 고른다.', { color: UI.faint, depth: 11 });
   }
 }
