@@ -30,6 +30,7 @@ loadFonts().then(() => {
     select: (id: number | null) => (game.scene.getScene('game') as GameScene).debugSelect(id),
     menu: (open: boolean) => (game.scene.getScene('game') as GameScene).debugMenu(open),
     codex: (kind: 'enemy' | 'tower', sel?: number) => (game.scene.getScene('game') as GameScene).debugCodex(kind, sel),
+    heralds: (f?: number) => (game.scene.getScene('game') as GameScene).debugHeralds(f),
     chapter: (n: number) => (game.scene.getScene('game') as GameScene).debugChapter(n),
   };
 });

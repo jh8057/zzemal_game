@@ -409,6 +409,17 @@ export class GameScene extends Phaser.Scene {
     this.newGame(n - 1);
   }
 
+  /** 자동 검증용: 챕터 전령 10명을 한 화면에 크게 늘어놓는다 */
+  debugHeralds(frame = 0): void {
+    this.add.rectangle(0, 0, WIDTH, HEIGHT, 0xf6eedb).setOrigin(0).setDepth(50);
+    for (let id = 1; id <= 10; id++) {
+      const x = 120 + ((id - 1) % 5) * 250;
+      const y = 300 + Math.floor((id - 1) / 5) * 320;
+      this.add.image(x, y, `hr-herald-${id}-${frame}`).setOrigin(0.5, 1).setScale(8).setDepth(51);
+      this.add.text(x, y + 10, `${id}`, { ...pf(14), color: '#2a1e2e' }).setOrigin(0.5, 0).setDepth(51);
+    }
+  }
+
   /** 자동 검증용: 도감을 연다 */
   debugCodex(kind: 'enemy' | 'tower', sel = 0): void {
     this.menuOpen = true;
@@ -724,7 +735,7 @@ export class GameScene extends Phaser.Scene {
     // 야영지 앞 마지막 여섯 칸 + 야영지
     const tiles = [...path.slice(-6), w.map.camp];
     const route = tiles.map((p) => ({ x: MAP_X + (p.x + 0.5) * TILE, y: TOP + (p.y + 0.8) * TILE }));
-    const sprite = this.add.image(route[0].x, route[0].y, `${this.prefix}-scout-0`).setOrigin(0.5, 1).setScale(this.pxScale).setDepth(1.9);
+    const sprite = this.add.image(route[0].x, route[0].y, `${this.prefix}-herald-${this.world.chapter.id}-0`).setOrigin(0.5, 1).setScale(this.pxScale).setDepth(1.9);
     this.intro = { route, start: this.time.now, sprite, banner };
   }
 
@@ -772,10 +783,10 @@ export class GameScene extends Phaser.Scene {
     const seg = Math.min(legs, Math.floor(Math.min(t, tRun) / RUN));
     const next = shouting ? it.route[0] : it.route[Math.min(it.route.length - 1, seg + 1)];
     const here = shouting ? pos : it.route[seg];
-    const frame = shouting ? Math.floor(t * 6) % 2 : Math.floor(t * 10) % 4;
+    const frame = shouting ? (Math.floor(t * 5) % 2) * 2 : Math.floor(t * 10) % 4; // 외칠 때는 제자리에서 폴짝
     it.sprite
-      .setTexture(`${this.prefix}-scout-${frame}`)
-      .setPosition(Math.round(pos.x), Math.round(pos.y) - (shouting && frame ? 3 : 0))
+      .setTexture(`${this.prefix}-herald-${this.world.chapter.id}-${frame}`)
+      .setPosition(Math.round(pos.x), Math.round(pos.y))
       .setFlipX(next.x < here.x)
       .setAlpha(alpha);
     if (!shouting) return;
@@ -785,7 +796,7 @@ export class GameScene extends Phaser.Scene {
     const bw = lb.width + 24;
     const bh = 32;
     const bx = Math.min(Math.max(pos.x - bw / 2, MAP_X + 6), MAP_X + MAP_W - bw - 6);
-    const by = pos.y - TILE * 1.1 - bh;
+    const by = pos.y - it.sprite.displayHeight - 14 - bh; // 머리 위로 띄운다
     lb.setPosition(Math.round(bx + 12), Math.round(by + 8));
     const ox = bx - MAP_X;
     const oy = by - TOP;
