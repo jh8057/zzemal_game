@@ -1,0 +1,11 @@
+{
+  "rusty_blade": { "name": "녹슨 검", "slot": "weapon", "price": 30, "mods": { "atk": 2 } },
+  "war_axe": { "name": "전투 도끼", "slot": "weapon", "price": 70, "mods": { "atk": 4, "speed": -1 } },
+  "ritual_dagger": { "name": "의식 단검", "slot": "weapon", "price": 90, "mods": { "atk": 3, "speed": 1 } },
+  "padded_coat": { "name": "누비 갑옷", "slot": "armor", "price": 30, "mods": { "def": 1, "hp": 10 } },
+  "chain_mail": { "name": "사슬 갑옷", "slot": "armor", "price": 70, "mods": { "def": 3, "speed": -1 } },
+  "bone_plate": { "name": "뼈 판금", "slot": "armor", "price": 120, "mods": { "def": 4, "hp": 20 } },
+  "lucky_coin": { "name": "행운 동전", "slot": "trinket", "price": 40, "mods": { "speed": 1 } },
+  "purity_amulet": { "name": "정화 부적", "slot": "trinket", "price": 50, "mods": { "hp": 15 } },
+  "skull_ring": { "name": "해골 반지", "slot": "trinket", "price": 100, "mods": { "atk": 2, "def": 1 } }
+}

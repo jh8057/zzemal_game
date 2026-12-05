@@ -1,1 +1,11 @@
-{}
+{
+  "bloodied_sigil": { "name": "피 묻은 인장", "desc": "파티 공격력 +2", "effects": [{ "type": "atk", "value": 2 }] },
+  "iron_reliquary": { "name": "철 성물함", "desc": "파티 방어력 +2", "effects": [{ "type": "def", "value": 2 }] },
+  "quick_bones": { "name": "가벼운 뼈", "desc": "파티 속도 +1.5", "effects": [{ "type": "speed", "value": 1.5 }] },
+  "ember_heart": { "name": "잿불 심장", "desc": "전투 시작 게이지 +30", "effects": [{ "type": "start_gauge", "value": 30 }] },
+  "hawk_eye": { "name": "매의 눈", "desc": "공격 perfect 시 게이지 +10 추가", "effects": [{ "type": "gauge_bonus_perfect", "value": 10 }] },
+  "mirror_ward": { "name": "거울 결계", "desc": "perfect 패링 시 받을 피해의 50% 반사", "effects": [{ "type": "parry_reflect", "value": 0.5 }] },
+  "grave_salt": { "name": "묘지 소금", "desc": "전투 후 생존자 HP 10 회복", "effects": [{ "type": "post_battle_heal", "value": 10 }] },
+  "whetstone": { "name": "검은 숫돌", "desc": "공격 perfect 피해 배율 +0.3", "effects": [{ "type": "perfect_mult_bonus", "value": 0.3 }] },
+  "warding_bell": { "name": "수호의 종", "desc": "good 패링 피해 50% → 25%", "effects": [{ "type": "good_parry_bonus", "value": 0.25 }] }
+}

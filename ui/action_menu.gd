@@ -1,62 +1,43 @@
-extends PanelContainer
-## 스킬 선택 메뉴. ui_up/ui_down으로 이동, confirm으로 선택.
+extends "res://ui/list_menu.gd"
+## 전투 스킬 메뉴. 고르면 EventBus.skill_chosen.
 
-var _options: Array = []
-var _index := 0
-var _list := VBoxContainer.new()
+const SLOT_TEXT := {"enemy": "적", "ally": "아군", "self": "자신"}
 
 
 func _ready() -> void:
-	add_child(_list)
 	visible = false
+	allow_cancel = false
+	chosen.connect(_on_chosen)
 	EventBus.action_menu_requested.connect(_on_menu_requested)
-	EventBus.skill_chosen.connect(_on_skill_chosen)
 
 
 func _on_menu_requested(actor, options: Array) -> void:
-	_options = options
-	_index = 0
-	var header := "%s - choose action" % actor.name
-	_render(header)
+	var items: Array = []
+	for o in options:
+		var cost := "" if o["cost"] == 0 else "  [게이지 %d]" % o["cost"]
+		items.append({"id": o["id"], "label": o["name"] + cost, "disabled": not o["usable"], "desc": _describe(o["id"], actor)})
+	set_items("%s의 차례" % actor.name, items)
 	visible = true
+	set_active(true)
 
 
-func _on_skill_chosen(_id: String) -> void:
+func _describe(skill_id: String, actor) -> String:
+	var s: Dictionary = DataDB.skill(skill_id)
+	var parts: Array = []
+	match s.get("effect", "damage"):
+		"heal": parts.append("회복 %d" % roundi(actor.atk * float(s.get("power", 1))))
+		"taunt": parts.append("다음 차례까지 적의 공격을 끌고 방어 상승")
+		"swap": parts.append("옆 동료와 자리를 바꾼다")
+		_: parts.append("위력 x%.1f%s" % [float(s.get("power", 1)), " · 전체" if s.get("aoe", false) else ""])
+	parts.append("사용: %s열" % "·".join(s.get("use_from", []).map(func(x): return str(int(x)))))
+	if s.has("target_slots"):
+		parts.append("대상: %s %s열" % [SLOT_TEXT.get(s.get("target", "enemy"), ""), "·".join(s["target_slots"].map(func(x): return str(int(x))))])
+	if s.get("timing", false):
+		parts.append("타이밍 입력")
+	return " / ".join(parts)
+
+
+func _on_chosen(id, _i: int) -> void:
 	visible = false
-
-
-func _render(header: String = "") -> void:
-	for c in _list.get_children():
-		c.queue_free()
-	if header != "":
-		_list.set_meta("header", header)
-	var title := Label.new()
-	title.text = _list.get_meta("header", "")
-	_list.add_child(title)
-	for i in _options.size():
-		var o: Dictionary = _options[i]
-		var label := Label.new()
-		var cost := "" if o["cost"] == 0 else "  [%d]" % o["cost"]
-		label.text = "%s %s%s" % [">" if i == _index else "  ", o["name"], cost]
-		if not o["usable"]:
-			label.modulate = Color(1, 1, 1, 0.35)
-		_list.add_child(label)
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if not visible or event.is_echo():
-		return
-	if event.is_action_pressed("ui_down"):
-		_index = (_index + 1) % _options.size()
-		_render()
-	elif event.is_action_pressed("ui_up"):
-		_index = (_index - 1 + _options.size()) % _options.size()
-		_render()
-	elif event.is_action_pressed("confirm"):
-		if _options[_index]["usable"]:
-			get_viewport().set_input_as_handled()
-			EventBus.skill_chosen.emit(_options[_index]["id"])
-		return
-	else:
-		return
-	get_viewport().set_input_as_handled()
+	set_active(false)
+	EventBus.skill_chosen.emit(id)

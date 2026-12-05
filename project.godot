@@ -13,6 +13,7 @@ InputSetup="*res://core/input_setup.gd"
 EventBus="*res://core/event_bus.gd"
 DataDB="*res://core/data_db.gd"
 GameState="*res://core/game_state.gd"
+Sfx="*res://fx/sfx.gd"
 
 [display]
 
@@ -20,3 +21,7 @@ window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+
+[rendering]
+
+anti_aliasing/quality/msaa_3d=2

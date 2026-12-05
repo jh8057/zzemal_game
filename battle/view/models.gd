@@ -1,0 +1,158 @@
+extends RefCounted
+## 코드로 조립하는 로우폴리 캐릭터. 정면 = -Z. 반환 노드의 "Body" 자식이 몸 전체(애니메이션용).
+
+const L = preload("res://fx/lowpoly.gd")
+
+const SKIN := Color(0.62, 0.5, 0.42)
+const STEEL := Color(0.55, 0.56, 0.6)
+const DARK := Color(0.08, 0.07, 0.08)
+const BONE := Color(0.82, 0.78, 0.68)
+const RED_EYE := Color(1.0, 0.25, 0.1)
+
+
+static func build(model_id: String, color: Color) -> Node3D:
+	var root := Node3D.new()
+	var body := Node3D.new()
+	body.name = "Body"
+	root.add_child(body)
+	match model_id:
+		"knight": _knight(body, color)
+		"shield": _shieldbearer(body, color)
+		"archer": _archer(body, color)
+		"priest": _priest(body, color)
+		"ghoul": _ghoul(body, color)
+		"skeleton": _skeleton(body, color, false)
+		"bone_knight": _skeleton(body, color, true)
+		"cultist": _cultist(body, color)
+		"wraith": _wraith(body, color)
+		"hollow_king": _king(body, color)
+		_: L.part(body, L.cyl(0.35, 0.35, 1.6), color, Vector3(0, 0.8, 0))
+	return root
+
+
+## 공통 인체: 다리·몸통·팔·머리. 손 위치(오른손 +X)를 돌려준다.
+static func _humanoid(b: Node3D, torso: Color, legs: Color, head: Color, bulk: float = 1.0) -> Dictionary:
+	L.part(b, L.box(0.18 * bulk, 0.75, 0.2), legs, Vector3(-0.14, 0.38, 0))
+	L.part(b, L.box(0.18 * bulk, 0.75, 0.2), legs, Vector3(0.14, 0.38, 0))
+	L.part(b, L.cyl(0.3 * bulk, 0.24 * bulk, 0.7, 6), torso, Vector3(0, 1.1, 0))
+	L.part(b, L.box(0.14, 0.62, 0.16), torso.darkened(0.15), Vector3(-0.4 * bulk, 1.08, 0), Vector3(0, 0, -8))
+	L.part(b, L.box(0.14, 0.62, 0.16), torso.darkened(0.15), Vector3(0.4 * bulk, 1.08, 0), Vector3(0, 0, 8))
+	L.part(b, L.ball(0.19, 6, 4), head, Vector3(0, 1.64, 0))
+	return {"right": Vector3(0.44 * bulk, 0.8, -0.05), "left": Vector3(-0.44 * bulk, 0.8, -0.05)}
+
+
+static func _sword(b: Node3D, hand: Vector3, length: float = 0.9) -> void:
+	L.part(b, L.box(0.06, length, 0.03), STEEL.lightened(0.2), hand + Vector3(0, length * 0.5 + 0.1, -0.15), Vector3(-20, 0, 0), 0.8)
+	L.part(b, L.box(0.26, 0.05, 0.06), Color(0.4, 0.3, 0.15), hand + Vector3(0, 0.08, -0.05), Vector3(-20, 0, 0), 0.5)
+
+
+static func _knight(b: Node3D, c: Color) -> void:
+	var h := _humanoid(b, c, c.darkened(0.3), STEEL, 1.1)
+	L.part(b, L.cyl(0.21, 0.23, 0.32, 7), STEEL, Vector3(0, 1.68, 0), Vector3.ZERO, 0.7)
+	L.part(b, L.box(0.3, 0.04, 0.05), DARK, Vector3(0, 1.7, -0.21))
+	L.part(b, L.box(0.62, 0.95, 0.05), Color(0.35, 0.06, 0.08), Vector3(0, 1.0, 0.24), Vector3(8, 0, 0))
+	L.part(b, L.box(0.75, 0.12, 0.32), STEEL, Vector3(0, 1.42, 0), Vector3.ZERO, 0.7)
+	_sword(b, h["right"], 1.0)
+
+
+static func _shieldbearer(b: Node3D, c: Color) -> void:
+	var h := _humanoid(b, c, c.darkened(0.3), STEEL, 1.2)
+	L.part(b, L.cyl(0.22, 0.24, 0.26, 6), STEEL, Vector3(0, 1.7, 0), Vector3.ZERO, 0.6)
+	L.part(b, L.box(0.75, 1.15, 0.09), c.darkened(0.1), h["left"] + Vector3(0.1, 0.35, -0.3), Vector3(0, 20, 0))
+	L.part(b, L.ball(0.12, 5, 3), STEEL, h["left"] + Vector3(0.1, 0.4, -0.37), Vector3.ZERO, 0.8)
+	L.part(b, L.cyl(0.04, 0.04, 0.6), Color(0.35, 0.25, 0.15), h["right"] + Vector3(0, 0.2, -0.1))
+	L.part(b, L.ball(0.12, 5, 3), STEEL, h["right"] + Vector3(0, 0.52, -0.1), Vector3.ZERO, 0.8)
+
+
+static func _archer(b: Node3D, c: Color) -> void:
+	var h := _humanoid(b, c, Color(0.25, 0.2, 0.15), SKIN, 0.9)
+	L.part(b, L.cyl(0.0, 0.26, 0.45, 6), c.darkened(0.2), Vector3(0, 1.78, 0.03))
+	L.part(b, L.box(0.5, 0.9, 0.04), c.darkened(0.35), Vector3(0, 1.05, 0.2), Vector3(6, 0, 0))
+	var bow := L.part(b, L.torus(0.55, 0.6, 12), Color(0.35, 0.22, 0.1), h["left"] + Vector3(-0.05, 0.45, -0.2), Vector3(0, 0, 90))
+	bow.scale = Vector3(1, 1, 0.35)
+	L.part(b, L.cyl(0.08, 0.08, 0.55), Color(0.3, 0.2, 0.12), Vector3(0.12, 1.25, 0.22), Vector3(-15, 0, 10))
+
+
+static func _priest(b: Node3D, c: Color) -> void:
+	L.part(b, L.cyl(0.22, 0.48, 1.3, 7), c, Vector3(0, 0.65, 0))
+	L.part(b, L.cyl(0.26, 0.24, 0.4, 7), c.darkened(0.1), Vector3(0, 1.45, 0))
+	L.part(b, L.ball(0.18, 6, 4), SKIN, Vector3(0, 1.78, 0))
+	L.part(b, L.cyl(0.05, 0.28, 0.5, 6), c.darkened(0.25), Vector3(0, 1.88, 0.03))
+	L.part(b, L.box(0.12, 0.7, 0.14), c.darkened(0.15), Vector3(0.36, 1.2, 0), Vector3(0, 0, 12))
+	L.part(b, L.cyl(0.035, 0.035, 1.9), Color(0.35, 0.25, 0.15), Vector3(0.48, 0.95, -0.1))
+	L.part(b, L.ball(0.1, 6, 4), Color(1, 0.85, 0.5), Vector3(0.48, 1.95, -0.1), Vector3.ZERO, 0.0, Color(1, 0.75, 0.35))
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(1, 0.8, 0.5)
+	glow.light_energy = 0.8
+	glow.omni_range = 2.5
+	glow.position = Vector3(0.48, 1.95, -0.1)
+	b.add_child(glow)
+
+
+static func _eyes(b: Node3D, y: float, z: float, spread: float, col: Color = RED_EYE) -> void:
+	L.part(b, L.ball(0.035, 4, 2), col, Vector3(-spread, y, z), Vector3.ZERO, 0.0, col)
+	L.part(b, L.ball(0.035, 4, 2), col, Vector3(spread, y, z), Vector3.ZERO, 0.0, col)
+
+
+static func _ghoul(b: Node3D, c: Color) -> void:
+	L.part(b, L.box(0.17, 0.6, 0.2), c.darkened(0.2), Vector3(-0.16, 0.3, 0))
+	L.part(b, L.box(0.17, 0.6, 0.2), c.darkened(0.2), Vector3(0.16, 0.3, 0))
+	L.part(b, L.cyl(0.32, 0.22, 0.7, 6), c, Vector3(0, 0.9, -0.15), Vector3(-35, 0, 0))
+	L.part(b, L.ball(0.2, 5, 4), c.lightened(0.1), Vector3(0, 1.2, -0.45))
+	_eyes(b, 1.24, -0.62, 0.08)
+	for s in [-1, 1]:
+		L.part(b, L.box(0.11, 0.85, 0.12), c.darkened(0.1), Vector3(0.42 * s, 0.75, -0.35), Vector3(-30, 0, 10 * s))
+		L.part(b, L.prism(0.14, 0.22, 0.05), BONE, Vector3(0.45 * s, 0.33, -0.6), Vector3(180, 0, 0))
+
+
+static func _skeleton(b: Node3D, c: Color, armored: bool) -> void:
+	var bulk := 1.25 if armored else 0.8
+	for s in [-1, 1]:
+		L.part(b, L.cyl(0.05, 0.05, 0.78, 5), c, Vector3(0.13 * s * bulk, 0.4, 0))
+		L.part(b, L.cyl(0.04, 0.04, 0.62, 5), c, Vector3(0.36 * s * bulk, 1.08, 0), Vector3(0, 0, 8 * s))
+	L.part(b, L.cyl(0.05, 0.05, 0.55, 5), c, Vector3(0, 1.05, 0))
+	for i in 3:
+		L.part(b, L.torus(0.12 * bulk, 0.17 * bulk, 8), c, Vector3(0, 0.95 + i * 0.12, 0))
+	L.part(b, L.ball(0.18, 6, 4), c.lightened(0.1), Vector3(0, 1.58, 0))
+	_eyes(b, 1.6, -0.15, 0.065, Color(0.3, 0.9, 1.0))
+	if armored:
+		L.part(b, L.box(0.75, 0.5, 0.4), Color(0.25, 0.24, 0.26), Vector3(0, 1.15, 0), Vector3.ZERO, 0.6)
+		L.part(b, L.cyl(0.2, 0.22, 0.24, 6), Color(0.25, 0.24, 0.26), Vector3(0, 1.72, 0), Vector3.ZERO, 0.6)
+		L.part(b, L.box(0.12, 1.5, 0.04), STEEL, Vector3(0.55, 1.3, -0.2), Vector3(-10, 0, -10), 0.8)
+	else:
+		var bow := L.part(b, L.torus(0.5, 0.54, 10), Color(0.3, 0.25, 0.2), Vector3(-0.42, 1.1, -0.15), Vector3(0, 0, 90))
+		bow.scale = Vector3(1, 1, 0.35)
+
+
+static func _cultist(b: Node3D, c: Color) -> void:
+	L.part(b, L.cyl(0.2, 0.5, 1.4, 6), c, Vector3(0, 0.7, 0))
+	L.part(b, L.cyl(0.02, 0.3, 0.7, 6), c.darkened(0.3), Vector3(0, 1.65, 0))
+	L.part(b, L.ball(0.12, 5, 3), DARK, Vector3(0, 1.55, -0.12))
+	_eyes(b, 1.57, -0.24, 0.05, Color(0.8, 0.3, 1.0))
+	for s in [-1, 1]:
+		L.part(b, L.box(0.12, 0.55, 0.14), c.darkened(0.2), Vector3(0.32 * s, 1.1, -0.15), Vector3(-50, 0, 0))
+		L.part(b, L.ball(0.08, 5, 3), Color(0.7, 0.2, 1.0), Vector3(0.32 * s, 1.05, -0.45), Vector3.ZERO, 0.0, Color(0.6, 0.15, 1.0))
+
+
+static func _wraith(b: Node3D, c: Color) -> void:
+	var em := c * 0.6
+	L.part(b, L.cyl(0.25, 0.04, 1.3, 5), c, Vector3(0, 0.95, 0), Vector3(180, 0, 0), 0.0, em)
+	L.part(b, L.cyl(0.02, 0.32, 0.6, 5), c.darkened(0.3), Vector3(0, 1.75, 0))
+	_eyes(b, 1.65, -0.22, 0.07, Color(0.6, 1.0, 1.0))
+	for s in [-1, 1]:
+		L.part(b, L.prism(0.1, 0.8, 0.06), c, Vector3(0.38 * s, 1.15, -0.2), Vector3(-60, 0, 20 * s), 0.0, em)
+	b.position.y = 0.3
+
+
+static func _king(b: Node3D, c: Color) -> void:
+	L.part(b, L.cyl(0.32, 0.62, 1.6, 7), c, Vector3(0, 0.8, 0))
+	L.part(b, L.cyl(0.36, 0.34, 0.45, 7), c.lightened(0.1), Vector3(0, 1.75, 0))
+	L.part(b, L.box(1.1, 0.16, 0.4), Color(0.3, 0.05, 0.06), Vector3(0, 1.95, 0))
+	L.part(b, L.ball(0.22, 6, 4), BONE, Vector3(0, 2.2, 0))
+	_eyes(b, 2.22, -0.18, 0.08, Color(1.0, 0.75, 0.2))
+	L.part(b, L.cyl(0.2, 0.2, 0.12, 8), Color(0.75, 0.6, 0.2), Vector3(0, 2.4, 0), Vector3.ZERO, 0.9)
+	for i in 5:
+		var a := TAU * i / 5.0
+		L.part(b, L.prism(0.08, 0.2, 0.04), Color(0.75, 0.6, 0.2), Vector3(cos(a) * 0.18, 2.55, sin(a) * 0.18), Vector3(0, -rad_to_deg(a) + 90, 0), 0.9)
+	L.part(b, L.box(0.14, 2.0, 0.05), STEEL.darkened(0.3), Vector3(0.65, 1.2, -0.25), Vector3(-5, 0, -5), 0.7)
+	L.part(b, L.box(0.5, 0.06, 0.08), Color(0.75, 0.6, 0.2), Vector3(0.65, 0.55, -0.25), Vector3.ZERO, 0.9)

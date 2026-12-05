@@ -25,12 +25,26 @@
 | 위치 | 슬롯 1~3 (1=앞열). 자리에 따라 사용 가능 스킬·피격 대상이 다름 |
 | 조작 | 버튼 2개 중심: `confirm`(선택·공격 타이밍), `parry`(방어). 키보드+패드, 나중에 터치 버튼으로 그대로 이식 |
 
+### 2-1. 2026-12-06 사용자 결정
+| 항목 | 결정 |
+|---|---|
+| 동료 직업 | 3종: 방패병(앞열 탱커)·궁수(뒷열 딜러)·사제(뒷열 회복) |
+| 허브 기능 | 장비 상점, 장비 장착, 묘지/기록 (+ 아래 임시 고용·편성) |
+| 아트 제작 | 외부 에셋 없이 코드로 조립한 로우폴리(면 단위 flat 셰이딩) |
+| 미정 항목 처리 | 임시안으로 진행하고 아래 3-1에 "임시"로 표시 |
+
 ## 3. 미정 (임의 결정 금지, 필요 시 질문)
 - 세계관·스토리, 주인공이 부활하는 설정상 이유
-- 허브 기능(상점, 고용소, 강화 등)의 구체 구성
-- 동료 직업 종류와 수
-- 유물 효과 목록
-- 회피(dodge)를 패링과 별도 입력으로 둘지 여부 (1단계는 패링만)
+- 회피(dodge)를 패링과 별도 입력으로 둘지 여부 (현재 패링만)
+
+### 3-1. 임시안 (2026-12-06, 사용자 확정 전 — 바꿔도 됨)
+- 세계관 이름표: 거점 "꺼지지 않는 화톳불", 던전 "망자의 지하묘지", 보스 "텅 빈 왕". 이벤트 문구 4종(`data/events.json`).
+- 고용·편성: 허브 기능 선택에 고용소가 없었지만 4단계(동료 고용·영구사망)에 필요해 최소 형태로 넣음. 허브 방문마다 후보 3명, 골드로 고용. 확정 필요.
+- 유물 9종(`data/relics.json`): 스탯 보정, 시작 게이지, perfect 보너스, 패링 반사·경감, 전투 후 회복.
+- 유물 보존: 전멸 시 전부 잃고, 보스 정복 시에는 다음 출정까지 유지.
+- 주인공 쓰러짐: 전투에서 이기면 1 HP로 일어남. 파티 전멸이면 거점에서 부활.
+- 골드는 전멸해도 유지(장비와 같은 취급). 저장은 거점에 들어올 때만(런 도중 저장 없음).
+- 적 6종·전투 구성·장비 9종·밸런스 수치는 전부 임시값(`data/*.json`).
 
 ## 4. 개발 원칙 (토큰 절약 + 확장성)
 1. **데이터와 로직 분리**: 수치·스킬·적·유물은 `res://data/*.json`. 밸런스 수정은 JSON만 고친다.
@@ -46,26 +60,33 @@
 ## 5. 폴더 구조
 ```
 res://
-  core/          event_bus.gd(autoload), game_state.gd(autoload), data_db.gd(autoload: JSON 로더),
-                 input_setup.gd(autoload: InputMap 액션 confirm/parry/cancel 등록)
+  main.gd        화면 라우터(EventBus.screen_requested → 화면 교체)
+  core/          event_bus.gd, game_state.gd(메타·런 진행 + 화면 전환 요청), data_db.gd(JSON 로더),
+                 input_setup.gd(InputMap 액션 등록) — 모두 autoload
   battle/
     battle_flow.gd  턴 진행 제어(입력 시각 → logic 호출 → EventBus 알림). 화면 노드 참조 금지
-    logic/       timeline.gd, battle_state.gd, damage.gd, timing_judge.gd, parry_window.gd, actions/
-    view/        battle_scene.gd, unit_view.gd, timing_ui.gd
-  map/           노드 맵 생성·표시 (3단계)
-  hub/           허브 (4단계)
-  actors/        unit.gd (아군/적 공통 데이터 객체)
-  ui/            hp_bar, gauge_bar, timeline_bar, action_menu
-  data/          units.json, enemies.json, skills.json, relics.json, config.json
+    logic/       timeline, battle_state, damage, timing_judge, parry_window, enemy_ai, relic_effects
+    view/        battle_scene, unit_view, timing_ui, models(로우폴리 캐릭터 조립)
+  map/           map_generator·dungeon_run·rewards(로직), map_screen·reward_screen·event_screen(화면)
+  hub/           meta_state·save_system(로직), hub_screen·hub_panels(화면)
+  actors/        unit.gd(전투 데이터 객체), unit_factory.gd(멤버+장비+유물 → Unit)
+  fx/            lowpoly, dungeon_set(배경·조명·안개), camera_rig, vfx, flicker_light, sfx(autoload: 합성 효과음)
+  ui/            theme_setup, list_menu(공용 선택 목록), screen_base, message_screen, vignette,
+                 hp_bar, gauge_bar, timeline_bar, action_menu, target_selector
+  data/          units, enemies, skills, relics, items, encounters, events, config (.json)
   tests/         로직 단위 테스트 (가능하면 GUT 없이 간단한 assert 스크립트)
 ```
 
 ### 구현 관례 (1단계에서 정함)
 - `class_name`을 쓰지 않는다. 다른 스크립트는 `const X = preload("res://...")`로 참조한다. (`-s` 테스트 실행 시 전역 클래스 캐시 없이도 동작하게 하기 위함)
 - logic 클래스는 autoload(EventBus·DataDB)를 참조하지 않는다. 시간은 ms 인자로 받는다.
-- 테스트 실행:
+- JSON 숫자는 float로 읽힌다. 슬롯 비교처럼 `in`/`==`로 int와 맞출 때는 int로 변환한다.
+- 테스트 실행 (스모크는 창 필요, 기본 저장을 건드리지 않게 `--save-path`를 준다):
+  - 컴파일 확인: `godot --headless --path . -s res://tests/check_scripts.gd`
   - 로직 단위: `godot --headless --path . -s res://tests/run_tests.gd`
-  - 전투 스모크(창 필요, 자동 입력으로 승리→재시작까지): `godot --path . -s res://tests/smoke_battle.gd`
+  - 진행 규칙(전멸·정복·보상·저장): `godot --headless --path . -s res://tests/flow_tests.gd`
+  - 게임 전체: `godot --path . -s res://tests/smoke_game.gd -- --save-path=user://smoke.json --battles=2`
+  - 허브 메뉴: `godot --path . -s res://tests/smoke_hub.gd -- --save-path=user://smoke_hub.json`
 - Godot 4.7.2 (Homebrew `godot` cask)로 검증했다. 경고가 에러로 처리되므로 Variant 추론(`:=`)에 주의.
 
 ## 6. 핵심 시스템 규칙
@@ -104,10 +125,10 @@ res://
 
 ## 8. 로드맵
 - [x] **1단계 – 전투 프로토타입**: 주인공 1 vs 적 1. 타임라인, 공격 타이밍, 패링, 게이지 스킬 1개, 승리/패배 화면. 임시 도형.
-- [ ] **2단계 – 파티 전투**: 3 vs 최대 3, 앞열/뒷열 슬롯, 적 AI(단순 규칙), 타임라인 UI.
-- [ ] **3단계 – 던전 루프**: 노드 맵(전투/이벤트/휴식/보물/보스), 전투 후 유물 보상, 전멸 처리.
-- [ ] **4단계 – 허브**: 동료 고용·영구사망, 장비 유지, 저장/불러오기.
-- [ ] **5단계 – 연출**: 로우폴리 모델, 카메라 연출, 다크 톤 조명·포스트 효과, 사운드.
+- [x] **2단계 – 파티 전투**: 3 vs 최대 3, 앞열/뒷열 슬롯, 적 AI(단순 규칙), 타임라인 UI.
+- [x] **3단계 – 던전 루프**: 노드 맵(전투/이벤트/휴식/보물/보스), 전투 후 유물 보상, 전멸 처리.
+- [x] **4단계 – 허브**: 동료 고용·영구사망, 장비 유지, 저장/불러오기.
+- [x] **5단계 – 연출**: 로우폴리 모델, 카메라 연출, 다크 톤 조명·포스트 효과, 사운드. (1차: 코드 합성 효과음·배경음, 애니메이션은 트윈 기반)
 - [ ] **6단계 – 모바일**: 터치 버튼, 해상도 대응, 성능 최적화.
 
 ## 9. 1단계 완료 기준

@@ -4,8 +4,10 @@
 
 ## 실행
 - 게임: `godot --path .` (또는 Godot 에디터에서 프로젝트 열기)
-- 조작: confirm = Space/Z/Enter, parry = X/Shift, 메뉴 이동 = 방향키
+- 조작: confirm = Space/Z/Enter, parry = X/Shift, cancel = Esc, 이동·대상 선택 = 방향키 (마우스 클릭도 가능)
+
+- 진행: 거점(편성·고용·상점·장비·묘지) → 출정 → 노드 맵 → 전투/이벤트/휴식/보물 → 보스
+- 저장: `user://save.json` (macOS: `~/Library/Application Support/Godot/app_userdata/Dark Turn (가제)/`)
 
 ## 테스트
-- 로직: `godot --headless --path . -s res://tests/run_tests.gd`
-- 전투 스모크: `godot --path . -s res://tests/smoke_battle.gd`
+`CLAUDE.md`의 "구현 관례" 참고.

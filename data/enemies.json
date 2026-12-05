@@ -1,3 +1,8 @@
 {
-  "ghoul": { "name": "Ghoul", "hp": 80, "atk": 14, "def": 2, "speed": 8, "telegraph_ms": 700, "skills": ["claw"] }
+  "ghoul": { "name": "구울", "hp": 55, "atk": 11, "def": 2, "speed": 9, "telegraph_ms": 700, "skills": ["claw"], "model": "ghoul", "color": [0.42, 0.45, 0.35] },
+  "skeleton": { "name": "해골 궁수", "hp": 40, "atk": 10, "def": 1, "speed": 11, "telegraph_ms": 800, "skills": ["bone_arrow", "claw"], "model": "skeleton", "color": [0.78, 0.75, 0.66] },
+  "cultist": { "name": "광신도", "hp": 45, "atk": 12, "def": 1, "speed": 8, "telegraph_ms": 650, "skills": ["dark_bolt"], "model": "cultist", "color": [0.4, 0.12, 0.14] },
+  "wraith": { "name": "망령", "hp": 35, "atk": 9, "def": 0, "speed": 15, "telegraph_ms": 450, "skills": ["claw", "dark_bolt"], "model": "wraith", "color": [0.35, 0.5, 0.6] },
+  "bone_knight": { "name": "해골 기사", "hp": 110, "atk": 14, "def": 5, "speed": 7, "telegraph_ms": 900, "skills": ["rend", "sweep"], "model": "bone_knight", "color": [0.7, 0.67, 0.58] },
+  "hollow_king": { "name": "텅 빈 왕", "hp": 260, "atk": 16, "def": 5, "speed": 9, "telegraph_ms": 750, "skills": ["crush", "sweep", "dark_bolt"], "model": "hollow_king", "color": [0.25, 0.22, 0.28], "scale": 1.5 }
 }

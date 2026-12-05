@@ -1,28 +1,41 @@
 extends Node3D
-## 전투 씬 조립: 환경·카메라·유닛 뷰·HUD·전투 흐름을 코드로 만든다.
+## 전투 화면 조립: 배경·카메라·유닛 뷰·HUD·전투 흐름을 코드로 만든다. params: {kind}
 
-const Unit = preload("res://actors/unit.gd")
 const BattleState = preload("res://battle/logic/battle_state.gd")
 const BattleFlow = preload("res://battle/battle_flow.gd")
 const UnitView = preload("res://battle/view/unit_view.gd")
 const TimingUI = preload("res://battle/view/timing_ui.gd")
+const DungeonSet = preload("res://fx/dungeon_set.gd")
 const HpBar = preload("res://ui/hp_bar.gd")
 const GaugeBar = preload("res://ui/gauge_bar.gd")
 const TimelineBar = preload("res://ui/timeline_bar.gd")
 const ActionMenu = preload("res://ui/action_menu.gd")
-const ResultScreen = preload("res://ui/result_screen.gd")
+const TargetSelector = preload("res://ui/target_selector.gd")
+const Vignette = preload("res://ui/vignette.gd")
+const ThemeSetup = preload("res://ui/theme_setup.gd")
 
-const SLOT_SPACING := 1.6
+const SLOT_X := [1.5, 3.0, 4.5]
+const SLOT_Z := [0.3, -0.2, 0.3]
+
+var _kind := "battle"
+var _camera: Camera3D
+var _views := {}
+var _selector
+
+
+func setup(params: Dictionary) -> void:
+	_kind = params.get("kind", "battle")
 
 
 func _ready() -> void:
-	_build_environment()
-	var setup := GameState.next_battle()
-	var allies := _make_units(setup.get("allies", []), true)
-	var enemies := _make_units(setup.get("enemies", []), false)
-	var state = BattleState.new(allies, enemies, DataDB.table("skills"), DataDB.config())
+	_camera = DungeonSet.build_battle(self)
+	var data := GameState.build_battle(_kind)
+	var state = BattleState.new(data["allies"], data["enemies"], DataDB.table("skills"), DataDB.config(), data["mods"])
 	for u in state.all_units():
-		_add_unit_view(u)
+		var v = UnitView.new()
+		add_child(v)
+		v.setup(u, slot_position)
+		_views[u] = v
 	_build_hud(state)
 	var flow = BattleFlow.new()
 	flow.name = "BattleFlow"
@@ -31,73 +44,25 @@ func _ready() -> void:
 	flow.start.call_deferred()
 
 
-func _make_units(ids: Array, ally: bool) -> Array:
-	var out: Array = []
-	for i in ids.size():
-		var data: Dictionary = DataDB.unit(ids[i]) if ally else DataDB.enemy(ids[i])
-		out.append(Unit.from_data(ids[i], data, ally, i + 1))
-	return out
-
-
-## 슬롯 1(앞열)이 가운데에 가깝다.
-func _add_unit_view(u) -> void:
+## 슬롯 1(앞열)이 가운데에 가깝다. 아군 왼쪽, 적 오른쪽.
+func slot_position(u) -> Vector3:
+	var i := clampi(u.slot - 1, 0, 2)
 	var side := -1.0 if u.is_ally else 1.0
-	var home := Vector3(side * (1.2 + (u.slot - 1) * SLOT_SPACING), 0, (u.slot - 1) * 0.6)
-	var view = UnitView.new()
-	add_child(view)
-	view.setup(u, home)
+	return Vector3(side * SLOT_X[i], 0, SLOT_Z[i])
 
 
-func _build_environment() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.03, 0.03, 0.05)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.25, 0.25, 0.35)
-	env.ambient_light_energy = 0.6
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.08, 0.08, 0.12)
-	env.fog_density = 0.04
-	env.glow_enabled = true
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	var world := WorldEnvironment.new()
-	world.environment = env
-	add_child(world)
-
-	var sun := DirectionalLight3D.new()
-	sun.light_color = Color(0.6, 0.65, 0.9)
-	sun.light_energy = 0.5
-	sun.shadow_enabled = true
-	sun.rotation_degrees = Vector3(-50, -30, 0)
-	add_child(sun)
-
-	var torch := OmniLight3D.new()
-	torch.light_color = Color(1.0, 0.55, 0.25)
-	torch.light_energy = 2.0
-	torch.omni_range = 8.0
-	torch.position = Vector3(0, 3, 2)
-	add_child(torch)
-
-	var floor_mesh := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(30, 30)
-	floor_mesh.mesh = plane
-	var floor_mat := StandardMaterial3D.new()
-	floor_mat.albedo_color = Color(0.12, 0.11, 0.1)
-	floor_mesh.material_override = floor_mat
-	add_child(floor_mesh)
-
-	# 고정 사선 카메라
-	var cam := Camera3D.new()
-	cam.position = Vector3(-2.0, 4.5, 7.0)
-	cam.fov = 45
-	add_child(cam)
-	cam.look_at(Vector3(0, 0.8, 0.5))
+## 유닛 머리 위 화면 좌표(타이밍 UI용).
+func screen_pos(u) -> Vector2:
+	var v = _views.get(u)
+	if v == null:
+		return get_viewport().get_visible_rect().size / 2
+	return _camera.unproject_position(v.global_position + Vector3(0, 2.3 * u.scale, 0))
 
 
 func _build_hud(state) -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
+	hud.add_child(Vignette.new())
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -106,43 +71,66 @@ func _build_hud(state) -> void:
 	var top := MarginContainer.new()
 	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	for side in ["left", "right", "top"]:
-		top.add_theme_constant_override("margin_" + side, 16)
+		top.add_theme_constant_override("margin_" + side, 18)
 	root.add_child(top)
-	var top_row := HBoxContainer.new()
-	top.add_child(top_row)
-	top_row.add_child(_bars_column(state.allies))
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_row.add_child(spacer)
-	top_row.add_child(_bars_column(state.enemies))
-
-	var timeline = TimelineBar.new()
-	timeline.position = Vector2(16, 110)
-	root.add_child(timeline)
+	var col := VBoxContainer.new()
+	top.add_child(col)
+	var title: String = {"battle": "", "elite": "정예", "boss": "보스 · 텅 빈 왕"}.get(_kind, "")
+	if title != "":
+		col.add_child(ThemeSetup.label(title, 20, Color(0.95, 0.4, 0.3)))
+	col.add_child(TimelineBar.new())
 
 	var bottom := MarginContainer.new()
-	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	for side in ["left", "bottom"]:
-		bottom.add_theme_constant_override("margin_" + side, 16)
+	for side in ["left", "right", "bottom"]:
+		bottom.add_theme_constant_override("margin_" + side, 18)
 	root.add_child(bottom)
-	var bottom_col := VBoxContainer.new()
-	bottom.add_child(bottom_col)
-	bottom_col.add_child(ActionMenu.new())
-	bottom_col.add_child(GaugeBar.new())
-	var keys := Label.new()
-	keys.text = "confirm: Space/Z   parry: X/Shift   menu: Up/Down"
-	keys.modulate = Color(1, 1, 1, 0.5)
-	bottom_col.add_child(keys)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	bottom.add_child(row)
+	var left := VBoxContainer.new()
+	left.alignment = BoxContainer.ALIGNMENT_END
+	row.add_child(left)
+	left.add_child(GaugeBar.new())
+	left.add_child(_cards(state.allies))
+	var mid := CenterContainer.new()
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(mid)
+	mid.add_child(ActionMenu.new())
+	var right := VBoxContainer.new()
+	right.alignment = BoxContainer.ALIGNMENT_END
+	row.add_child(right)
+	right.add_child(_cards(state.enemies))
+	var keys := ThemeSetup.label("confirm: Space/Z · parry: X/Shift · cancel: Esc · 이동: 방향키", 13, Color(1, 1, 1, 0.4))
+	left.add_child(keys)
 
-	root.add_child(TimingUI.new())
-	root.add_child(ResultScreen.new())
+	var timing = TimingUI.new()
+	timing.locate = screen_pos
+	root.add_child(timing)
+	_selector = TargetSelector.new()
+	add_child(_selector)
 
 
-func _bars_column(units: Array) -> VBoxContainer:
+func _cards(units: Array) -> VBoxContainer:
 	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
 	for u in units:
-		var bar = HpBar.new()
-		col.add_child(bar)
-		bar.setup(u)
+		var c = HpBar.new()
+		col.add_child(c)
+		c.setup(u)
 	return col
+
+
+## 마우스로 유닛 클릭 → 대상 선택.
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var best = null
+		var best_d := 70.0
+		for u in _views:
+			var d := screen_pos(u).distance_to(event.position + Vector2(0, -60))
+			if d < best_d:
+				best_d = d
+				best = u
+		if best != null:
+			_selector.pick(best)

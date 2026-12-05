@@ -1,0 +1,6 @@
+{
+  "normal_1": [["ghoul", "ghoul"], ["ghoul", "skeleton"], ["cultist", "ghoul"], ["wraith", "ghoul"]],
+  "normal_2": [["ghoul", "ghoul", "skeleton"], ["ghoul", "cultist", "skeleton"], ["wraith", "wraith", "cultist"], ["ghoul", "wraith", "skeleton"]],
+  "elite": [["bone_knight", "skeleton"], ["bone_knight", "cultist"], ["ghoul", "bone_knight", "cultist"]],
+  "boss": [["bone_knight", "hollow_king", "cultist"]]
+}

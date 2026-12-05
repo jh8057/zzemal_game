@@ -1,15 +1,185 @@
 extends Node
-## 런/메타 진행 상태. 1단계에서는 재시작 처리와 테스트 전투 구성만 담당한다.
+## 메타·런 진행을 묶고 화면 전환을 요청한다. 규칙은 hub/·map/·battle/logic의 순수 클래스에 있다.
+
+const MetaState = preload("res://hub/meta_state.gd")
+const SaveSystem = preload("res://hub/save_system.gd")
+const DungeonRun = preload("res://map/dungeon_run.gd")
+const MapGenerator = preload("res://map/map_generator.gd")
+const Rewards = preload("res://map/rewards.gd")
+const UnitFactory = preload("res://actors/unit_factory.gd")
+const RelicEffects = preload("res://battle/logic/relic_effects.gd")
+
+var meta
+var run
+var rng := RandomNumberGenerator.new()
+var save_path := "user://save.json"
+var _battle_allies: Array = []
+var _battle_kind := ""
 
 
 func _ready() -> void:
-	EventBus.restart_requested.connect(_on_restart_requested)
+	rng.randomize()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--save-path="):
+			save_path = arg.trim_prefix("--save-path=")
+		elif arg.begins_with("--seed="):
+			rng.seed = int(arg.trim_prefix("--seed="))
+	EventBus.battle_ended.connect(_on_battle_ended)
 
 
-## 다음 전투에 나올 아군/적 id 목록.
-func next_battle() -> Dictionary:
-	return DataDB.config().get("test_battle", {"allies": [], "enemies": []})
+func cfg(key: String) -> Dictionary:
+	return DataDB.config().get(key, {})
 
 
-func _on_restart_requested() -> void:
-	get_tree().reload_current_scene.call_deferred()
+func goto(screen: String, params: Dictionary = {}) -> void:
+	EventBus.screen_requested.emit(screen, params)
+
+
+# --- 저장 / 시작 ---
+
+func boot() -> void:
+	var data := SaveSystem.load_meta(save_path)
+	meta = MetaState.from_dict(data) if not data.is_empty() else MetaState.new_game(cfg("hub"), DataDB.table("units"), rng)
+	save_game()
+	goto("hub")
+
+
+func new_game() -> void:
+	meta = MetaState.new_game(cfg("hub"), DataDB.table("units"), rng)
+	run = null
+	save_game()
+	goto("hub")
+
+
+func save_game() -> void:
+	SaveSystem.save(save_path, meta.to_dict())
+	EventBus.meta_changed.emit()
+
+
+func relic_mods() -> Dictionary:
+	return RelicEffects.compute(meta.relics, DataDB.table("relics"))
+
+
+func member_max_hp(uid: String) -> int:
+	return UnitFactory.max_hp_of(meta.members[uid], DataDB.table("units"), DataDB.table("items"), relic_mods())
+
+
+# --- 런 ---
+
+func depart() -> void:
+	meta.runs += 1
+	var max_hps := {}
+	for uid in meta.party:
+		max_hps[uid] = member_max_hp(uid)
+	run = DungeonRun.new(MapGenerator.generate(cfg("map"), rng), meta.party, max_hps)
+	goto("map")
+
+
+func choose_node(id: String) -> void:
+	var node: Dictionary = run.move_to(id)
+	var kind: String = node["type"]
+	match kind:
+		"battle", "elite", "boss":
+			goto("battle", {"kind": kind})
+		"event":
+			var ids: Array = DataDB.table("events").keys()
+			goto("event", {"event_id": ids[rng.randi() % ids.size()]})
+		"rest":
+			var pct := float(cfg("rest").get("heal_pct", 0.3))
+			run.heal_pct(pct)
+			goto("message", {"title": "휴식", "body": "모닥불 곁에서 숨을 고른다.\n파티 HP %d%% 회복." % roundi(pct * 100), "next": "map"})
+		"treasure":
+			_offer_reward("treasure", "보물 상자", "녹슨 상자 안에서 무언가 빛난다.")
+
+
+## 전투 씬이 호출: 현재 노드에 맞는 아군/적 Unit 생성.
+func build_battle(kind: String) -> Dictionary:
+	_battle_kind = kind
+	var mods := relic_mods()
+	var allies: Array = []
+	for i in run.party.size():
+		var uid: String = run.party[i]
+		allies.append(UnitFactory.build_ally(meta.members[uid], DataDB.table("units"), DataDB.table("items"), mods, i + 1, int(run.hp[uid])))
+	var key := Rewards.encounter_key(kind, int(run.node(run.current).get("row", 0)))
+	var pool: Array = DataDB.table("encounters").get(key, [["ghoul"]])
+	var group: Array = pool[rng.randi() % pool.size()]
+	var enemies: Array = []
+	for i in group.size():
+		enemies.append(UnitFactory.build_enemy(group[i], DataDB.table("enemies"), i + 1))
+	_battle_allies = allies
+	return {"allies": allies, "enemies": enemies, "mods": mods}
+
+
+func _on_battle_ended(victory: bool) -> void:
+	await get_tree().create_timer(float(cfg("flow").get("battle_end_pause_ms", 1200)) / 1000.0).timeout
+	var hp_after := {}
+	for u in _battle_allies:
+		hp_after[u.uid] = u.hp
+	if not victory:
+		_finish_run(false)
+		return
+	run.apply_battle(hp_after, MetaState.HERO_UID)
+	run.change_hp_all(int(relic_mods().get("post_battle_heal", 0)))
+	_bury_fallen()
+	if _battle_kind == "boss":
+		_finish_run(true)
+	else:
+		_offer_reward(_battle_kind, "승리", "")
+
+
+func _offer_reward(kind: String, title: String, body: String) -> void:
+	var gold := Rewards.roll_gold(kind, cfg("rewards"), rng)
+	meta.gold += gold
+	run.gold_earned += gold
+	var choices := Rewards.roll_relic_choices(kind, meta.relics, DataDB.table("relics"), cfg("rewards"), rng)
+	goto("reward", {"title": title, "body": body, "gold": gold, "relics": choices})
+
+
+func take_relic(relic_id: String) -> void:
+	if relic_id != "" and not relic_id in meta.relics:
+		meta.relics.append(relic_id)
+		run.relics_gained.append(relic_id)
+	goto("map")
+
+
+## 이벤트 선택 결과 적용. 결과 설명 문장을 돌려준다.
+func apply_event(effects: Dictionary) -> String:
+	var lines: Array = []
+	if effects.has("gold"):
+		meta.gold = maxi(0, meta.gold + int(effects["gold"]))
+		lines.append("골드 %+d" % int(effects["gold"]))
+	if effects.has("hp"):
+		run.change_hp_all(int(effects["hp"]))
+		lines.append("파티 HP %+d" % int(effects["hp"]))
+	if int(effects.get("relic", 0)) > 0:
+		var pool: Array = DataDB.table("relics").keys().filter(func(k): return not k in meta.relics)
+		if not pool.is_empty():
+			var rid: String = pool[rng.randi() % pool.size()]
+			meta.relics.append(rid)
+			run.relics_gained.append(rid)
+			lines.append("유물 획득: %s" % DataDB.table("relics")[rid]["name"])
+	return "\n".join(lines) if not lines.is_empty() else "아무 일도 일어나지 않았다."
+
+
+func _bury_fallen() -> void:
+	for uid in run.fallen:
+		if meta.members.has(uid):
+			meta.bury(uid, meta.runs, "%d층" % (int(run.node(run.current).get("row", 0)) + 1))
+
+
+func _finish_run(cleared: bool) -> void:
+	var body := ""
+	if cleared:
+		meta.clears += 1
+		body = "텅 빈 왕이 쓰러졌다.\n획득 골드 %d · 유물 %d개는 다음 출정에도 함께한다." % [run.gold_earned, meta.relics.size()]
+	else:
+		for uid in run.party:
+			if uid != MetaState.HERO_UID and not uid in run.fallen:
+				run.fallen.append(uid)
+		_bury_fallen()
+		var lost: int = meta.relics.size()
+		meta.relics = []
+		body = "파티가 전멸했다. 방랑기사는 거점에서 다시 눈을 뜬다.\n쓰러진 동료는 돌아오지 않는다. 유물 %d개를 잃었다. (장비·골드는 유지)" % lost
+	run = null
+	save_game()
+	goto("message", {"title": "던전 정복" if cleared else "전멸", "body": body, "next": "hub"})
