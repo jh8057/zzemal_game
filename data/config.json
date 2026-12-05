@@ -1,0 +1,19 @@
+{
+  "timeline": { "action_cost": 100, "preview_turns": 6 },
+  "attack_timing": {
+    "bar_ms": 1000,
+    "target_ms": 700,
+    "windows": { "perfect": 60, "good": 150 },
+    "damage_mult": { "perfect": 1.5, "good": 1.0, "miss": 0.7 },
+    "gauge_gain": { "perfect": 20, "good": 10, "miss": 0 }
+  },
+  "parry": {
+    "windows": { "perfect": 80, "good": 160 },
+    "damage_mult": { "perfect": 0.0, "good": 0.5, "fail": 1.0 },
+    "gauge_gain": { "perfect": 25, "good": 10, "fail": 0 },
+    "lockout_ms": 300
+  },
+  "gauge": { "max": 100 },
+  "flow": { "result_pause_ms": 700, "turn_start_pause_ms": 350 },
+  "test_battle": { "allies": ["hero"], "enemies": ["ghoul"] }
+}
