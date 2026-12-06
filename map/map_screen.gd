@@ -1,5 +1,5 @@
 extends Control
-## 등불 탐색 맵. 방 격자를 복도로 잇고, 등불 빛이 닿는 방만 종류가 보인다.
+## 지하묘지 맵. 방 격자를 복도로 잇고, 가까운 방만 종류가 보인다.
 ## 방향키 = 그 방향의 이어진 방 고르기, confirm = 이동(되돌아가기 가능). 마우스 클릭도 가능.
 
 const ThemeSetup = preload("res://ui/theme_setup.gd")
@@ -8,15 +8,10 @@ const Icons = preload("res://map/map_icons.gd")
 
 const ROOM := 26.0           # 방 반 크기(px)
 const HUD_H := 130.0
-const GLOW := {"bright": 250.0, "dim": 165.0, "dark": 70.0}
-const LIGHT_TEXT := {
-	"bright": "밝음 · 2칸 앞까지 보임 · 전투에서 약점이 오래 열림",
-	"dim": "흐림 · 바로 옆 방만 보임",
-	"dark": "어둠 · 이동마다 파티 HP -%d · 전투 불리 (시간·약점↓ 적 공격↑)",
-}
+const GLOW := 190.0
 const INFO := {
 	"battle": "전투", "elite": "정예 전투 · 유물 확정", "event": "무언가의 기척 · 사건",
-	"rest": "모닥불 · HP 회복, 기름 +%d", "treasure": "보물 상자 · 유물 선택", "shrine": "등불 제단 · 기름 +%d",
+	"rest": "모닥불 · 파티 HP 회복", "treasure": "보물 상자 · 유물 선택",
 	"boss": "텅 빈 왕 · 이 방을 이기면 정복",
 }
 
@@ -57,8 +52,8 @@ func _layout() -> void:
 	_pos.clear()
 	var cols := int(_run.map["cols"])
 	var rows := int(_run.map["rows"])
-	var left := 110.0
-	var right := size.x - 110.0
+	var left := 170.0
+	var right := size.x - 130.0
 	var top := 125.0
 	var bottom := size.y - HUD_H - 24.0 - 52.0
 	for id in _run.map["nodes"]:
@@ -89,7 +84,7 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.026, 0.03))
 	_draw_floor()
 	var cur_pos: Vector2 = _pos.get(_run.current, Vector2(_pos[_run.map["start"]].x - 90, _pos[_run.map["start"]].y))
-	_draw_glow(cur_pos, GLOW[_run.light()])
+	_draw_glow(cur_pos, GLOW)
 	var nodes: Dictionary = _run.map["nodes"]
 	for id in nodes:
 		for n in nodes[id]["next"]:
@@ -175,7 +170,7 @@ func _label(text: String, p: Vector2, fs: int, col: Color) -> void:
 
 func _draw_header() -> void:
 	draw_string(_font, Vector2(32, 52), "망자의 지하묘지", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, ThemeSetup.ACCENT)
-	draw_string(_font, Vector2(34, 80), "등불이 닿는 곳만 보인다. 지나온 방으로 되돌아갈 수 있지만 기름이 든다.", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.62, 0.58, 0.52))
+	draw_string(_font, Vector2(34, 80), "가까운 방만 보인다. 지나온 방으로 되돌아갈 수 있다. 오른쪽 끝의 텅 빈 왕을 쓰러뜨리면 정복.", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.62, 0.58, 0.52))
 	var age := Time.get_ticks_msec() - _note_ms
 	if age < 3500.0:
 		var a := clampf((3500.0 - age) / 800.0, 0.0, 1.0)
@@ -195,28 +190,19 @@ func _draw_hud() -> void:
 		draw_rect(Rect2(Vector2(130, y - 11), Vector2(150, 10)), Color(0.15, 0.1, 0.1))
 		draw_rect(Rect2(Vector2(130, y - 11), Vector2(150 * k, 10)), Color(0.75, 0.2, 0.18).lerp(Color(0.4, 0.75, 0.35), k))
 		draw_string(_font, Vector2(290, y), "%d/%d" % [int(_run.hp[uid]), int(_run.max_hp[uid])], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.7, 0.66, 0.6))
-	_draw_lantern(Vector2(400, top + 28.0))
+	_draw_status(Vector2(400, top + 28.0))
 	_draw_selection(Vector2(size.x * 0.62, top + 28.0))
 
 
-func _draw_lantern(o: Vector2) -> void:
-	var light: String = _run.light()
-	draw_string(_font, o, "등불 기름  %d / %d" % [_run.oil, _run.max_oil], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ThemeSetup.ACCENT)
-	for i in _run.max_oil:
-		var full: bool = i < _run.oil
-		var r := Rect2(o + Vector2(i * 22, 12), Vector2(16, 20))
-		draw_rect(r, Color(1, 0.65, 0.25) if full else Color(0.16, 0.13, 0.11))
-		draw_rect(r, Color(0.35, 0.25, 0.15), false, 1.0)
-	var txt: String = LIGHT_TEXT[light]
-	if light == "dark":
-		txt = txt % int(GameState.cfg("lantern").get("dark_damage", 5))
-	var col := {"bright": Color(1, 0.85, 0.5), "dim": Color(0.75, 0.7, 0.6), "dark": Color(1, 0.4, 0.3)}[light] as Color
-	draw_string(_font, o + Vector2(0, 58), txt, HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.62 - o.x - 20, 14, col)
+func _draw_status(o: Vector2) -> void:
+	draw_string(_font, o, "골드 %d" % GameState.meta.gold, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ThemeSetup.ACCENT)
 	var relic_names: Array = []
 	for rid in GameState.meta.relics:
 		relic_names.append(DataDB.table("relics")[rid]["name"])
-	draw_string(_font, o + Vector2(0, 84), "골드 %d   유물 %s" % [GameState.meta.gold, ", ".join(relic_names) if not relic_names.is_empty() else "없음"],
-		HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.62 - o.x - 20, 14, Color(0.7, 0.66, 0.6))
+	draw_string(_font, o + Vector2(0, 28), "유물  " + (", ".join(relic_names) if not relic_names.is_empty() else "없음"),
+		HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.62 - o.x - 20, 14, ThemeSetup.TEXT)
+	if _run.curse > 0:
+		draw_string(_font, o + Vector2(0, 56), "저주 %d · 적 공격력 증가" % _run.curse, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.4, 0.3))
 
 
 func _draw_selection(o: Vector2) -> void:
@@ -227,18 +213,13 @@ func _draw_selection(o: Vector2) -> void:
 	var title := "다음 방"
 	var body := "보이지 않는 방 · 등불이 밝으면 더 멀리 보인다"
 	if id in _run.visited:
-		body = "지나온 방 · 비어 있다 (기름만 든다)"
+		body = "지나온 방 · 비어 있다"
 	elif _known(id):
 		title = Icons.NAME[t]
 		body = INFO[t]
-		var lantern := GameState.cfg("lantern")
-		if t == "rest":
-			body = body % int(lantern.get("rest_oil", 3))
-		elif t == "shrine":
-			body = body % int(lantern.get("shrine_oil", 6))
 	draw_string(_font, o, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ThemeSetup.ACCENT)
 	draw_string(_font, o + Vector2(0, 30), body, HORIZONTAL_ALIGNMENT_LEFT, size.x - o.x - 50, 15, ThemeSetup.TEXT)
-	draw_string(_font, o + Vector2(0, 84), "이동하면 기름 -1" if _run.current != "" else "지하묘지로 들어간다", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.6, 0.56, 0.5))
+	draw_string(_font, o + Vector2(0, 84), "방 %d / %d 탐색" % [_run.visited.size(), _run.map["nodes"].size()] if _run.current != "" else "지하묘지로 들어간다", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.6, 0.56, 0.5))
 
 
 # --- 입력 ---

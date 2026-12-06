@@ -55,16 +55,19 @@ static func _pick_target(actor, state):
 
 ## target이 actor 시점에서 탱커 뒤에 숨어 있는가.
 static func is_covered(actor, target, state) -> bool:
+	for u in state.opponents_of(actor):
+		if u != target and u.is_alive() and u.role == "tank" and covers(actor, target, u):
+			return true
+	return false
+
+
+## tank가 actor → target 일직선(폭 COVER_WIDTH) 위, target보다 앞에 서 있는가.
+static func covers(actor, target, tank) -> bool:
 	var d: Vector2 = target.pos - actor.pos
 	var dist := d.length()
 	if dist < 0.01:
 		return false
 	var dir := d / dist
-	for u in state.opponents_of(actor):
-		if u == target or not u.is_alive() or u.role != "tank":
-			continue
-		var rel: Vector2 = u.pos - actor.pos
-		var t := rel.dot(dir)
-		if t > 0.0 and t < dist and absf(rel.cross(dir)) <= COVER_WIDTH:
-			return true
-	return false
+	var rel: Vector2 = tank.pos - actor.pos
+	var t := rel.dot(dir)
+	return t > 0.0 and t < dist and absf(rel.cross(dir)) <= COVER_WIDTH

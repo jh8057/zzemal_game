@@ -30,6 +30,7 @@ var keep_away: float = 0.0     # kite: 이 거리 안으로 아군이 오면 물
 var retreat_dist: float = 0.0  # skirmish: 공격 후 물러나는 거리
 var desc: String = ""
 var role: String = ""          # 아군 역할: tank / healer (적 표적 규칙용)
+var line: String = ""          # 진형: front(전열: 협공) / back(후열: 안전하면 강화)
 
 
 static func from_data(unit_id: String, data: Dictionary, ally: bool, unit_slot: int = 1):
@@ -55,6 +56,7 @@ static func from_data(unit_id: String, data: Dictionary, ally: bool, unit_slot: 
 	u.retreat_dist = float(data.get("retreat", 0))
 	u.desc = data.get("desc", "")
 	u.role = data.get("role", "")
+	u.line = data.get("line", "")
 	var c: Array = data.get("color", [0.5, 0.5, 0.5])
 	u.color = Color(c[0], c[1], c[2])
 	return u

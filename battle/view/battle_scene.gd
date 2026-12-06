@@ -19,7 +19,6 @@ var _kind := "battle"
 var _camera: Camera3D
 var _views := {}
 var _flow
-var _light := "dim"
 
 
 func setup(params: Dictionary) -> void:
@@ -27,9 +26,8 @@ func setup(params: Dictionary) -> void:
 
 
 func _ready() -> void:
+	_camera = DungeonSet.build_battle(self)
 	var data := GameState.build_battle(_kind)
-	_light = String(data.get("light", "dim"))
-	_camera = DungeonSet.build_battle(self, _light)
 	var state = BattleState.new(data["allies"], data["enemies"], DataDB.table("skills"), DataDB.config(), data["mods"])
 	_flow = BattleFlow.new()
 	_flow.name = "BattleFlow"
@@ -96,11 +94,6 @@ func _build_hud(state) -> void:
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		top.add_child(t)
 	top.add_child(TimelineBar.new())
-	var light_txt: String = {"bright": "등불 밝음 · 약점이 오래 열린다", "dark": "어둠 속 전투 · 차례 시간 감소 · 약점이 짧다 · 적 공격 강화"}.get(_light, "")
-	if light_txt != "":
-		var lt := ThemeSetup.label(light_txt, 14, Color(1, 0.85, 0.5) if _light == "bright" else Color(1, 0.45, 0.35))
-		lt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		top.add_child(lt)
 
 	var bottom := CenterContainer.new()
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -124,7 +117,7 @@ func _build_hud(state) -> void:
 
 ## 아래쪽 키 안내 줄.
 func _connect_hints() -> void:
-	EventBus.player_turn_started.connect(func(_a, _t): EventBus.key_hint_changed.emit("WASD 이동 (움직이면 시간 시작)   반짝이는 적에게 공격하면 치명타   등 뒤는 배후 공격   {end_turn} 턴 넘기기"))
+	EventBus.player_turn_started.connect(func(_a, _t): EventBus.key_hint_changed.emit("WASD 이동   {confirm} 평타 3연타 → {skill_1} 연계 스킬   반짝일 때 치면 치명타   {end_turn} 턴 넘기기"))
 	EventBus.turn_started.connect(func(a, _p): EventBus.key_hint_changed.emit("" if a.is_ally else "적의 차례"))
 	EventBus.action_started.connect(func(a, _s, t, _w, _c):
 		if not a.is_ally and t.any(func(u): return u.is_ally):

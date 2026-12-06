@@ -86,7 +86,7 @@ func _slot(action: String, skill_id: String, reason: String) -> PanelContainer:
 	sb.shadow_size = 0
 	sb.set_content_margin_all(6)
 	p.add_theme_stylebox_override("panel", sb)
-	p.custom_minimum_size = Vector2(118, 0)
+	p.custom_minimum_size = Vector2(132, 0)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 0)
 	p.add_child(col)
@@ -103,6 +103,13 @@ func _sub_text(skill_id: String) -> String:
 	if skill_id == "":
 		return "남은 시간 버림"
 	var s: Dictionary = flow.state.skill(skill_id)
+	if s.has("combo"):
+		var n: int = s["combo"].size()
+		var done: int = flow.state.combo
+		var fin: String = {"sweep": "휩쓸기", "stagger": "비틀거림", "mark": "표식", "heal_ally": "회복"}.get(s.get("finisher", {}).keys()[0] if not s.get("finisher", {}).is_empty() else "", "")
+		return "%s%s  %d타 마무리:%s" % ["●".repeat(done), "○".repeat(n - done), n, fin]
+	if flow.state.combo_done(flow.actor) and s.get("effect", "damage") == "damage" and not s.get("extra", false):
+		return "연계 피해 +%d%%" % roundi((float(flow.state.config.get("combo", {}).get("chain_mult", 1.25)) - 1.0) * 100)
 	if s.get("extra", false):
 		return "추가 행동 · 대기 %d턴" % int(s.get("cooldown", 0))
 	if int(s.get("cooldown", 0)) > 0:

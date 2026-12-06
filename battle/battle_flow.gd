@@ -1,5 +1,5 @@
 extends Node
-## 전투 진행 제어. 아군 차례: 제한 시간 안에 이동(move_*) + 행동 1회(confirm/skill_1) + 추가 행동(skill_2 등).
+## 전투 진행 제어. 아군 차례: 제한 시간 안에 이동(move_*) + 평타 연타(confirm, 최대 3타) + 스킬 1회(skill_1) + 추가 행동(skill_2 등).
 ## 행동은 예비 동작 → 명중 → 회복 동작 순서이고, 그동안에도 시간이 흐른다.
 ## 적 차례: 자동으로 다가와 예고 후 공격. 예고 끝 직전에 dodge를 누르면 회피.
 ## 화면 노드는 참조하지 않고 EventBus로만 알린다.
@@ -9,6 +9,7 @@ const TurnClock = preload("res://battle/logic/turn_clock.gd")
 const WeakPoint = preload("res://battle/logic/weak_point.gd")
 const DodgeWindow = preload("res://battle/logic/dodge_window.gd")
 const UnitFactory = preload("res://actors/unit_factory.gd")
+const Formation = preload("res://battle/logic/formation.gd")
 
 enum Phase { IDLE, MOVE, WINDUP, RECOVER, ENEMY, ENEMY_WINDUP, ENDED }
 
@@ -232,8 +233,14 @@ func _enemy_turn() -> void:
 		return
 	var targets: Array = state.targets_for(actor, skill_id)
 	var s: Dictionary = state.skill(skill_id)
-	if not s.get("aoe", false) and not s.has("area") and plan["target"] in targets:
-		targets = [plan["target"]]
+	state.guard_hits = {}
+	if not s.get("aoe", false) and not s.has("area"):
+		if plan["target"] in targets:
+			targets = [plan["target"]]
+		var guard = Formation.guard_for(state, actor, targets[0]) if targets[0] != actor else null
+		if guard != null:
+			targets = [guard]
+			state.guard_hits[guard] = true
 	if targets[0] != actor:
 		state.face(actor, targets[0])
 	var telegraph := float(actor.telegraph_ms) + float(state.mods.get("telegraph_bonus_ms", 0))
@@ -248,6 +255,7 @@ func _enemy_turn() -> void:
 	phase = Phase.ENEMY
 	var dodged: bool = dodge != null and dodge.succeeded()
 	var results: Array = state.resolve(actor, skill_id, targets, {}, dodged)
+	state.guard_hits = {}
 	if dodged and float(state.mods.get("dodge_bless", 0)) > 0:
 		for t in enemy_targets:
 			t.statuses["blessed"] = true

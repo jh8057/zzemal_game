@@ -79,7 +79,8 @@ func _drive_battle(flow) -> void:
 	for e in flow.state.enemies:
 		if flow.weak_visible(e):
 			_shot("weak")
-	if flow.state.action_used:
+	var basic_ok: bool = flow.state.can_use(me, me.skills[0])
+	if flow.state.action_used and not basic_ok:
 		if _frames % 30 == 0:
 			_press("end_turn")
 		return
@@ -92,7 +93,12 @@ func _drive_battle(flow) -> void:
 	if me.pos.distance_to(target.pos) <= flow.attack_range(me) - 0.2:
 		if _frames % 6 == 0:
 			_shot("attack")
-			_press("skill_1" if flow.state.can_use(me, me.skills[1]) and me.skills[1] != "taunt" else "confirm")
+			if basic_ok:
+				_press("confirm")
+			elif flow.state.can_use(me, me.skills[1]) and me.skills[1] != "taunt":
+				_press("skill_1")
+			elif _frames % 30 == 0:
+				_press("end_turn")
 		return
 	var d: Vector2 = target.pos - me.pos
 	if absf(d.x) > 0.1:

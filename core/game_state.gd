@@ -80,19 +80,16 @@ func depart() -> void:
 	var max_hps := {}
 	for uid in meta.party:
 		max_hps[uid] = member_max_hp(uid)
-	run = DungeonRun.new(MapGenerator.generate(cfg("map"), rng), meta.party, max_hps, cfg("lantern"))
+	run = DungeonRun.new(MapGenerator.generate(cfg("map"), rng), meta.party, max_hps, int(cfg("map").get("sight", 1)))
 	goto("map")
 
 
 ## 방 이동. 처음 들어간 방만 내용이 일어나고, 들렀던 방은 지나가기만 한다.
 func choose_node(id: String) -> void:
 	var moved: Dictionary = run.move_to(id)
-	var dmg := int(moved["dark_damage"])
-	run.note = "어둠 속을 더듬어 걸었다. 파티 HP -%d" % dmg if dmg > 0 else ""
 	if not moved["fresh"]:
 		goto("map")
 		return
-	var lantern := cfg("lantern")
 	var kind: String = moved["node"]["type"]
 	match kind:
 		"battle", "elite", "boss":
@@ -103,11 +100,7 @@ func choose_node(id: String) -> void:
 		"rest":
 			var pct := float(cfg("rest").get("heal_pct", 0.3))
 			run.heal_pct(pct)
-			run.add_oil(int(lantern.get("rest_oil", 3)))
-			goto("message", {"title": "휴식", "body": "모닥불 곁에서 숨을 고른다.\n파티 HP %d%% 회복 · 등불 기름 +%d (%d/%d)" % [roundi(pct * 100), int(lantern.get("rest_oil", 3)), run.oil, run.max_oil], "next": "map"})
-		"shrine":
-			run.add_oil(int(lantern.get("shrine_oil", 6)))
-			goto("message", {"title": "등불 제단", "body": "꺼지지 않는 화톳불에서 옮겨 온 불씨가 아직 타고 있다.\n등불 기름 +%d (%d/%d)" % [int(lantern.get("shrine_oil", 6)), run.oil, run.max_oil], "next": "map"})
+			goto("message", {"title": "휴식", "body": "모닥불 곁에서 숨을 고른다.\n파티 HP %d%% 회복." % roundi(pct * 100), "next": "map"})
 		"treasure":
 			_offer_reward("treasure", "보물 상자", "녹슨 상자 안에서 무언가 빛난다.")
 
@@ -122,12 +115,8 @@ func build_battle(kind: String) -> Dictionary:
 		allies.append(UnitFactory.build_ally(meta.members[uid], DataDB.table("units"), DataDB.table("items"), mods, i + 1, int(run.hp[uid])))
 	var depth := int(run.node(run.current).get("depth", 0))
 	var sc := cfg("scaling")
-	var light: Dictionary = run.light_mods()
 	mods["enemy_hp_mult"] = 1.0 + float(sc.get("hp_per_row", 0)) * depth
-	mods["enemy_atk_mult"] = 1.0 + float(sc.get("atk_per_row", 0)) * depth + float(sc.get("curse_atk", 0)) * run.curse + float(light.get("enemy_atk_pct", 0))
-	light.erase("enemy_atk_pct")
-	for k in light:
-		mods[k] = float(mods.get(k, 0)) + float(light[k])
+	mods["enemy_atk_mult"] = 1.0 + float(sc.get("atk_per_row", 0)) * depth + float(sc.get("curse_atk", 0)) * run.curse
 	var key := Rewards.encounter_key(kind, depth, int(cfg("map").get("normal2_from", 3)))
 	var pool: Array = DataDB.table("encounters").get(key, [["ghoul"]])
 	var group: Array = pool[rng.randi() % pool.size()]
@@ -135,7 +124,7 @@ func build_battle(kind: String) -> Dictionary:
 	for i in group.size():
 		enemies.append(UnitFactory.build_enemy(group[i], DataDB.table("enemies"), i + 1, mods))
 	_battle_allies = allies
-	return {"allies": allies, "enemies": enemies, "mods": mods, "light": run.light()}
+	return {"allies": allies, "enemies": enemies, "mods": mods}
 
 
 func _on_battle_ended(victory: bool) -> void:
@@ -186,9 +175,6 @@ func apply_event(effects: Dictionary) -> String:
 			meta.relics.append(rid)
 			run.relics_gained.append(rid)
 			lines.append("유물 획득: %s" % DataDB.table("relics")[rid]["name"])
-	if effects.has("oil"):
-		run.add_oil(int(effects["oil"]))
-		lines.append("등불 기름 %+d (%d/%d)" % [int(effects["oil"]), run.oil, run.max_oil])
 	if int(effects.get("curse", 0)) > 0:
 		run.curse += int(effects["curse"])
 		lines.append("저주: 이번 출정 동안 적 공격력 +%d%%" % roundi(float(cfg("scaling").get("curse_atk", 0)) * 100 * run.curse))

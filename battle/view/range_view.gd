@@ -1,11 +1,14 @@
 extends Node3D
 ## 바닥 표시: 현재 아군의 공격 사거리(금색 원)와 바라보는 방향, 지형(기둥·불씨 웅덩이),
-## 나를 노릴 수 있는 적의 위협 범위(붉은 원), 적 공격 예고 범위(차오르는 붉은 원판 → 다 차면 명중).
+## 나를 노릴 수 있는 적의 위협 범위(붉은 원), 적 공격 예고 범위(차오르는 붉은 원판 → 다 차면 명중),
+## 방패병 엄호 구역(가장 가까운 적 기준, 방패병 뒤 푸른 부채꼴: 이 안의 아군은 방패병이 대신 막는다).
 ## flow: battle_flow (조회만 한다).
 
 const Vfx = preload("res://fx/vfx.gd")
 const L = preload("res://fx/lowpoly.gd")
 const DungeonSet = preload("res://fx/dungeon_set.gd")
+const EnemyAI = preload("res://battle/logic/enemy_ai.gd")
+const COVER_LEN := 5.0
 
 var flow
 var _range_ring: MeshInstance3D
@@ -14,6 +17,8 @@ var _threat := {}
 var _tele: Array = []        # [{fill: MeshInstance3D, ring: MeshInstance3D}]
 var _tele_start := 0.0
 var _tele_ms := 1.0
+var _cover := MeshInstance3D.new()
+var _cover_mesh := ImmediateMesh.new()
 
 
 func setup(battle_flow) -> void:
@@ -22,6 +27,14 @@ func setup(battle_flow) -> void:
 	add_child(_arrow)
 	L.part(_arrow, L.prism(0.4, 0.35, 0.04), Color(1, 0.8, 0.4), Vector3.ZERO, Vector3(-90, 0, 0), 0.0, Color(1, 0.7, 0.3))
 	_build_terrain()
+	_cover.mesh = _cover_mesh
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = Color(0.4, 0.7, 1.0, 0.16)
+	_cover.material_override = m
+	add_child(_cover)
 	EventBus.action_started.connect(_on_action_started)
 	EventBus.action_resolved.connect(func(_a, _s, _r): _clear_tele())
 	EventBus.turn_started.connect(func(_a, _p): _clear_tele())
@@ -114,6 +127,7 @@ func _process(_delta: float) -> void:
 		var f: Vector2 = a.facing
 		_arrow.position = Vector3(a.pos.x + f.x * 0.95, 0.06, a.pos.y + f.y * 0.95)
 		_arrow.rotation.y = atan2(-f.x, -f.y)
+	_draw_cover(mine)
 	for e in flow.state.enemies:
 		if not _threat.has(e):
 			_threat[e] = Vfx.ground_ring(self, Color(0.95, 0.2, 0.12, 0.35), 0.05)
@@ -122,3 +136,33 @@ func _process(_delta: float) -> void:
 		if ring.visible:
 			ring.position = Vector3(e.pos.x, 0.025, e.pos.y)
 			Vfx.set_ring_radius(ring, flow.threat_radius(e), 0.05)
+
+
+## 가장 가까운 적 → 방패병 직선 뒤쪽 부채꼴(EnemyAI.covers와 같은 기하).
+func _draw_cover(show: bool) -> void:
+	_cover_mesh.clear_surfaces()
+	if not show:
+		return
+	for tank in flow.state.allies:
+		if tank.role != "tank" or not tank.is_alive():
+			continue
+		var near = null
+		for e in flow.state.enemies:
+			if e.is_alive() and (near == null or e.pos.distance_to(tank.pos) < near.pos.distance_to(tank.pos)):
+				near = e
+		if near == null:
+			return
+		var rel: Vector2 = tank.pos - near.pos
+		var dist := rel.length()
+		if dist < 0.5:
+			continue
+		var dir := rel / dist
+		var perp := Vector2(-dir.y, dir.x)
+		var w_near := EnemyAI.COVER_WIDTH
+		var w_far := EnemyAI.COVER_WIDTH * (dist + COVER_LEN) / dist
+		var pts := [tank.pos + perp * w_near, tank.pos - perp * w_near,
+			tank.pos + dir * COVER_LEN - perp * w_far, tank.pos + dir * COVER_LEN + perp * w_far]
+		_cover_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in [0, 1, 2, 0, 2, 3]:
+			_cover_mesh.surface_add_vertex(Vector3(pts[i].x, 0.035, pts[i].y))
+		_cover_mesh.surface_end()

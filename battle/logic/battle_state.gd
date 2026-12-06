@@ -6,6 +6,7 @@ extends RefCounted
 const Timeline = preload("res://battle/logic/timeline.gd")
 const Arena = preload("res://battle/logic/arena.gd")
 const FX = preload("res://battle/logic/skill_effects.gd")
+const Combo = preload("res://battle/logic/combo.gd")
 
 const CLEAR_ON_TURN := ["taunt", "staggered", "barrier"]
 
@@ -23,6 +24,8 @@ var timeline
 var arena
 var action_used := false      # 이번 차례에 공격/스킬을 썼는가
 var extra_used := false       # 이번 차례에 추가 행동(돌진 등)을 썼는가
+var combo := 0                # 이번 차례에 친 평타 수
+var guard_hits := {}          # 이번 공격에서 방패 막기로 대신 맞는 유닛 {unit: true} (flow가 채우고 resolve 후 비움)
 
 
 func _init(ally_units: Array, enemy_units: Array, skill_table: Dictionary, cfg: Dictionary, relic_mods: Dictionary = {}) -> void:
@@ -87,6 +90,7 @@ func begin_turn(actor) -> void:
 			actor.cooldowns.erase(id)
 	action_used = false
 	extra_used = false
+	combo = 0
 
 
 ## 자기 차례 끝: 속박 해제, 불씨 웅덩이 피해, 타임라인 진행.
@@ -138,9 +142,12 @@ func use_block_reason(actor, skill_id: String) -> String:
 	if int(actor.cooldowns.get(skill_id, 0)) > 0:
 		return "%d턴 뒤 사용 가능" % int(actor.cooldowns[skill_id])
 	if actor.is_ally:
-		if s.get("extra", false) and extra_used:
+		if Combo.is_basic(s):
+			if combo >= Combo.max_hits(s):
+				return "연타를 다 씀"
+		elif s.get("extra", false) and extra_used:
 			return "이미 사용함"
-		if not s.get("extra", false) and action_used:
+		elif not s.get("extra", false) and action_used:
 			return "이번 차례 행동을 이미 씀"
 	if s.get("effect", "") == "summon" and alive_count(enemies) >= int(s.get("max_enemies", 4)):
 		return "자리가 없음"
@@ -165,7 +172,8 @@ func targets_for(actor, skill_id: String) -> Array:
 	var pool: Array = (allies if actor.is_ally else enemies) if kind == "ally" else opponents_of(actor)
 	var reach := float(s.get("area", s.get("range", 1.8)))
 	var out: Array = pool.filter(func(u): return u.is_alive() and Arena.in_range(actor, u, reach))
-	if out.is_empty() or s.get("aoe", false) or s.has("area"):
+	var sweep: bool = actor.is_ally and Combo.next_is_finisher(self, s) and s.get("finisher", {}).get("sweep", false)
+	if out.is_empty() or s.get("aoe", false) or s.has("area") or sweep:
 		return out
 	if s.get("effect", "") == "bless":
 		out = out.filter(func(u): return u != actor)
@@ -185,11 +193,12 @@ func targets_for(actor, skill_id: String) -> Array:
 ## 반환: [{unit, amount, kind, crit, back}]
 ## kind = damage/heal/blessed/taunt/barrier/rooted/haste/summon/retreat/dodge/reflect
 func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}, dodged: bool = false) -> Array:
-	var s := skill(skill_id)
+	var prep := Combo.prepare(self, actor, skill(skill_id))
+	var s: Dictionary = prep["skill"]
 	var results: Array = []
 	if int(s.get("cooldown", 0)) > 0:
 		actor.cooldowns[skill_id] = int(s["cooldown"])
-	if actor.is_ally:
+	if actor.is_ally and not Combo.is_basic(s):
 		if s.get("extra", false):
 			extra_used = true
 		else:
@@ -210,6 +219,10 @@ func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}, do
 			for t in targets:
 				if t.is_alive():
 					results.append_array(FX.hit(self, actor, t, s, crits.get(t, false)))
+			if s.has("heal_ally"):
+				results.append_array(FX.heal_lowest(self, actor, float(s["heal_ally"]), float(s.get("range", 6.5))))
+			for r in results:
+				r.merge(prep["tags"])
 		"heal":
 			results = FX.heal(self, actor, targets, s)
 		"bless":
@@ -227,6 +240,11 @@ func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}, do
 		"summon":
 			results.append({"unit": actor, "amount": 0, "kind": "summon", "id": s.get("summon", "ghoul"), "crit": false, "back": false})
 	return results
+
+
+## 이번 차례에 평타 연타를 끝까지 쳤는가.
+func combo_done(actor) -> bool:
+	return not actor.skills.is_empty() and Combo.is_basic(skill(actor.skills[0])) and combo >= Combo.max_hits(skill(actor.skills[0]))
 
 
 ## 끝났으면 true/false(아군 승리 여부), 진행 중이면 null.

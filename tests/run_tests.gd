@@ -16,18 +16,27 @@ const RelicEffects = preload("res://battle/logic/relic_effects.gd")
 const MapGenerator = preload("res://map/map_generator.gd")
 const DungeonRun = preload("res://map/dungeon_run.gd")
 const Rewards = preload("res://map/rewards.gd")
+const Formation = preload("res://battle/logic/formation.gd")
 const MetaState = preload("res://hub/meta_state.gd")
 const SaveSystem = preload("res://hub/save_system.gd")
 const DataDBScript = preload("res://core/data_db.gd")
 
 var _fails := 0
 var _count := 0
-var D := {}
+var D := {}   # 기존 테스트용: 평타 연타·진형 효과를 끈 고정 수치(구울 HP 55, 평타 1회 = 위력 1.0)
+var R := {}   # 실제 데이터
 
 
 func _init() -> void:
 	for n in DataDBScript.FILES:
-		D[n] = DataDBScript.load_json("res://data/%s.json" % n)
+		R[n] = DataDBScript.load_json("res://data/%s.json" % n)
+		D[n] = R[n].duplicate(true)
+	for id in D["skills"]:
+		D["skills"][id].erase("combo")
+		D["skills"][id].erase("finisher")
+	D["skills"]["shot"]["mark"] = true
+	D["config"]["formation"] = {"guard_mult": 1.0, "back_dmg_mult": 1.0, "back_heal_mult": 1.0, "flank_mult": 1.0}
+	D["enemies"]["ghoul"]["hp"] = 55
 	test_timeline()
 	test_damage()
 	test_clock_and_weak()
@@ -41,7 +50,9 @@ func _init() -> void:
 	test_summon_and_loadout()
 	test_healer_targeting()
 	test_map()
-	test_lantern()
+	test_sight()
+	test_combo()
+	test_formation()
 	test_run()
 	test_meta_and_save()
 	test_data_refs()
@@ -387,39 +398,110 @@ func test_map() -> void:
 					two_way = false
 		check(ok, "모든 방에 갈 수 있음 (seed %d)" % s)
 		check(two_way, "복도는 양방향 (seed %d)" % s)
-		check(nodes.values().filter(func(n): return n["type"] == "shrine").size() >= 1, "등불 제단 1개 이상")
 		var gate_rest := false
 		for g in nodes["boss"]["next"]:
 			gate_rest = gate_rest or nodes[g]["type"] == "rest"
 		check(gate_rest, "보스 앞 모닥불")
 
 
-func test_lantern() -> void:
-	var lantern: Dictionary = D["config"]["lantern"]
+func test_sight() -> void:
 	var m := MapGenerator.generate(D["config"]["map"], _rng(5))
-	var run = DungeonRun.new(m, ["hero"], {"hero": 100}, lantern)
-	check(run.oil == int(lantern["max_oil"]) and run.light() == "bright", "처음엔 기름 가득·밝음")
+	var run = DungeonRun.new(m, ["hero"], {"hero": 100}, 1)
 	check(run.next_choices() == [m["start"]], "입구 → 시작 방")
 	var r: Dictionary = run.move_to(m["start"])
-	check(r["fresh"] and run.oil == int(lantern["max_oil"]), "입장은 기름을 쓰지 않음")
-	check(run.revealed.size() > 2, "밝으면 주변 방이 보임")
+	check(r["fresh"], "처음 들어간 방")
+	for n in m["nodes"][m["start"]]["next"]:
+		check(run.revealed.has(n), "옆 방은 보임")
 	var nxt: String = run.next_choices()[0]
 	run.move_to(nxt)
-	check(run.oil == int(lantern["max_oil"]) - 1, "이동마다 기름 -1")
 	var back: Dictionary = run.move_to(m["start"])
 	check(not back["fresh"], "되돌아가기: 다시 들른 방은 빈 방")
-	run.oil = 0
-	check(run.light() == "dark" and run.light_radius() == 0, "기름 0 → 어둠")
-	var dark: Dictionary = run.move_to(nxt)
-	check(int(dark["dark_damage"]) > 0 and int(run.hp["hero"]) == 100 - int(lantern["dark_damage"]), "어둠 속 이동 → 파티 피해")
-	check(float(run.light_mods().get("turn_time_s", 0)) < 0, "어둠 → 전투 차례 시간 감소")
-	run.add_oil(99)
-	check(run.oil == run.max_oil and run.light_mods().get("weak_window_pct", 0) > 0, "기름 상한·밝음 → 약점 창 증가")
+
+
+## 상태를 만든 뒤(시작 자리 배치) 유닛을 원래 지정한 자리로 되돌린다.
+func _rstate(allies: Array, enemies: Array):
+	var keep := {}
+	for u in allies + enemies:
+		keep[u] = u.pos
+	var st = BattleState.new(allies, enemies, R["skills"], R["config"], {})
+	for u in keep:
+		u.pos = keep[u]
+	return st
+
+
+func _runit(id: String, table: String, ally: bool, pos: Vector2):
+	var u = Unit.from_data(id, R[table][id], ally, 1)
+	u.pos = pos
+	return u
+
+
+func test_combo() -> void:
+	var hero = _runit("hero", "units", true, Vector2(0, 0))
+	var g1 = _runit("ghoul", "enemies", false, Vector2(1.4, 0))
+	var g2 = _runit("ghoul", "enemies", false, Vector2(0.8, 1.2))
+	g1.facing = Vector2.LEFT
+	g2.facing = Vector2(-0.6, -0.8)
+	var st = _rstate([hero], [g1, g2])
+	st.begin_turn(hero)
+	check(st.targets_for(hero, "slash") == [g2] or st.targets_for(hero, "slash") == [g1], "1타: 단일 대상")
+	var r1: Array = st.resolve(hero, "slash", [g1])
+	check(int(r1[0]["combo"]) == 1 and g1.max_hp - g1.hp == roundi(13 * 0.6 - 2), "1타 0.6배 (실제 %d)" % (g1.max_hp - g1.hp))
+	check(not st.action_used and st.can_use(hero, "heavy_strike"), "평타는 스킬 행동권을 쓰지 않음")
+	st.resolve(hero, "slash", [g1])
+	check(st.targets_for(hero, "slash").size() == 2, "3타 마무리: 사거리 안 적 전부(휩쓸기)")
+	var r3: Array = st.resolve(hero, "slash", st.targets_for(hero, "slash"))
+	check(r3[0].get("finisher", false) and g2.hp < g2.max_hp, "마무리 타 결과·두 번째 적도 맞음")
+	check(st.use_block_reason(hero, "slash") == "연타를 다 씀", "한 차례 3타까지")
+	var before: int = g1.hp
+	var rs: Array = st.resolve(hero, "heavy_strike", [g1])
+	check(rs[0].get("chain", false) and before - g1.hp == roundi(13 * 2.2 * 1.25 - 2), "연타 뒤 스킬 = 연계 +25%% (실제 %d)" % (before - g1.hp))
+	st.begin_turn(hero)
+	check(st.combo == 0 and st.can_use(hero, "slash"), "차례가 바뀌면 연타 초기화")
+	var shield = _runit("shieldbearer", "units", true, Vector2(0, -1))
+	var priest = _runit("priest", "units", true, Vector2(-1, 0))
+	var g = _runit("ghoul", "enemies", false, Vector2(1.0, -1))
+	var st2 = _rstate([shield, priest], [g])
+	for i in 3:
+		st2.resolve(shield, "bash", [g])
+	check(g.statuses.has("staggered"), "방패 치기 마무리 → 비틀거림")
+	priest.hp = 50
+	priest.pos = Vector2(-3, 1)
+	for i in 3:
+		st2.resolve(priest, "smite", [g])
+	check(priest.hp > 50, "징벌 마무리 → 가장 다친 아군 회복")
+
+
+func test_formation() -> void:
+	var shield = _runit("shieldbearer", "units", true, Vector2(-1, 0))
+	var priest = _runit("priest", "units", true, Vector2(-4, 0))
+	var archer = _runit("archer", "units", true, Vector2(-4, 3))
+	var hero = _runit("hero", "units", true, Vector2(2, 1))
+	var g = _runit("ghoul", "enemies", false, Vector2(2, 0))
+	var st = _rstate([shield, priest, archer, hero], [g])
+	check(Formation.guard_for(st, g, priest) == shield, "방패병이 적-사제 일직선 위 → 대신 막음")
+	check(Formation.guard_for(st, g, archer) == null, "일직선 밖 아군은 못 막음")
+	st.guard_hits = {shield: true}
+	var r: Array = st.resolve(g, "claw", [shield])
+	check(r[0]["guard"] and int(r[0]["amount"]) == roundi((15 - 7) * 0.5), "방패 막기: 피해 절반 (실제 %d)" % int(r[0]["amount"]))
+	st.guard_hits = {}
+	check(Formation.backline_safe(st, priest) and not Formation.backline_safe(st, shield), "후열: 적이 멀면 사제 안전, 방패병은 전열")
+	priest.hp = 50
+	st.resolve(priest, "heal", [priest])
+	check(priest.hp == 50 + roundi(8 * 4.0 * 1.3), "후열 사제: 회복 +30%% (실제 %d)" % (priest.hp - 50))
+	g.pos = Vector2(-3, 0.5)
+	check(not Formation.backline_safe(st, priest), "적이 붙으면 후열 효과 없음")
+	g.pos = Vector2(3, 0)
+	g.facing = Vector2.LEFT
+	hero.pos = Vector2(1.6, 0)
+	shield.pos = Vector2(3, 1.4)
+	var before: int = g.hp
+	var rh: Array = st.resolve(hero, "slash", [g])
+	check(rh[0]["flank"] and before - g.hp == roundi((13 * 0.6 - 2) * 1.2), "협공: 다른 아군이 대상 옆 → +20%% (실제 %d)" % (before - g.hp))
 
 
 func test_run() -> void:
 	var m := MapGenerator.generate(D["config"]["map"], _rng(3))
-	var run = DungeonRun.new(m, ["hero", "m1", "m2"], {"hero": 100, "m1": 80, "m2": 60}, D["config"]["lantern"])
+	var run = DungeonRun.new(m, ["hero", "m1", "m2"], {"hero": 100, "m1": 80, "m2": 60}, 1)
 	var first: String = run.next_choices()[0]
 	run.move_to(first)
 	check(run.current == first and not run.next_choices().is_empty(), "노드 이동")

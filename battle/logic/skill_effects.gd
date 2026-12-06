@@ -4,6 +4,7 @@ extends RefCounted
 
 const Damage = preload("res://battle/logic/damage.gd")
 const Arena = preload("res://battle/logic/arena.gd")
+const Formation = preload("res://battle/logic/formation.gd")
 
 
 ## actor → target 한 번의 타격. 반사·흡혈 결과까지 포함해 배열로 돌려준다.
@@ -23,8 +24,19 @@ static func hit(st, actor, target, s: Dictionary, crit: bool) -> Array:
 		mult *= float(cfg.get("barrier_mult", 0.6))
 	if not actor.is_ally:
 		mult *= maxf(0.0, 1.0 - float(mods.get("damage_reduction", 0)))
+	var fc: Dictionary = Formation.cfg(st)
+	var flank: bool = Formation.flanking(st, actor, target)
+	if flank:
+		mult *= float(fc.get("flank_mult", 1.2))
+	var backline: bool = Formation.backline_safe(st, actor)
+	if backline:
+		mult *= float(fc.get("back_dmg_mult", 1.25))
+	var guard: bool = st.guard_hits.has(target)
+	if guard:
+		mult *= float(fc.get("guard_mult", 0.5))
 	var dmg := Damage.calc(actor.atk, float(s.get("power", 1.0)), st.def_of(target), mult)
-	var out: Array = [{"unit": target, "amount": st.apply_damage(target, dmg, crit), "kind": "damage", "crit": crit, "back": back}]
+	var out: Array = [{"unit": target, "amount": st.apply_damage(target, dmg, crit), "kind": "damage", "crit": crit, "back": back,
+		"flank": flank, "backline": backline, "guard": guard}]
 	if target.is_alive():
 		if s.get("stagger", false) or (s.get("stagger_on_crit", false) and crit):
 			_add_status(st, target, "staggered", true)
@@ -42,12 +54,25 @@ static func hit(st, actor, target, s: Dictionary, crit: bool) -> Array:
 
 static func heal(st, actor, targets: Array, s: Dictionary) -> Array:
 	var out: Array = []
-	var amount := roundi(actor.atk * float(s.get("power", 1.0)))
+	var backline: bool = Formation.backline_safe(st, actor)
+	var mult: float = float(Formation.cfg(st).get("back_heal_mult", 1.3)) if backline else 1.0
+	var amount := roundi(actor.atk * float(s.get("power", 1.0)) * mult)
 	for t in targets:
 		var healed: int = t.heal(amount)
 		st.unit_healed.emit(t, healed)
-		out.append(_res(t, healed, "heal"))
+		var r := _res(t, healed, "heal")
+		r["backline"] = backline
+		out.append(r)
 	return out
+
+
+## 사거리 안에서 HP 비율이 가장 낮은 아군(자신 포함)을 atk × power 회복.
+static func heal_lowest(st, actor, power: float, reach: float) -> Array:
+	var pool: Array = (st.allies if actor.is_ally else st.enemies).filter(func(u): return u.is_alive() and u.pos.distance_to(actor.pos) <= reach)
+	if pool.is_empty():
+		return []
+	pool.sort_custom(func(a, b): return float(a.hp) / a.max_hp < float(b.hp) / b.max_hp)
+	return heal(st, actor, [pool[0]], {"power": power})
 
 
 static func add_status_all(st, targets: Array, status: String, value) -> Array:

@@ -27,11 +27,26 @@ func _ready() -> void:
 	EventBus.unit_spawned.connect(func(u): _float(u, "소환됨", Color(0.8, 0.5, 1), 18))
 
 
-func _on_resolved(_actor, _skill_id: String, results: Array) -> void:
+## 한 번의 행동 결과에서 연타·마무리·연계·진형 효과를 모아 한 줄로 띄운다.
+func _on_resolved(actor, _skill_id: String, results: Array) -> void:
+	if results.is_empty():
+		return
+	var words: Array = []
+	var first: Dictionary = results[0]
+	if first.get("finisher", false):
+		words.append("마무리!")
+	elif int(first.get("combo", 0)) > 0:
+		words.append("%d연타" % int(first["combo"]))
+	if first.get("chain", false):
+		words.append("연계!")
+	for key in ["back", "flank", "backline"]:
+		if results.any(func(r): return r.get(key, false)):
+			words.append({"back": "배후", "flank": "협공", "backline": "후열"}[key])
+	if not words.is_empty() and actor.is_ally:
+		_float(results[0]["unit"], " · ".join(words), Color(1, 0.7, 0.35), 20 if first.get("finisher", false) else 17)
 	for r in results:
-		if r.get("back", false):
-			_float(r["unit"], "배후!", Color(1, 0.6, 0.3), 20)
-			return
+		if r.get("guard", false):
+			_float(r["unit"], "방패 막기!", Color(0.55, 0.8, 1), 22)
 
 
 func _on_dodge(targets: Array, result: String) -> void:

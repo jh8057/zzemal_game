@@ -3,7 +3,7 @@ extends RefCounted
 ## 오른쪽 끝 밖에 보스 방이 있고, 마지막 열의 방 1~2개와 이어진다. 오가는 방향 제한이 없다.
 ## 반환: {"cols", "rows", "start", "boss", "nodes": {id: {id, col, row, depth, type, next:[id…]}}}
 
-const TYPES := ["battle", "elite", "event", "rest", "treasure", "shrine"]
+const TYPES := ["battle", "elite", "event", "rest", "treasure"]
 
 
 static func generate(cfg: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
@@ -77,14 +77,10 @@ static func _add_loops(nodes: Dictionary, cols: int, rows: int, chance: float, r
 					_link(nodes, _id(c, r), nb)
 
 
-## 시작 = 전투, 보스 앞 = 휴식 하나, 등불 제단은 앞·중간에 하나씩 보장, 나머지는 가중치.
-static func _assign_types(nodes: Dictionary, cols: int, rows: int, start: String, gates: Array, cfg: Dictionary, rng: RandomNumberGenerator) -> void:
+## 시작 = 전투, 보스 앞 = 휴식 하나, 나머지는 가중치.
+static func _assign_types(nodes: Dictionary, _cols: int, _rows: int, start: String, gates: Array, cfg: Dictionary, rng: RandomNumberGenerator) -> void:
 	nodes[start]["type"] = "battle"
 	nodes[gates[0]]["type"] = "rest"
-	for col in [int(cols * 0.3), int(cols * 0.65)]:
-		var id := _id(clampi(col, 1, cols - 2), rng.randi_range(0, rows - 1))
-		if nodes[id]["type"] == "":
-			nodes[id]["type"] = "shrine"
 	for id in nodes:
 		if nodes[id]["type"] == "":
 			nodes[id]["type"] = _pick_type(int(nodes[id]["col"]), cfg, rng)
@@ -97,7 +93,7 @@ static func _pick_type(col: int, cfg: Dictionary, rng: RandomNumberGenerator) ->
 	for t in TYPES:
 		if t == "elite" and col < int(cfg.get("elite_min_depth", 2)):
 			continue
-		if (t == "rest" or t == "shrine") and col < 2:
+		if t == "rest" and col < 2:
 			continue
 		allowed.append(t)
 		total += float(weights.get(t, 0))
