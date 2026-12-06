@@ -40,7 +40,7 @@ func goto(screen: String, params: Dictionary = {}) -> void:
 func boot() -> void:
 	var data := SaveSystem.load_meta(save_path)
 	meta = MetaState.from_dict(data) if not data.is_empty() else MetaState.new_game(cfg("hub"), DataDB.table("units"), rng)
-	meta.dismiss_companions()
+	meta.sanitize_party(DataDB.table("units"), int(cfg("hub").get("max_party", 2)))
 	save_game()
 	_intro_or_hub(data.is_empty())
 
@@ -70,15 +70,8 @@ func relic_mods() -> Dictionary:
 	return RelicEffects.compute(meta.relics, DataDB.table("relics"))
 
 
-## 멤버 정보: 주인공(거점 명단) 또는 이번 출정에서 만난 동료.
-func member(uid: String) -> Dictionary:
-	if meta.members.has(uid):
-		return meta.members[uid]
-	return run.members.get(uid, {}) if run != null else {}
-
-
 func member_max_hp(uid: String) -> int:
-	return UnitFactory.max_hp_of(member(uid), DataDB.table("units"), DataDB.table("items"), relic_mods())
+	return UnitFactory.max_hp_of(meta.members[uid], DataDB.table("units"), DataDB.table("items"), relic_mods())
 
 
 # --- 런 ---
@@ -105,8 +98,6 @@ func choose_node(id: String) -> void:
 		"event":
 			var ids: Array = DataDB.table("events").keys()
 			goto("event", {"event_id": ids[rng.randi() % ids.size()]})
-		"companion":
-			goto("companion", {"candidates": companion_candidates(2)})
 		"rest":
 			var pct := float(cfg("rest").get("heal_pct", 0.3))
 			run.heal_pct(pct)
@@ -122,7 +113,7 @@ func build_battle(kind: String) -> Dictionary:
 	var allies: Array = []
 	for i in run.party.size():
 		var uid: String = run.party[i]
-		allies.append(UnitFactory.build_ally(member(uid), DataDB.table("units"), DataDB.table("items"), mods, i + 1, int(run.hp[uid])))
+		allies.append(UnitFactory.build_ally(meta.members[uid], DataDB.table("units"), DataDB.table("items"), mods, i + 1, int(run.hp[uid])))
 	var depth := int(run.node(run.current).get("depth", 0))
 	var sc := cfg("scaling")
 	mods["enemy_hp_mult"] = 1.0 + float(sc.get("hp_per_row", 0)) * depth
@@ -142,10 +133,10 @@ func _on_battle_ended(victory: bool) -> void:
 	var hp_after := {}
 	for u in _battle_allies:
 		hp_after[u.uid] = u.hp
-	run.apply_battle(hp_after, MetaState.HERO_UID)
 	if not victory:
 		_finish_run(false)
 		return
+	run.apply_battle(hp_after, MetaState.HERO_UID)
 	run.change_hp_all(int(relic_mods().get("post_battle_heal", 0)))
 	_bury_fallen()
 	if _battle_kind == "boss":
@@ -200,48 +191,24 @@ func apply_event(effects: Dictionary) -> String:
 	return "\n".join(lines) if not lines.is_empty() else "아무 일도 일어나지 않았다."
 
 
-## 이벤트 합류: 빈자리가 있으면 무작위 직업 동료, 없으면 골드.
+## 빈자리가 있으면 무작위 직업 동료가 무료로 합류(거점 명단에도 추가), 없으면 골드.
 func _event_join() -> String:
-	if run.party.size() >= int(cfg("hub").get("max_party", 2)):
+	if run.party.size() >= int(cfg("hub").get("max_party", 3)):
 		meta.gold += 25
 		return "자리가 없어 사례금만 받았다. 골드 +25"
-	var c: Dictionary = companion_candidates(1)[0]
-	return recruit(c["class_id"], c["name"])
-
-
-## 던전에서 만나는 동료 후보 count명(서로 다른 직업): [{class_id, name}]
-func companion_candidates(count: int) -> Array:
 	var classes: Array = MetaState.hireable(DataDB.table("units"))
+	var class_id: String = classes[rng.randi() % classes.size()]
 	var names: Array = cfg("hub").get("names", ["이름 없는 자"])
-	var out: Array = []
-	while out.size() < count and not classes.is_empty():
-		var cls: String = classes.pop_at(rng.randi() % classes.size())
-		out.append({"class_id": cls, "name": names[rng.randi() % names.size()]})
-	return out
-
-
-## 동료 합류(이번 출정 한정). 자리가 꽉 차 있으면 지금 동료와 교대한다. 결과 문장을 돌려준다.
-func recruit(class_id: String, member_name: String) -> String:
-	var lines: Array = []
-	if run.party.size() >= int(cfg("hub").get("max_party", 2)):
-		var old: String = run.party.back()
-		lines.append("%s은(는) 다른 길로 떠났다." % member(old).get("name", ""))
-		run.remove_member(old)
-	var uid: String = run.new_companion(class_id, member_name)
+	var uid: String = meta.add_member(class_id, names[rng.randi() % names.size()])
+	meta.party.append(uid)
 	run.add_member(uid, member_max_hp(uid))
-	lines.append("%s(%s)이(가) 합류했다." % [member_name, DataDB.unit(class_id).get("class", class_id)])
-	return "\n".join(lines)
+	return "%s(%s)이(가) 합류했다." % [meta.members[uid]["name"], DataDB.unit(class_id).get("class", class_id)]
 
 
 func _bury_fallen() -> void:
-	var place := "%d구역" % (int(run.node(run.current).get("depth", 0)) + 1)
 	for uid in run.fallen:
-		if meta.members.has(uid) and uid != MetaState.HERO_UID:
-			meta.bury(uid, meta.runs, place)
-		elif run.members.has(uid):
-			var m: Dictionary = run.members[uid]
-			meta.graveyard.append({"name": m["name"], "class_id": m["class_id"], "run": meta.runs, "place": place})
-			run.members.erase(uid)
+		if meta.members.has(uid):
+			meta.bury(uid, meta.runs, "%d구역" % (int(run.node(run.current).get("depth", 0)) + 1))
 
 
 func _finish_run(cleared: bool) -> void:
@@ -250,10 +217,13 @@ func _finish_run(cleared: bool) -> void:
 		meta.clears += 1
 		body = "텅 빈 왕이 쓰러졌다.\n획득 골드 %d · 유물 %d개는 다음 출정에도 함께한다." % [run.gold_earned, meta.relics.size()]
 	else:
+		for uid in run.party:
+			if uid != MetaState.HERO_UID and not uid in run.fallen:
+				run.fallen.append(uid)
 		_bury_fallen()
 		var lost: int = meta.relics.size()
 		meta.relics = []
-		body = "방랑기사가 쓰러졌다. 거점에서 다시 눈을 뜬다.\n함께한 동료는 어둠 속에 남았다. 유물 %d개를 잃었다. (장비·골드는 유지)" % lost
+		body = "파티가 전멸했다. 방랑기사는 거점에서 다시 눈을 뜬다.\n쓰러진 동료는 돌아오지 않는다. 유물 %d개를 잃었다. (장비·골드는 유지)" % lost
 	run = null
 	save_game()
-	goto("message", {"title": "던전 정복" if cleared else "패배", "body": body, "next": "hub"})
+	goto("message", {"title": "던전 정복" if cleared else "전멸", "body": body, "next": "hub"})

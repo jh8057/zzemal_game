@@ -1,5 +1,5 @@
 extends Node3D
-## 거점: 화톳불 주변 주인공(3D) + 메뉴(출정·상점·장비·스킬·묘지). 동료는 던전에서 만난다.
+## 거점: 화톳불 주변 파티(3D) + 메뉴(출정·편성·고용·상점·장비·묘지).
 
 const DungeonSet = preload("res://fx/dungeon_set.gd")
 const Models = preload("res://battle/view/models.gd")
@@ -8,6 +8,7 @@ const ListMenu = preload("res://ui/list_menu.gd")
 const ThemeSetup = preload("res://ui/theme_setup.gd")
 const Vignette = preload("res://ui/vignette.gd")
 
+var candidates: Array = []
 var _main_menu
 var _holder := VBoxContainer.new()
 var _status := ThemeSetup.label("", 16)
@@ -18,6 +19,8 @@ var _models := Node3D.new()
 func _ready() -> void:
 	DungeonSet.build_hub(self)
 	add_child(_models)
+	var hub_cfg := GameState.cfg("hub")
+	candidates = GameState.meta.roll_candidates(GameState.rng, DataDB.table("units"), hub_cfg.get("names", []), int(hub_cfg.get("hire_candidates", 3)))
 	_panels = HubPanels.new(self)
 	_build_ui()
 	EventBus.meta_changed.connect(refresh)
@@ -65,8 +68,13 @@ func refresh() -> void:
 		relic_names.append(DataDB.table("relics")[rid]["name"])
 	_status.text = "골드 %d   출정 %d   정복 %d\n유물: %s" % [meta.gold, meta.runs, meta.clears,
 		", ".join(relic_names) if not relic_names.is_empty() else "없음"]
+	var party_names: Array = []
+	for uid in meta.party:
+		party_names.append(meta.members[uid]["name"])
 	_main_menu.set_items("", [
-		{"id": "depart", "label": "출정", "desc": "혼자 지하묘지로 내려간다. 동료는 던전 안에서 만난다."},
+		{"id": "depart", "label": "출정", "desc": "파티: " + " · ".join(party_names)},
+		{"id": "party", "label": "파티 편성", "desc": "출정할 동료와 순서(전투 시작 위치)를 정한다."},
+		{"id": "hire", "label": "고용", "desc": "동료를 고용한다. (임시: 허브 기능 확정 전)"},
 		{"id": "shop", "label": "장비 상점"},
 		{"id": "equip", "label": "장비 장착"},
 		{"id": "skills", "label": "스킬 편성", "desc": "직업마다 Q·E 스킬을 후보 중에서 고른다."},

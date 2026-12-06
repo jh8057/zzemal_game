@@ -43,12 +43,12 @@ func _process(_delta: float) -> void:
 
 func _describe(u) -> String:
 	var lines: Array = ["%s   HP %d/%d" % [u.name, u.hp, u.max_hp], "공격 %d · 방어 %d · %s" % [u.atk, u.def,
-		"이동 %.1f m/s" % u.move_speed]]
+		("이동 %.1f m/s" % u.move_speed) if u.is_ally else ("한 턴 이동 %.1fm" % u.move_dist)]]
 	var sk: Array = []
 	for id in u.skills:
 		var s: Dictionary = state.skill(id)
-		var cd := float(u.cooldowns.get(id, 0)) / 1000.0
-		sk.append("%s(%.1fm%s)" % [s.get("name", id), state.reach_of(id), (", %.1f초" % cd) if cd > 0 else ""])
+		var cd := int(u.cooldowns.get(id, 0))
+		sk.append("%s(%.1fm%s)" % [s.get("name", id), state.reach_of(id), (", %d턴" % cd) if cd > 0 else ""])
 	lines.append("스킬: " + ", ".join(sk))
 	var st: Array = []
 	for k in u.statuses:

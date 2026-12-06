@@ -19,12 +19,12 @@ func set_base(pos: Vector3, look: Vector3, field_of_view: float = 46.0) -> void:
 
 
 func _ready() -> void:
+	EventBus.turn_started.connect(_on_turn_started)
 	EventBus.unit_damaged.connect(_on_damaged)
 
 
-## 따라갈 노드(전투: 주인공).
-func follow(node: Node3D) -> void:
-	_follow = node
+func _on_turn_started(actor, _preview) -> void:
+	_follow = get_tree().get_first_node_in_group("unit_view_%d" % actor.get_instance_id())
 
 
 func _on_damaged(_u, amount: int, crit: bool) -> void:

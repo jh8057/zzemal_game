@@ -63,48 +63,44 @@ func _screen():
 	return main.get_child(main.get_child_count() - 1)
 
 
-## 내 턴: 가장 가까운 적에게 걸어가 사거리에 들면 연타·스킬(시간이 적으면 턴 넘기기). 적 턴: 적에게서 멀어지고, 예고가 곧 떨어지면 구르기.
+## 가장 가까운 적에게 걸어가 사거리에 들면 공격(가끔 스킬), 행동 후에는 턴 넘기기.
 func _drive_battle(flow) -> void:
 	for a in ["move_left", "move_right", "move_up", "move_down"]:
 		Input.action_release(a)
-	var me = flow.hero
-	if me == null or not me.is_alive() or not flow.started or flow.ended:
+	if flow.phase == flow.Phase.ENEMY_WINDUP and flow.dodge != null and flow.dodge.result == "pending":
+		if flow.now_ms() >= flow.dodge.hit_ms - 120:
+			_shot("dodge")
+			_press("dodge")
 		return
+	if flow.phase != flow.Phase.MOVE or flow.actor == null or not flow.actor.is_ally:
+		return
+	var me = flow.actor
 	_shot("move")
+	for e in flow.state.enemies:
+		if flow.weak_visible(e):
+			_shot("weak")
+	var basic_ok: bool = flow.state.can_use(me, me.skills[0])
+	if flow.state.action_used and not basic_ok:
+		if _frames % 30 == 0:
+			_press("end_turn")
+		return
 	var target = null
 	for e in flow.state.enemies:
 		if e.is_alive() and (target == null or e.pos.distance_to(me.pos) < target.pos.distance_to(me.pos)):
 			target = e
 	if target == null:
 		return
-	var d: Vector2 = target.pos - me.pos
-	if not flow.can_attack():
-		_shot("danger")
-		for t in flow.enemies_ai.pending():
-			if me.pos.distance_to(t["center"]) < float(t["radius"]) + 0.4 and flow.now_ms() > float(t["hit_at"]) - 150.0:
-				_shot("dodge")
-				_steer(-d)
-				_press("dodge")
-				return
-		_steer(-d)
-		return
-	for e in flow.state.enemies:
-		if flow.weak_state(e) == 2:
-			_shot("weak")
-	if flow.turn == "wait":
-		_shot("intent")
-	if d.length() <= flow.attack_range(me) - 0.2:
-		if _frames % 8 == 0:
+	if me.pos.distance_to(target.pos) <= flow.attack_range(me) - 0.2:
+		if _frames % 6 == 0:
 			_shot("attack")
-			if me.combo_step == 0 and me.chain_ms <= 0.0 and flow.time_left < 1500.0:
+			if basic_ok:
+				_press("confirm")
+			elif flow.state.can_use(me, me.skills[1]) and me.skills[1] != "taunt":
+				_press("skill_1")
+			elif _frames % 30 == 0:
 				_press("end_turn")
-			else:
-				_press("skill_1" if me.chain_ms > 0.0 and flow.state.can_use(me, me.skills[1]) else "confirm")
 		return
-	_steer(d)
-
-
-func _steer(d: Vector2) -> void:
+	var d: Vector2 = target.pos - me.pos
 	if absf(d.x) > 0.1:
 		Input.action_press("move_right" if d.x > 0 else "move_left", minf(1.0, absf(d.x)))
 	if absf(d.y) > 0.1:

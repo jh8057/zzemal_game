@@ -1,5 +1,5 @@
 extends RefCounted
-## 허브 하위 메뉴(상점·장비·스킬·묘지). 메뉴를 만들어 hub.show_panel()로 띄운다. 동료는 던전에서 만난다.
+## 허브 하위 메뉴(편성·고용·상점·장비·묘지). 메뉴를 만들어 hub.show_panel()로 띄운다.
 
 const ListMenu = preload("res://ui/list_menu.gd")
 const MetaState = preload("res://hub/meta_state.gd")
@@ -19,6 +19,8 @@ func _init(hub_screen) -> void:
 
 func open(id: String) -> void:
 	match id:
+		"party": party()
+		"hire": hire()
 		"shop": shop()
 		"equip": equip_members()
 		"skills": _skills.members()
@@ -60,6 +62,64 @@ func _class_line(class_id: String) -> String:
 		if not pool.is_empty():
 			skills.append("|".join(pool.map(func(id): return DataDB.skill(id).get("name", id))))
 	return "%s · HP %d 공격 %d 방어 %d 속도 %d · %s" % [d.get("class", class_id), int(d["hp"]), int(d["atk"]), int(d["def"]), int(d["speed"]), "/".join(skills)]
+
+
+# --- 편성 ---
+
+func party() -> void:
+	var meta = _meta()
+	var items: Array = []
+	var units: Dictionary = DataDB.table("units")
+	for uid in [MetaState.HERO_UID] + meta.companions():
+		var m: Dictionary = meta.members[uid]
+		if units.get(m["class_id"], {}).get("hidden", false):
+			continue
+		var pos: int = meta.party.find(uid)
+		var tag := "[%d번] " % (pos + 1) if pos >= 0 else "[대기] "
+		items.append({"id": uid, "label": tag + m["name"], "desc": _class_line(m["class_id"])})
+	_menu("파티 편성 (최대 %d명)" % int(GameState.cfg("hub").get("max_party", 3)), items, _on_party_member)
+
+
+func _on_party_member(uid, _i) -> void:
+	var meta = _meta()
+	var opts: Array = []
+	if uid in meta.party:
+		opts.append({"id": "up", "label": "앞으로"})
+		opts.append({"id": "down", "label": "뒤로"})
+		if uid != MetaState.HERO_UID:
+			opts.append({"id": "toggle", "label": "파티에서 빼기"})
+	else:
+		var full: bool = meta.party.size() >= int(GameState.cfg("hub").get("max_party", 3))
+		opts.append({"id": "toggle", "label": "파티에 넣기", "disabled": full})
+	var m = _menu(meta.members[uid]["name"], opts, func(op, _j):
+		match op:
+			"up": meta.move_in_party(uid, -1)
+			"down": meta.move_in_party(uid, 1)
+			"toggle": meta.toggle_party(uid, int(GameState.cfg("hub").get("max_party", 3)))
+		_commit()
+		party())
+	m.cancelled.connect(party)
+
+
+# --- 고용 ---
+
+func hire() -> void:
+	var meta = _meta()
+	var items: Array = []
+	for i in hub.candidates.size():
+		var c: Dictionary = hub.candidates[i]
+		items.append({"id": i, "label": "%s (%s)  %dG" % [c["name"], DataDB.unit(c["class_id"]).get("class", ""), c["cost"]],
+			"disabled": meta.gold < int(c["cost"]), "desc": _class_line(c["class_id"])})
+	if items.is_empty():
+		items.append({"id": -1, "label": "오늘은 찾아온 자가 없다", "disabled": true})
+	_menu("고용 (골드 %d)" % meta.gold, items, func(i, _j):
+		var c: Dictionary = hub.candidates[i]
+		var uid: String = meta.hire(c["class_id"], c["name"], int(c["cost"]))
+		if uid != "":
+			hub.candidates.remove_at(i)
+			meta.toggle_party(uid, int(GameState.cfg("hub").get("max_party", 3)))
+			_commit()
+		hire())
 
 
 # --- 상점 ---

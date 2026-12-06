@@ -84,7 +84,8 @@ static func add_status_all(st, targets: Array, status: String, value) -> Array:
 
 
 static func _add_status(st, u, status: String, value) -> void:
-	st.add_status(u, status, value)
+	u.statuses[status] = value
+	st.status_changed.emit(u)
 
 
 ## 반경 안 적을 actor 쪽으로 끌어당긴다.
