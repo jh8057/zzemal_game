@@ -63,7 +63,7 @@ func _screen():
 	return main.get_child(main.get_child_count() - 1)
 
 
-## 공격 시간: 가장 가까운 적에게 걸어가 사거리에 들면 연타·스킬. 회피 시간: 적에게서 멀어지고, 예고가 곧 떨어지면 구르기.
+## 내 턴: 가장 가까운 적에게 걸어가 사거리에 들면 연타·스킬(시간이 적으면 턴 넘기기). 적 턴: 적에게서 멀어지고, 예고가 곧 떨어지면 구르기.
 func _drive_battle(flow) -> void:
 	for a in ["move_left", "move_right", "move_up", "move_down"]:
 		Input.action_release(a)
@@ -89,12 +89,17 @@ func _drive_battle(flow) -> void:
 		_steer(-d)
 		return
 	for e in flow.state.enemies:
-		if flow.weak_visible(e):
+		if flow.weak_state(e) == 2:
 			_shot("weak")
+	if flow.turn == "wait":
+		_shot("intent")
 	if d.length() <= flow.attack_range(me) - 0.2:
 		if _frames % 8 == 0:
 			_shot("attack")
-			_press("skill_1" if me.chain_ms > 0.0 and flow.state.can_use(me, me.skills[1]) else "confirm")
+			if me.combo_step == 0 and me.chain_ms <= 0.0 and flow.time_left < 1500.0:
+				_press("end_turn")
+			else:
+				_press("skill_1" if me.chain_ms > 0.0 and flow.state.can_use(me, me.skills[1]) else "confirm")
 		return
 	_steer(d)
 

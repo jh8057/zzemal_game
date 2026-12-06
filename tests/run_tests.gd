@@ -4,7 +4,6 @@ extends SceneTree
 const Unit = preload("res://actors/unit.gd")
 const UnitFactory = preload("res://actors/unit_factory.gd")
 const Arena = preload("res://battle/logic/arena.gd")
-const PhaseClock = preload("res://battle/logic/phase_clock.gd")
 const WeakPoint = preload("res://battle/logic/weak_point.gd")
 const Damage = preload("res://battle/logic/damage.gd")
 const BattleState = preload("res://battle/logic/battle_state.gd")
@@ -36,7 +35,6 @@ func _init() -> void:
 	D["config"]["formation"] = {"guard_mult": 1.0, "back_dmg_mult": 1.0, "back_heal_mult": 1.0, "flank_mult": 1.0}
 	D["enemies"]["ghoul"]["hp"] = 55
 	test_damage()
-	test_phase_clock()
 	test_weak()
 	test_movement()
 	test_targeting_and_cooldown()
@@ -97,21 +95,6 @@ func test_damage() -> void:
 	check(Damage.calc(1, 1.0, 50, 1.0) == 1, "최소 1")
 
 
-func test_phase_clock() -> void:
-	var c = PhaseClock.new({"attack_ms": 5000, "danger_ms": 4000, "warn_ms": 700, "first": "attack"})
-	check(c.is_attack() and c.remaining == 5000.0, "공격 시간으로 시작")
-	check(not c.tick(4900.0) and c.warning(), "끝나기 직전 예고")
-	check(c.tick(200.0) and c.phase == "danger" and is_equal_approx(c.remaining, 3900.0), "공격 → 회피 (넘친 시간 이월)")
-	c.extend(1000.0)
-	check(is_equal_approx(c.remaining, 3900.0), "회피 시간은 늘어나지 않음")
-	c.tick(3900.0)
-	check(c.is_attack(), "회피 → 공격")
-	c.extend(1500.0)
-	check(is_equal_approx(c.remaining, 6500.0), "질풍 걸음: 공격 시간 연장")
-	var b = PhaseClock.new({"attack_ms": 5000}, 1000.0)
-	check(b.remaining == 6000.0, "유물: 공격 시간 +1초")
-
-
 func test_weak() -> void:
 	var e = Unit.from_data("e", {"name": "e", "hp": 10}, false)
 	e.weak_period = 2000.0
@@ -126,7 +109,7 @@ func test_movement() -> void:
 	var b = _unit("ghoul", "enemies", false, Vector2.ZERO)
 	var st = BattleState.new([a], [b], D["skills"], D["config"], {})
 	check(a.pos.x < 0 and b.pos.x > 0, "시작 위치: 아군 왼쪽, 적 오른쪽")
-	check(is_equal_approx(b.move_speed, 3.5 * 0.8), "적 이동 속도 = move × speed_scale")
+	check(is_equal_approx(b.move_speed, 6.0) and is_equal_approx(b.move_dist, 3.5), "적: 걷는 속도 walk_speed, 한 턴 이동 거리 move")
 	a.pos = Vector2(0, 0)
 	b.pos = Vector2(1.5, 0)
 	st.move(a, Vector2(1.2, 0))
@@ -233,19 +216,16 @@ func test_enemy_ai() -> void:
 	var s = _unit("skeleton", "enemies", false, Vector2(4, 2))
 	var st = _state([a, b], [g, s])
 	check(EnemyAI.pick_target(g, st) == a, "가장 가까운 아군을 노림")
-	var fast: Vector2 = EnemyAI.step(g, st, true, 0.5)
-	var slow: Vector2 = EnemyAI.step(g, st, false, 0.5)
-	check(fast.x < 0 and is_equal_approx(fast.length(), g.move_speed * 0.5), "회피 시간: 제 속도로 다가감")
-	check(slow.length() < fast.length() * 0.5, "공격 시간: 천천히 다가오기만")
-	check(EnemyAI.choose_skill(g, st, _rng()) == "", "닿지 않으면 공격 안 함")
-	g.pos = Vector2(0.2, 0)
-	check(EnemyAI.choose_skill(g, st, _rng()) == "claw", "닿으면 공격 스킬")
-	check(EnemyAI.step(g, st, true, 0.5) == Vector2.ZERO, "사거리 안이면 멈춤")
+	var it: Dictionary = EnemyAI.plan_intent(g, st, _rng())
+	check(it["skill"] == "claw" and it["target"] == a, "의도: 할퀴기 → 방랑기사")
+	var dest: Vector2 = EnemyAI.destination(g, a, st, "claw")
+	check(is_equal_approx(dest.distance_to(g.pos), g.move_dist), "적 턴 이동은 move 거리 한도")
+	g.pos = Vector2(0.5, 0)
+	check(EnemyAI.destination(g, a, st, "claw").distance_to(g.pos) < 0.1, "이미 닿으면 거의 제자리")
 	s.pos = Vector2(1, 0)
-	check(EnemyAI.step(s, st, true, 0.5).x > 0, "카이팅: 가까우면 물러남")
-	s.pos = Vector2(4, 2)
-	s.retreat_ms = 500.0
-	check(EnemyAI.step(s, st, true, 0.5).x > 0, "공격 뒤 물러나기")
+	check(EnemyAI.destination(s, a, st, "bone_arrow").x > s.pos.x, "카이팅: 가까우면 물러남")
+	g.cooldowns["claw"] = 500.0
+	check(EnemyAI.plan_intent(g, st, _rng())["skill"] == "", "쓸 스킬이 없으면 다가오기만")
 
 
 func test_strike_and_guard() -> void:
@@ -392,7 +372,7 @@ func test_summon_and_loadout() -> void:
 	var a = _unit("hero", "units", true, Vector2(-4, 0))
 	var c = _unit("cultist", "enemies", false, Vector2(4, 0))
 	var st = _state([a], [c])
-	check(EnemyAI.choose_skill(c, st, _rng()) == "summon", "광신도: 소환 우선")
+	check(EnemyAI.plan_intent(c, st, _rng())["skill"] == "summon", "광신도: 소환 우선")
 	var res: Array = st.resolve(c, "summon", [c])
 	check(res[0]["kind"] == "summon" and res[0]["id"] == "ghoul" and float(c.cooldowns["summon"]) == 10000.0, "소환 결과·대기 10초")
 	var g = UnitFactory.build_enemy("ghoul", D["enemies"], 2, {"enemy_hp_mult": 1.5, "enemy_atk_mult": 1.2})

@@ -1,11 +1,11 @@
 extends PanelContainer
-## 위쪽 단계 막대: 지금이 공격 시간(평소 빛)인지 회피 시간(붉은 빛)인지와 남은 시간. 곧 바뀌면 깜빡인다.
+## 위쪽 턴 막대: 내 턴(흰 빛, 남은 시간 · 움직이기 전엔 멈춤)인지 적 턴(붉은 빛, 남은 적 수)인지. 내 턴이 곧 끝나면 깜빡인다.
 
 const ThemeSetup = preload("res://ui/theme_setup.gd")
 
-const TEXT := {"attack": "공격", "danger": "회피"}
-const SUB := {"attack": "치고 연타하라", "danger": "공격 불가 · 붉은 원을 피하라"}
-const COL := {"attack": Color(1, 0.9, 0.6), "danger": Color(1, 0.3, 0.22)}
+const TEXT := {"wait": "내 턴", "attack": "내 턴", "danger": "적 턴"}
+const SUB := {"wait": "움직이면 시간이 흐른다 · 적의 다음 행동을 살펴라", "attack": "치고 연타하라", "danger": "공격 불가 · 붉은 원을 피하라"}
+const COL := {"wait": Color(1, 0.9, 0.6), "attack": Color(1, 0.9, 0.6), "danger": Color(1, 0.3, 0.22)}
 
 var _title := ThemeSetup.label("", 22)
 var _sub := ThemeSetup.label("", 13, Color(1, 1, 1, 0.6))
@@ -44,9 +44,11 @@ func _on_phase(phase: String, _total: float) -> void:
 	_title.add_theme_color_override("font_color", COL[phase])
 
 
-func _on_time(_phase_name: String, remaining: float, total: float) -> void:
+func _on_time(phase: String, remaining: float, total: float) -> void:
+	if phase != _phase and (phase == "wait" or _phase == "wait"):
+		_on_phase(phase, total)
 	_k = clampf(remaining / maxf(total, 1.0), 0.0, 1.0)
-	_warn = remaining < 700.0
+	_warn = phase == "attack" and remaining < 700.0
 	_bar.queue_redraw()
 	modulate.a = 0.55 + 0.45 * absf(sin(Time.get_ticks_msec() / 70.0)) if _warn else 1.0
 

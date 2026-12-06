@@ -32,9 +32,8 @@ func _init(ally_units: Array, enemy_units: Array, skill_table: Dictionary, cfg: 
 	_place(enemies, float(cfg.get("spawn", {}).get("enemy_x", 4.5)))
 	for a in allies:
 		a.move_speed *= 1.0 + float(mods.get("move_speed_pct", 0))
-	var scale := float(cfg.get("enemy_ai", {}).get("speed_scale", 0.8))
 	for e in enemies:
-		e.move_speed = e.move_dist * scale
+		e.move_speed = float(cfg.get("enemy_ai", {}).get("walk_speed", 6.0))
 	if float(mods.get("open_stagger", 0)) > 0:
 		for e in enemies:
 			add_status(e, "staggered", true)
@@ -64,7 +63,7 @@ func opponents_of(u) -> Array:
 
 ## 전투 중 합류(소환). 가까운 빈자리에 놓는다.
 func add_enemy(u, near: Vector2) -> void:
-	u.move_speed = u.move_dist * float(config.get("enemy_ai", {}).get("speed_scale", 0.8))
+	u.move_speed = float(config.get("enemy_ai", {}).get("walk_speed", 6.0))
 	u.pos = arena.resolve_overlap(arena.clamp_pos(near + Vector2(0.9, 0)), u, all_units())
 	enemies.append(u)
 
@@ -73,7 +72,7 @@ func alive_count(units: Array) -> int:
 	return units.filter(func(u): return u.is_alive()).size()
 
 
-## 시간 경과: 재사용 대기·상태 시간·무적·연타·적 공격 간격·불씨 웅덩이.
+## 시간 경과: 재사용 대기·상태 시간·무적·연타·불씨 웅덩이. (내 턴 시작 전 멈춰 있는 동안은 부르지 않는다)
 func tick(ms: float) -> void:
 	var tick_ms := float(config.get("terrain", {}).get("hazard_tick_ms", 1000))
 	for u in all_units():
@@ -91,8 +90,6 @@ func tick(ms: float) -> void:
 					status_changed.emit(u)
 		u.busy_ms = maxf(0.0, u.busy_ms - ms)
 		u.invuln_ms = maxf(0.0, u.invuln_ms - ms)
-		u.attack_gap_ms = maxf(0.0, u.attack_gap_ms - ms)
-		u.retreat_ms = maxf(0.0, u.retreat_ms - ms)
 		Combo.tick(u, ms, config.get("combo", {}))
 		if arena.in_hazard(u.pos) and not (u.is_ally and float(mods.get("hazard_immune", 0)) > 0):
 			u.hazard_ms += ms

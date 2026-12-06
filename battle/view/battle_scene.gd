@@ -1,6 +1,6 @@
 extends Node3D
 ## 전투 화면 조립: 배경·카메라·유닛 뷰·바닥 표시·HUD·전투 흐름을 코드로 만든다. params: {kind}
-## 단계 조명: 회피 시간에는 화면이 어두운 붉은빛, 공격 시간이 오면 흰 빛이 번쩍인 뒤 평소 색.
+## 턴 조명: 적 턴에는 화면이 어두운 붉은빛, 내 턴이 오면 흰 빛이 번쩍인 뒤 평소 색.
 
 const BattleState = preload("res://battle/logic/battle_state.gd")
 const BattleFlow = preload("res://battle/battle_flow.gd")
@@ -21,6 +21,7 @@ var _camera: Camera3D
 var _views := {}
 var _flow
 var _tint := ColorRect.new()
+var _first_turn := true
 
 
 func setup(params: Dictionary) -> void:
@@ -121,19 +122,20 @@ func _build_hud(state) -> void:
 	root.add_child(tip)
 
 
-## 단계 조명. 회피 = 어두운 붉은빛, 공격 = 흰 빛 번쩍임 후 투명.
+## 턴 조명. 적 턴 = 어두운 붉은빛, 내 턴 = 흰 빛 번쩍임 후 투명.
 func _on_phase(phase: String, _total: float) -> void:
 	var tw := create_tween()
 	if phase == "danger":
 		tw.tween_property(_tint, "color", Color(0.45, 0.02, 0.0, 0.22), 0.25)
 	else:
-		_tint.color = Color(1, 0.97, 0.9, 0.35)
+		_tint.color = Color(1, 0.97, 0.9, 0.0 if _first_turn else 0.25)
+		_first_turn = false
 		tw.tween_property(_tint, "color", Color(1, 1, 1, 0.0), 0.45)
 
 
-## 곧 회피 시간이면 붉은빛이 살짝 맥동하며 예고한다.
+## 내 턴이 곧 끝나면 붉은빛이 살짝 맥동하며 예고한다.
 func _on_phase_time(phase: String, remaining: float, _total: float) -> void:
-	if phase == "attack" and remaining < 700.0:
+	if phase == "attack" and remaining < float(_flow.state.config.get("turn", {}).get("warn_ms", 700)):
 		_tint.color = Color(0.5, 0.03, 0.0, 0.08 + 0.1 * absf(sin(Time.get_ticks_msec() / 90.0)))
 
 
@@ -141,7 +143,7 @@ func _on_phase_time(phase: String, remaining: float, _total: float) -> void:
 func _connect_hints() -> void:
 	EventBus.phase_changed.connect(func(p, _t):
 		if p == "attack":
-			EventBus.key_hint_changed.emit("WASD 이동   {confirm} 평타 3연타 → {skill_1} {skill_2} 스킬(연계)   반짝일 때 치면 치명타   {dodge} 구르기")
+			EventBus.key_hint_changed.emit("움직이면 턴 시작   {confirm} 평타 3연타 → {skill_1} {skill_2} 연계   반짝일 때 치면 치명타   {end_turn} 턴 넘기기")
 		else:
-			EventBus.key_hint_changed.emit("붉은 빛: 공격 불가!   바닥의 붉은 원을 벗어나거나, 다 차기 직전 {dodge} 구르기(무적)"))
+			EventBus.key_hint_changed.emit("적 턴: 공격 불가!   붉은 원을 벗어나거나, 다 차기 직전 {dodge} 구르기(무적)"))
 	EventBus.battle_ended.connect(func(_v): EventBus.key_hint_changed.emit(""))

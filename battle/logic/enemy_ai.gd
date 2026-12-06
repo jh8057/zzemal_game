@@ -1,7 +1,8 @@
 extends RefCounted
-## 적 AI(실시간, 단순 규칙). 노릴 대상: 도발 중인 아군 > 가장 가까운 아군.
-## 이동: 공격 시간(평소 빛)에는 천천히 다가가기만 하고, 회피 시간(붉은 빛)에는 사거리까지 다가가 예고 공격.
-## ai 종류: melee = 붙어서 침 / kite = 아군이 keep_away 안이면 물러남 / skirmish = 공격 뒤 retreat_ms 동안 물러남.
+## 적 AI(단순 규칙). 라운드제: 내 턴이 시작될 때 각 적의 "의도"(다음 적 턴에 쓸 스킬·노릴 대상)를 정해 보여 주고,
+## 적 턴에 순서대로 그 의도를 실행한다(enemy_director).
+## 노릴 대상: 도발 중인 아군 > 가장 가까운 아군.
+## ai 종류: melee = 붙어서 침 / kite = 아군이 keep_away 안이면 물러남 / skirmish = 공격 뒤 retreat_dist만큼 물러남.
 ## 가려짐(covers): 적 → 대상 일직선(폭 COVER_WIDTH) 위, 대상보다 앞에 탱커가 있음. 방패 막기(formation.gd)에 쓴다.
 
 const COVER_WIDTH := 0.9
@@ -19,49 +20,31 @@ static func pick_target(actor, state):
 	return best
 
 
-## 이번 프레임 이동량. danger = 회피 시간(공격하러 다가감).
-static func step(actor, state, danger: bool, delta_s: float) -> Vector2:
+## 다음 적 턴 의도: {skill: id 또는 "", target: Unit 또는 null}. 소환이 가능하면 우선, 아니면 대기 끝난 공격 스킬 중 무작위.
+static func plan_intent(actor, state, rng: RandomNumberGenerator) -> Dictionary:
 	var target = pick_target(actor, state)
 	if target == null:
-		return Vector2.ZERO
+		return {"skill": "", "target": null}
+	for id in actor.skills:
+		if state.skill(id).get("effect", "") == "summon" and state.can_use(actor, id):
+			return {"skill": id, "target": null}
+	var usable: Array = actor.skills.filter(func(id): return state.skill(id).get("effect", "damage") == "damage" and float(actor.cooldowns.get(id, 0)) <= 0.0)
+	if usable.is_empty():
+		return {"skill": "", "target": target}
+	return {"skill": usable[rng.randi() % usable.size()], "target": target}
+
+
+## 적 턴에 걸어갈 목적지(move_dist 한도). kite는 너무 가까우면 물러난다.
+static func destination(actor, target, state, skill_id: String) -> Vector2:
+	if target == null:
+		return actor.pos
+	var reach: float = state.reach_of(skill_id) if skill_id != "" else 1.5
 	var to: Vector2 = target.pos - actor.pos
 	var dist := to.length()
 	var dir: Vector2 = to / dist if dist > 0.01 else Vector2.LEFT
-	var speed: float = actor.move_speed * delta_s
-	if actor.retreat_ms > 0.0 or (actor.ai == "kite" and dist < actor.keep_away):
-		return -dir * speed
-	var stop := _reach(actor, state) * 0.8
-	if not danger:
-		stop += 1.2
-		speed *= float(state.config.get("enemy_ai", {}).get("calm_mult", 0.3))
-	if dist <= stop:
-		return Vector2.ZERO
-	return dir * minf(speed, dist - stop)
-
-
-static func _reach(actor, state) -> float:
-	var r := 1.5
-	for id in actor.skills:
-		if state.skill(id).get("effect", "damage") == "damage":
-			r = maxf(r, state.reach_of(id))
-	return r
-
-
-## 지금 쓸 스킬(없으면 ""). 소환이 가능하면 우선, 아니면 대상이 닿는 공격 스킬 중 무작위.
-static func choose_skill(actor, state, rng: RandomNumberGenerator) -> String:
-	for id in actor.skills:
-		if state.skill(id).get("effect", "") == "summon" and state.can_use(actor, id):
-			return id
-	var target = pick_target(actor, state)
-	if target == null:
-		return ""
-	var d: float = target.pos.distance_to(actor.pos)
-	var usable: Array = actor.skills.filter(func(id):
-		var s: Dictionary = state.skill(id)
-		return s.get("effect", "damage") == "damage" and float(actor.cooldowns.get(id, 0)) <= 0.0 and d <= state.reach_of(id) + 0.3)
-	if usable.is_empty():
-		return ""
-	return usable[rng.randi() % usable.size()]
+	if actor.ai == "kite" and dist < actor.keep_away:
+		return actor.pos - dir * minf(actor.move_dist, actor.keep_away - dist + 0.5)
+	return actor.pos + dir * minf(maxf(0.0, dist - reach * 0.85), actor.move_dist)
 
 
 ## target이 actor 시점에서 탱커 뒤에 숨어 있는가.

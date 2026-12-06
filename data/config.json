@@ -65,13 +65,11 @@
     ]
   },
   "enemy_ai": {
-    "speed_scale": 0.8,
-    "calm_mult": 0.3,
-    "attack_gap_ms": 900,
-    "melee_radius": 1.25,
-    "ranged_radius": 1.0,
+    "walk_speed": 6.0,
     "cast_ms": 600,
-    "retreat_ms": 700
+    "gap_ms": 250,
+    "melee_radius": 1.25,
+    "ranged_radius": 1.0
   },
   "status": {
     "taunt_def": 4
@@ -165,16 +163,14 @@
     "flank_dist": 2.0,
     "flank_mult": 1.2
   },
-  "phase": {
-    "attack_ms": 5000,
-    "danger_ms": 4000,
-    "warn_ms": 700,
-    "first": "attack"
-  },
   "status_ms": {
     "taunt": 4000,
     "staggered": 2500,
     "barrier": 4000,
     "rooted": 3000
+  },
+  "turn": {
+    "player_ms": 4000,
+    "warn_ms": 700
   }
 }

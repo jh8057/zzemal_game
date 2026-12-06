@@ -1,5 +1,5 @@
 extends PanelContainer
-## 아래쪽 행동 막대(주인공만): 평타 연타 칸, 스킬 Q·E 재사용 대기(초), 구르기. 회피 시간에는 공격 칸이 잠긴다.
+## 아래쪽 행동 막대(주인공만): 평타 연타 칸, 스킬 Q·E 재사용 대기(초), 구르기, 턴 넘기기. 적 턴에는 공격 칸이 잠긴다.
 ## flow: battle_flow (state·hero 조회만 한다).
 
 const ThemeSetup = preload("res://ui/theme_setup.gd")
@@ -46,10 +46,11 @@ func _refresh() -> void:
 		var id: String = h.skills[i]
 		var reason: String = flow.state.use_block_reason(h, id)
 		if not flow.can_attack():
-			reason = "회피 시간"
+			reason = "적 턴"
 		_slots.add_child(_slot(SLOT_KEYS[i], String(flow.state.skill(id).get("name", id)), _sub_text(h, id) if reason == "" else reason, reason == ""))
 	var wait: float = flow.dodge_wait()
 	_slots.add_child(_slot("dodge", "구르기", "무적 돌진" if wait <= 0.0 else "%.1f초" % (wait / 1000.0), wait <= 0.0))
+	_slots.add_child(_slot("end_turn", "턴 넘기기", "남은 시간 버림", flow.can_attack()))
 
 
 func _slot(action: String, title: String, sub: String, ok: bool) -> PanelContainer:

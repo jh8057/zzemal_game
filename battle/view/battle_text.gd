@@ -24,6 +24,7 @@ func _ready() -> void:
 	EventBus.dodge_result.connect(_on_dodge)
 	EventBus.phase_extended.connect(func(ms): _float(null, "공격 시간 +%.1f초" % (ms / 1000.0), Color(1, 0.85, 0.4), 22))
 	EventBus.phase_changed.connect(_on_phase)
+	EventBus.enemy_waited.connect(func(a): _float(a, "대기", Color(0.7, 0.7, 0.7), 16))
 	EventBus.unit_spawned.connect(func(u): _float(u, "소환됨", Color(0.8, 0.5, 1), 18))
 
 
@@ -55,7 +56,7 @@ func _on_dodge(_targets: Array, _result: String) -> void:
 
 ## 단계 전환 알림: 화면 가운데 큰 글자.
 func _on_phase(phase: String, _total: float) -> void:
-	var l := ThemeSetup.label("공격!" if phase == "attack" else "피하라!", 44, Color(1, 0.95, 0.8) if phase == "attack" else Color(1, 0.3, 0.22))
+	var l := ThemeSetup.label("내 턴" if phase == "attack" else "적 턴 · 피하라!", 44, Color(1, 0.95, 0.8) if phase == "attack" else Color(1, 0.3, 0.22))
 	l.add_theme_constant_override("outline_size", 10)
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

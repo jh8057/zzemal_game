@@ -1,5 +1,5 @@
 extends Control
-## 유닛 머리 위의 작은 HP 막대. 아군은 이름(주인공은 금색)과 진형 표시. 한 노드가 모든 유닛을 그린다.
+## 유닛 머리 위의 작은 HP 막대. 아군은 이름(주인공은 금색)과 진형 표시, 적은 다음 적 턴 의도(순서·스킬·대상). 한 노드가 모든 유닛을 그린다.
 ## locate: Callable(unit) -> Vector2 (머리 위 화면 좌표), state: battle_state(유닛 목록 조회).
 
 const ThemeSetup = preload("res://ui/theme_setup.gd")
@@ -36,7 +36,7 @@ func _draw() -> void:
 		var fill := Color(0.85, 0.22, 0.18) if not u.is_ally else Color(0.55, 0.8, 0.45)
 		draw_rect(Rect2(r.position, Vector2(w * float(u.hp) / u.max_hp, 6)), fill)
 		var lead: bool = u == state.hero()
-		var tag: String = u.name if u.is_ally else ""
+		var tag: String = u.name if u.is_ally else _intent_text(u)
 		var form := _formation_tag(u)
 		if form != "":
 			tag += ("  " if tag != "" else "") + form
@@ -50,6 +50,21 @@ func _draw() -> void:
 			draw_string_outline(_font, pos, tag, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color.BLACK)
 			var col := ThemeSetup.ACCENT if lead else (Color(0.55, 0.8, 1) if u.is_ally else Color(1, 0.55, 0.35))
 			draw_string(_font, pos, tag, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+
+
+## 적 의도: "1 할퀴기 → 방랑기사". 순서는 적 턴 행동 순(속도 순).
+func _intent_text(e) -> String:
+	var id: String = e.intent.get("skill", "")
+	if id == "":
+		return "다가옴"
+	var order: Array = state.enemies.filter(func(x): return x.is_alive())
+	order.sort_custom(func(a, b): return a.speed > b.speed)
+	var s: Dictionary = state.skill(id)
+	var t = e.intent.get("target")
+	var who: String = "주변" if s.has("area") or s.get("aoe", false) else (t.name if t != null else "")
+	if s.get("effect", "") == "summon":
+		who = "소환"
+	return "%d %s%s" % [order.find(e) + 1, s.get("name", id), (" → " + who) if who != "소환" else ""]
 
 
 ## 아군 진형 표시: 후열(안전) / 엄호(방패병 뒤).

@@ -7,9 +7,11 @@ signal meta_changed
 
 # 전투 흐름
 signal battle_started(allies: Array, enemies: Array)
-signal phase_changed(phase: String, total_ms: float)   # "attack"(공격 시간, 평소 빛) / "danger"(회피 시간, 붉은 빛)
-signal phase_time(phase: String, remaining_ms: float, total_ms: float)
-signal phase_extended(ms: float)                       # 질풍 걸음·유물로 공격 시간 증가
+signal phase_changed(phase: String, total_ms: float)   # "attack"(내 턴, 흰 빛) / "danger"(적 턴, 붉은 빛)
+signal phase_time(phase: String, remaining_ms: float, total_ms: float)   # 내 턴: 남은 시간(멈춰 있으면 phase "wait") / 적 턴: 남은 적 수
+signal phase_extended(ms: float)                       # 질풍 걸음·유물로 내 턴 시간 증가
+signal intents_changed                                 # 적 의도(다음 적 턴 행동)가 새로 정해짐
+signal enemy_waited(actor)                             # 적 턴에 닿지 않거나 비틀거려 쉼
 signal skills_changed(actor)                          # 재사용 대기 변화 → 스킬 칸 갱신
 signal action_started(actor, skill_id: String, targets: Array, windup_ms: float, crits: Dictionary)
 signal action_resolved(actor, skill_id: String, results: Array)

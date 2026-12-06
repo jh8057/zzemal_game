@@ -1,21 +1,24 @@
 extends Node
-## 전투 진행(실시간). 공격 시간(평소 빛)과 회피 시간(붉은 빛)이 번갈아 온다(phase_clock).
-## 플레이어는 주인공(allies[0])만 조작: 이동 move_*, 평타 confirm(연타), 스킬 skill_1·skill_2 — 공격 시간에만.
-## 구르기 dodge는 언제나(짧은 돌진 + 무적). 동료는 ally_ai, 적은 enemy_director가 움직인다.
+## 전투 진행(라운드제 + 빛). 내 턴(흰 빛) ↔ 적 턴(붉은 빛)을 번갈아 한다.
+## 내 턴: 처음 움직이거나 행동할 때까지 시간이 멈춰 있고(적 의도를 보고 계획), 그 뒤 turn.player_ms 동안
+##   주인공(allies[0])만 조작: 이동 move_*, 평타 confirm(연타), 스킬 skill_1·skill_2, end_turn으로 일찍 끝내기. 동료는 ally_ai.
+##   시간이 끝날 때 명중 전인 행동은 무산.
+## 적 턴: enemy_director가 적을 속도 순으로 한 명씩 움직여 의도를 실행. 나는 이동·구르기(dodge)만.
 ## 화면 노드는 참조하지 않고 EventBus로만 알린다.
 
-const PhaseClock = preload("res://battle/logic/phase_clock.gd")
+const EnemyAI = preload("res://battle/logic/enemy_ai.gd")
 const WeakPoint = preload("res://battle/logic/weak_point.gd")
 const AllyAI = preload("res://battle/logic/ally_ai.gd")
 const EnemyDirector = preload("res://battle/enemy_director.gd")
-const UnitFactory = preload("res://actors/unit_factory.gd")
 
 const SKILL_ACTIONS := ["confirm", "skill_1", "skill_2"]
 const DODGE_KEY := "dodge"     # 구르기 재사용 대기를 unit.cooldowns에 이 이름으로 둔다
 
 var state
-var clock
 var hero
+var turn := "wait"             # wait(내 턴, 시간 멈춤) / player(내 턴 진행) / enemy(적 턴)
+var time_left := 0.0
+var time_total := 0.0
 var rng := RandomNumberGenerator.new()
 var started := false
 var ended := false
@@ -37,7 +40,6 @@ func setup(battle_state) -> void:
 		WeakPoint.assign(e, state.config, rng)
 	_weak_window = WeakPoint.window_ms(state.config, state.mods)
 	_weak_warn = float(state.config.get("weak", {}).get("warn_ms", 350))
-	clock = PhaseClock.new(state.config.get("phase", {}), float(state.mods.get("turn_time_s", 0)) * 1000.0)
 	hero = state.hero()
 	enemies_ai = EnemyDirector.new(self)
 	state.unit_damaged.connect(func(u, a, c): EventBus.unit_damaged.emit(u, a, c))
@@ -48,8 +50,8 @@ func setup(battle_state) -> void:
 
 func start() -> void:
 	EventBus.battle_started.emit(state.allies, state.enemies)
-	EventBus.phase_changed.emit(clock.phase, clock.total)
 	started = true
+	_begin_player_turn()
 
 
 func now_ms() -> float:
@@ -57,18 +59,14 @@ func now_ms() -> float:
 
 
 func can_attack() -> bool:
-	return started and not ended and clock.is_attack()
+	return started and not ended and turn != "enemy"
 
 
-## 화면용 약점 상태: 0 닫힘 / 1 곧 열림 / 2 열림. 공격 시간 + 주인공 평타 사거리 근처의 적만.
+## 화면용 약점 상태: 0 닫힘 / 1 곧 열림 / 2 열림. 내 턴 + 주인공 평타 사거리 근처의 적만.
 func weak_state(u) -> int:
 	if u.is_ally or not u.is_alive() or not can_attack() or hero == null or u.pos.distance_to(hero.pos) > attack_range(hero) + 0.5:
 		return 0
 	return WeakPoint.state(u, now_ms(), _weak_window, _weak_warn)
-
-
-func weak_visible(u) -> bool:
-	return weak_state(u) == 2
 
 
 func attack_range(u) -> float:
@@ -85,19 +83,66 @@ func _physics_process(delta: float) -> void:
 		return
 	var ms := delta * 1000.0
 	var now := now_ms()
+	if turn == "wait":
+		EventBus.phase_time.emit("wait", time_total, time_total)
+		if Input.get_vector("move_left", "move_right", "move_up", "move_down").length() > 0.1:
+			_start_clock()
+		else:
+			return
 	state.tick(ms)
-	if clock.tick(ms):
-		_queued = ""
-		EventBus.phase_changed.emit(clock.phase, clock.total)
-	EventBus.phase_time.emit(clock.phase, clock.remaining, clock.total)
+	if turn == "player":
+		time_left -= ms
+		EventBus.phase_time.emit("attack", time_left, time_total)
+		if time_left <= 0.0:
+			_end_player_turn()
+	elif turn == "enemy":
+		enemies_ai.update(delta, now)
+		EventBus.phase_time.emit("danger", float(enemies_ai.left()), float(maxi(1, state.alive_count(state.enemies))))
+		if enemies_ai.done():
+			_begin_player_turn()
 	_move_hero(delta)
 	_update_actions(now)
 	_companions(delta)
-	enemies_ai.update(delta, now)
 	var result = state.outcome()
 	if result != null:
 		ended = true
 		EventBus.battle_ended.emit(result)
+
+
+# --- 턴 ---
+
+## 내 턴 시작: 적 의도를 새로 정하고, 움직이기 전까지 시간을 멈춘다.
+func _begin_player_turn() -> void:
+	turn = "wait"
+	_queued = ""
+	time_total = float(state.config.get("turn", {}).get("player_ms", 4000)) + float(state.mods.get("turn_time_s", 0)) * 1000.0
+	time_left = time_total
+	for e in state.enemies:
+		if e.is_alive():
+			e.intent = EnemyAI.plan_intent(e, state, rng)
+	EventBus.intents_changed.emit()
+	EventBus.phase_changed.emit("attack", time_total)
+
+
+func _start_clock() -> void:
+	if turn == "wait":
+		turn = "player"
+
+
+## 내 턴 끝(시간 끝 또는 end_turn): 명중 전 행동은 무산, 적 턴 시작.
+func end_player_turn() -> void:
+	if turn == "wait" or turn == "player":
+		_end_player_turn()
+
+
+func _end_player_turn() -> void:
+	for u in _actions.keys():
+		EventBus.action_cancelled.emit(u, "시간 초과")
+	_actions.clear()
+	_queued = ""
+	turn = "enemy"
+	EventBus.phase_changed.emit("danger", 0.0)
+	enemies_ai.begin(now_ms())
 
 
 # --- 주인공 ---
@@ -125,6 +170,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		dodge()
 		return
+	if event.is_action_pressed("end_turn"):
+		get_viewport().set_input_as_handled()
+		end_player_turn()
+		return
 	for i in SKILL_ACTIONS.size():
 		if event.is_action_pressed(SKILL_ACTIONS[i]):
 			get_viewport().set_input_as_handled()
@@ -136,8 +185,12 @@ func _unhandled_input(event: InputEvent) -> void:
 ## 주인공 스킬 입력. 회피 시간이면 막고, 행동 중이면 잠깐 맡아 뒀다가(입력 버퍼) 끝나는 대로 쓴다.
 func request_skill(skill_id: String) -> void:
 	if not can_attack():
-		EventBus.action_denied.emit(hero, "붉은 빛 · 피하기만!")
+		EventBus.action_denied.emit(hero, "적 턴 · 피하기만!")
 		return
+	if not state.can_use(hero, skill_id) and not (hero.busy_ms > 0.0 or _actions.has(hero)):
+		EventBus.action_denied.emit(hero, state.use_block_reason(hero, skill_id))
+		return
+	_start_clock()
 	if hero.busy_ms > 0.0 or _actions.has(hero) or _dash_ms > 0.0:
 		_queued = skill_id
 		_queued_at = now_ms()
@@ -149,6 +202,7 @@ func request_skill(skill_id: String) -> void:
 func dodge() -> void:
 	if not hero.is_alive() or hero.statuses.has("rooted") or dodge_wait() > 0.0:
 		return
+	_start_clock()
 	var d: Dictionary = state.config.get("dodge", {})
 	var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	_dash_dir = dir.normalized() if dir.length() > 0.1 else hero.facing
@@ -224,8 +278,9 @@ func _impact(u, a: Dictionary, now: float) -> void:
 
 
 func _extend(ms: float) -> void:
-	if clock.is_attack():
-		clock.extend(ms)
+	if turn == "player":
+		time_left += ms
+		time_total += ms
 		EventBus.phase_extended.emit(ms)
 
 
@@ -236,19 +291,10 @@ func _companions(delta: float) -> void:
 		if not u.is_alive() or _actions.has(u):
 			continue
 		state.move(u, AllyAI.step(u, state, delta))
-		if can_attack() and u.busy_ms <= 0.0:
+		if turn == "player" and u.busy_ms <= 0.0:
 			var foe = AllyAI.nearest_enemy(u, state)
 			if foe != null:
 				state.face(u, foe)
 			var id: String = AllyAI.choose_skill(u, state)
 			if id != "":
 				use_skill(u, id)
-
-
-# --- 적 소환(enemy_director가 호출) ---
-
-func spawn(enemy_id: String, near: Vector2) -> void:
-	var u = UnitFactory.build_enemy(enemy_id, DataDB.table("enemies"), state.enemies.size() + 1, state.mods)
-	state.add_enemy(u, near)
-	WeakPoint.assign(u, state.config, rng)
-	EventBus.unit_spawned.emit(u)

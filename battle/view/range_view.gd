@@ -1,6 +1,7 @@
 extends Node3D
 ## 바닥 표시: 주인공 평타 사거리(금색 원, 회피 시간엔 흐림)와 바라보는 방향, 지형(기둥·불씨 웅덩이),
 ## 적 공격 예고(차오르는 붉은 원판 → 다 차면 그 안에 있는 아군이 맞음, 여러 개 동시),
+## 내 턴에는 적 의도 선(적 → 다음 적 턴에 노릴 아군, 붉은 선),
 ## 방패병 엄호 구역(가장 가까운 적 기준, 방패병 뒤 푸른 부채꼴: 이 안의 아군은 방패병이 대신 막는다).
 ## flow: battle_flow (조회만 한다).
 
@@ -16,6 +17,8 @@ var _arrow := Node3D.new()
 var _tele := {}              # id → {fill, ring, start, ms}
 var _cover := MeshInstance3D.new()
 var _cover_mesh := ImmediateMesh.new()
+var _intent := MeshInstance3D.new()
+var _intent_mesh := ImmediateMesh.new()
 
 
 func setup(battle_flow) -> void:
@@ -32,6 +35,11 @@ func setup(battle_flow) -> void:
 	m.albedo_color = Color(0.4, 0.7, 1.0, 0.16)
 	_cover.material_override = m
 	add_child(_cover)
+	_intent.mesh = _intent_mesh
+	var im := m.duplicate()
+	im.albedo_color = Color(1, 0.25, 0.15, 0.45)
+	_intent.material_override = im
+	add_child(_intent)
 	EventBus.telegraph_started.connect(_on_telegraph)
 	EventBus.telegraph_ended.connect(_end_tele)
 	EventBus.battle_ended.connect(func(_v):
@@ -116,6 +124,7 @@ func _process(_delta: float) -> void:
 		_arrow.position = Vector3(a.pos.x + f.x * 0.95, 0.06, a.pos.y + f.y * 0.95)
 		_arrow.rotation.y = atan2(-f.x, -f.y)
 	_draw_cover(show)
+	_draw_intents(show and flow.can_attack())
 
 
 ## 가장 가까운 적 → 방패병 직선 뒤쪽 부채꼴(EnemyAI.covers와 같은 기하).
@@ -146,3 +155,26 @@ func _draw_cover(show: bool) -> void:
 		for i in [0, 1, 2, 0, 2, 3]:
 			_cover_mesh.surface_add_vertex(Vector3(pts[i].x, 0.035, pts[i].y))
 		_cover_mesh.surface_end()
+
+
+## 적 → 의도한 대상 붉은 띠(폭 0.07).
+func _draw_intents(show: bool) -> void:
+	_intent_mesh.clear_surfaces()
+	if not show:
+		return
+	var any := false
+	for e in flow.state.enemies:
+		var t = e.intent.get("target") if e.is_alive() and e.intent.get("skill", "") != "" else null
+		if t == null or not t.is_alive():
+			continue
+		if not any:
+			_intent_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+			any = true
+		var a: Vector2 = e.pos
+		var b: Vector2 = t.pos
+		var side: Vector2 = (b - a).normalized().orthogonal() * 0.07
+		var pts := [a + side, a - side, b - side, b + side]
+		for i in [0, 1, 2, 0, 2, 3]:
+			_intent_mesh.surface_add_vertex(Vector3(pts[i].x, 0.045, pts[i].y))
+	if any:
+		_intent_mesh.surface_end()
