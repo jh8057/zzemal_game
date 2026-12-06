@@ -1,0 +1,46 @@
+extends Control
+## 유닛 머리 위의 작은 HP 막대. 현재 행동 유닛은 이름도 표시. 한 노드가 모든 유닛을 그린다.
+## locate: Callable(unit) -> Vector2 (머리 위 화면 좌표), units: 전투 유닛 목록.
+
+const ThemeSetup = preload("res://ui/theme_setup.gd")
+
+var locate: Callable
+var units: Array = []
+var _actor
+var _font: Font
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_font = ThemeDB.fallback_font
+	EventBus.turn_started.connect(func(a, _p): _actor = a)
+
+
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
+func _draw() -> void:
+	if not locate.is_valid():
+		return
+	for u in units:
+		if not u.is_alive():
+			continue
+		var p: Vector2 = locate.call(u)
+		var w := 70.0 * (1.5 if u.scale > 1.2 else 1.0)
+		var r := Rect2(p - Vector2(w / 2, 0), Vector2(w, 6))
+		draw_rect(r.grow(1.5), Color(0, 0, 0, 0.75))
+		var fill := Color(0.85, 0.22, 0.18) if not u.is_ally else Color(0.55, 0.8, 0.45)
+		draw_rect(Rect2(r.position, Vector2(w * float(u.hp) / u.max_hp, 6)), fill)
+		var tag := ""
+		if u == _actor:
+			tag = u.name
+		if u.statuses.get("taunt", false):
+			tag += ("  " if tag != "" else "") + "도발"
+		if tag != "":
+			var size := 15 if u == _actor else 12
+			var tw := _font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+			var pos := p + Vector2(-tw / 2, -5)
+			draw_string_outline(_font, pos, tag, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color.BLACK)
+			draw_string(_font, pos, tag, HORIZONTAL_ALIGNMENT_LEFT, -1, size, ThemeSetup.ACCENT if u == _actor else Color(1, 0.55, 0.35))

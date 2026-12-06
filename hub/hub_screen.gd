@@ -72,7 +72,7 @@ func refresh() -> void:
 		party_names.append(meta.members[uid]["name"])
 	_main_menu.set_items("", [
 		{"id": "depart", "label": "출정", "desc": "파티: " + " · ".join(party_names)},
-		{"id": "party", "label": "파티 편성", "desc": "출정할 동료와 순서(1열=앞)를 정한다."},
+		{"id": "party", "label": "파티 편성", "desc": "출정할 동료와 순서(전투 시작 위치)를 정한다."},
 		{"id": "hire", "label": "고용", "desc": "동료를 고용한다. (임시: 허브 기능 확정 전)"},
 		{"id": "shop", "label": "장비 상점"},
 		{"id": "equip", "label": "장비 장착"},

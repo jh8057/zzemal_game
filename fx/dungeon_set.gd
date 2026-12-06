@@ -37,18 +37,23 @@ static func environment(fog_color: Color, fog_density: float) -> WorldEnvironmen
 
 
 static func build_battle(root: Node3D) -> Camera3D:
-	root.add_child(environment(Color(0.35, 0.36, 0.45), 0.035))
-	_moon(root, 0.35)
-	_floor(root, 22, 12)
-	for x in [-7.0, -3.5, 0.0, 3.5, 7.0]:
-		_pillar(root, Vector3(x, 0, -4.6), x == -3.5 or x == 3.5)
-	_wall(root, -5.6)
-	_brazier(root, Vector3(0, 0, -1.6))
-	_embers(root, Vector3(0, 0.5, -1.6), 3.0)
+	root.add_child(environment(Color(0.35, 0.36, 0.45), 0.03))
+	_moon(root, 0.85)
+	_floor(root, 22, 18)
+	for x in [-5.0, 0.0, 5.0]:
+		_light(root, Vector3(x, 3.2, 1.2), Color(0.95, 0.6, 0.35), 1.1, 7.5)
+	for x in [-8.5, -4.2, 0.0, 4.2, 8.5]:
+		_pillar(root, Vector3(x, 0, -4.8), x == -4.2 or x == 4.2)
+	for x in [-8.6, 8.6]:
+		_pillar(root, Vector3(x, 0, 0.4), false)
+	_wall(root, -5.8)
+	_brazier(root, Vector3(-2.1, 0, -4.3))
+	_brazier(root, Vector3(2.1, 0, -4.3))
+	_embers(root, Vector3(0, 0.5, -4.3), 3.0)
 	_dust(root)
 	var cam = CameraRig.new()
 	root.add_child(cam)
-	cam.set_base(Vector3(-1.2, 4.3, 8.6), Vector3(0, 1.0, -0.4))
+	cam.set_base(Vector3(0, 11.0, 8.2), Vector3(0, 0, -0.2), 50.0)
 	return cam
 
 
@@ -76,7 +81,7 @@ static func _moon(root: Node3D, energy: float) -> void:
 	sun.light_color = Color(0.55, 0.6, 0.9)
 	sun.light_energy = energy
 	sun.shadow_enabled = true
-	sun.rotation_degrees = Vector3(-55, -35, 0)
+	sun.rotation_degrees = Vector3(-62, -25, 0)
 	root.add_child(sun)
 
 
@@ -92,7 +97,7 @@ static func _floor(root: Node3D, w: int, d: int) -> void:
 	var i := 0
 	for x in w:
 		for z in d:
-			var t := Transform3D(Basis(), Vector3(x - w / 2.0 + 0.5, -0.1 - rng.randf() * 0.04, z - d / 2.0 + 0.5 - 1.5))
+			var t := Transform3D(Basis(), Vector3(x - w / 2.0 + 0.5, -0.1 - rng.randf() * 0.04, z - d / 2.0 + 0.5 - 0.5))
 			mm.set_instance_transform(i, t)
 			var v := 0.7 + rng.randf() * 0.4
 			mm.set_instance_color(i, Color(v, v * 0.97, v * 0.93))

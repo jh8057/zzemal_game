@@ -63,31 +63,37 @@ func _screen():
 	return main.get_child(main.get_child_count() - 1)
 
 
+## 가장 가까운 적에게 걸어가 사거리에 들면 공격(가끔 스킬), 행동 후에는 턴 넘기기.
 func _drive_battle(flow) -> void:
-	var now := float(Time.get_ticks_msec())
-	match flow.phase:
-		flow.Phase.MENU:
-			var opts: Array = flow.state.skill_options(flow._actor)
-			var pick := ""
-			for o in opts:
-				if o["usable"] and o["id"] != "move" and (pick == "" or o["cost"] > 0):
-					pick = o["id"]
-			if pick == "":
-				pick = "move"
-			_shot("menu")
-			root.get_node("/root/EventBus").skill_chosen.emit(pick)
-		flow.Phase.TARGET:
-			if _frames % 10 == 0:
-				_shot("target")
-				_press("confirm")
-		flow.Phase.ATTACK_TIMING:
-			if now - flow._attack_start_ms >= flow._attack_target_ms() - 15:
-				_shot("attack")
-				_press("confirm")
-		flow.Phase.PARRY:
-			if now >= flow._parry.hit_ms - 30:
-				_shot("parry")
-				_press("parry")
+	for a in ["move_left", "move_right", "move_up", "move_down"]:
+		Input.action_release(a)
+	if flow.phase != flow.Phase.MOVE or flow.actor == null or not flow.actor.is_ally:
+		return
+	var me = flow.actor
+	_shot("move")
+	for e in flow.state.enemies:
+		if flow.weak_visible(e):
+			_shot("weak")
+	if flow.state.action_used:
+		if _frames % 30 == 0:
+			_press("end_turn")
+		return
+	var target = null
+	for e in flow.state.enemies:
+		if e.is_alive() and (target == null or e.pos.distance_to(me.pos) < target.pos.distance_to(me.pos)):
+			target = e
+	if target == null:
+		return
+	if me.pos.distance_to(target.pos) <= flow.attack_range(me) - 0.2:
+		if _frames % 6 == 0:
+			_shot("attack")
+			_press("skill_1" if flow.state.can_use(me, me.skills[1]) and me.skills[1] != "taunt" else "confirm")
+		return
+	var d: Vector2 = target.pos - me.pos
+	if absf(d.x) > 0.1:
+		Input.action_press("move_right" if d.x > 0 else "move_left", minf(1.0, absf(d.x)))
+	if absf(d.y) > 0.1:
+		Input.action_press("move_down" if d.y > 0 else "move_up", minf(1.0, absf(d.y)))
 
 
 func _press(action: String) -> void:

@@ -5,8 +5,9 @@ extends SceneTree
 const Unit = preload("res://actors/unit.gd")
 const UnitFactory = preload("res://actors/unit_factory.gd")
 const Timeline = preload("res://battle/logic/timeline.gd")
-const TimingJudge = preload("res://battle/logic/timing_judge.gd")
-const ParryWindow = preload("res://battle/logic/parry_window.gd")
+const Arena = preload("res://battle/logic/arena.gd")
+const TurnClock = preload("res://battle/logic/turn_clock.gd")
+const WeakPoint = preload("res://battle/logic/weak_point.gd")
 const Damage = preload("res://battle/logic/damage.gd")
 const BattleState = preload("res://battle/logic/battle_state.gd")
 const EnemyAI = preload("res://battle/logic/enemy_ai.gd")
@@ -27,11 +28,11 @@ func _init() -> void:
 	for n in DataDBScript.FILES:
 		D[n] = DataDBScript.load_json("res://data/%s.json" % n)
 	test_timeline()
-	test_timing_judge()
-	test_parry_window()
 	test_damage()
-	test_party_battle()
-	test_positions()
+	test_clock_and_weak()
+	test_movement()
+	test_targeting_and_skills()
+	test_dash_and_taunt()
 	test_relics()
 	test_enemy_ai()
 	test_map()
@@ -74,26 +75,9 @@ func test_timeline() -> void:
 	check(tl.peek_next() == slow, "죽은 유닛은 건너뜀")
 
 
-func test_timing_judge() -> void:
-	var w := {"perfect": 60, "good": 150}
-	check(TimingJudge.judge(-60, w) == "perfect", "-60ms perfect 경계")
-	check(TimingJudge.judge(61, w) == "good", "61ms good")
-	check(TimingJudge.judge(151, w) == "miss", "151ms miss")
-
-
-func test_parry_window() -> void:
-	var w := {"perfect": 80, "good": 160}
-	var p = ParryWindow.new(1000.0, w, 300.0)
-	check(p.press(500) == ParryWindow.EARLY, "이른 입력 early")
-	check(p.press(700) == ParryWindow.LOCKED, "300ms 잠금")
-	check(p.press(950) == "perfect", "잠금 해제 후 perfect")
-	var p2 = ParryWindow.new(1000.0, w, 300.0)
-	check(p2.update(1161) == ParryWindow.FAIL, "구간 지나면 fail")
-
-
 func test_damage() -> void:
 	check(Damage.calc(12, 1.0, 2, 1.5) == 15, "기본 10 x1.5 = 15")
-	check(Damage.calc(12, 1.0, 2, 0.0) == 0, "완전 패링 0")
+	check(Damage.calc(12, 1.0, 2, 0.0) == 0, "배율 0이면 0")
 	check(Damage.calc(1, 1.0, 50, 1.0) == 1, "최소 1")
 
 
@@ -101,85 +85,143 @@ func _state(allies: Array, enemies: Array, mods := {}):
 	return BattleState.new(allies, enemies, D["skills"], D["config"], mods)
 
 
-func test_party_battle() -> void:
-	var hero = Unit.from_data("hero", D["units"]["hero"], true, 1)
-	var archer = Unit.from_data("archer", D["units"]["archer"], true, 2)
-	var priest = Unit.from_data("priest", D["units"]["priest"], true, 3)
-	var g1 = Unit.from_data("ghoul", D["enemies"]["ghoul"], false, 1)
-	var g2 = Unit.from_data("ghoul", D["enemies"]["ghoul"], false, 2)
-	var g3 = Unit.from_data("ghoul", D["enemies"]["ghoul"], false, 3)
-	var st = _state([hero, archer, priest], [g1, g2, g3])
-	check(st.valid_targets(hero, "slash") == [g1, g2], "베기: 적 1·2열만")
-	check(st.valid_targets(archer, "shot").size() == 3, "사격: 적 전열")
-	check(not st.can_use(hero, "shot"), "주인공은 사격 스킬 없음(목록 밖도 슬롯 검사)")
-	check(not st.can_use(priest, "heal"), "게이지 0이면 치유 불가")
-	check(not st.can_use(hero, "shot"), "1열에서 사격 불가")
-	check(st.can_use(archer, "shot"), "2열에서 사격 가능")
-	st.resolve(hero, "slash", [g1], "perfect")
-	check(g1.hp == 55 - 17, "베기 perfect: (13-2)*1.5=16.5→17 (실제 %d)" % (55 - g1.hp))
-	check(st.gauge == 20, "perfect 게이지 +20")
-	st.add_gauge(100)
-	var res: Array = st.resolve(archer, "volley", st.valid_targets(archer, "volley"), "good")
-	check(res.size() == 3, "화살비는 3명 모두")
-	check(st.gauge == 60, "화살비 비용 50 후 good +10 → 60 (실제 %d)" % st.gauge)
-	hero.hp = 50
-	st.resolve(priest, "heal", [hero], "good")
-	check(hero.hp == 70, "치유 good: 8*2.5=20 (실제 %d)" % hero.hp)
-	var before: int = hero.hp
-	st.resolve(g2, "claw", [hero], "perfect")
-	check(hero.hp == before, "perfect 패링 피해 0")
-	var dmg: Array = st.resolve(g2, "claw", [hero], "good")
-	check(int(dmg[0]["amount"]) == roundi((11 - 4) * 0.5), "good 패링 50%%")
+func _unit(id: String, table: String, ally: bool, pos: Vector2):
+	var u = Unit.from_data(id, D[table][id], ally, 1)
+	u.pos = pos
+	return u
 
 
-func test_positions() -> void:
-	var a = _u("a", 10, true, 1)
-	var b = _u("b", 10, true, 2)
-	var c = _u("c", 10, true, 3)
-	var e = _u("e", 10, false, 1)
-	var st = _state([a, b, c], [e])
-	check(st.valid_targets(b, "move") == [a, c], "자리 이동 대상은 옆 칸")
-	st.resolve(a, "move", [b], "auto")
-	check(a.slot == 2 and b.slot == 1, "자리 교환")
-	b.hp = 1
-	st.resolve(e, "claw", [b], "fail")
-	check(not b.is_alive() and b.slot == 0, "사망자 슬롯 0")
-	check(a.slot == 1 and c.slot == 2, "생존자 앞으로 당겨짐 (a=%d c=%d)" % [a.slot, c.slot])
-	var t = Unit.from_data("shieldbearer", D["units"]["shieldbearer"], true, 1)
-	var st2 = _state([t], [e])
-	st2.add_gauge(30)
-	st2.resolve(t, "taunt", [t], "auto")
-	check(t.statuses.get("taunt", false), "도발 상태")
-	st2.begin_turn(t)
-	check(not t.statuses.has("taunt"), "자기 턴 시작 시 도발 해제")
+func test_clock_and_weak() -> void:
+	var c = TurnClock.new(5000.0)
+	check(c.remaining(100.0) == 5000.0 and not c.expired(9999.0), "움직이기 전에는 시간 안 흐름")
+	c.start(1000.0)
+	c.start(3000.0)
+	check(c.remaining(3000.0) == 3000.0, "첫 시작 시각 기준 (두 번째 start 무시)")
+	check(c.expired(6000.0), "5초 뒤 만료")
+	var e = _u("e", 10, false)
+	e.weak_period = 2000.0
+	e.weak_phase = 0.0
+	check(WeakPoint.exposed(e, 100.0, 400.0) and not WeakPoint.exposed(e, 500.0, 400.0), "약점 노출 구간")
+	check(WeakPoint.exposed(e, 2100.0, 400.0), "주기 반복")
+	check(is_equal_approx(WeakPoint.window_ms(D["config"], {"weak_window_pct": 0.5}), 630.0), "매의 눈: 노출 시간 +50%")
+
+
+func test_movement() -> void:
+	var a = _unit("hero", "units", true, Vector2.ZERO)
+	var b = _unit("ghoul", "enemies", false, Vector2.ZERO)
+	var st = _state([a], [b])
+	check(a.pos.x < 0 and b.pos.x > 0, "시작 위치: 아군 왼쪽, 적 오른쪽")
+	a.pos = Vector2(0, 0)
+	b.pos = Vector2(1.5, 0)
+	st.move(a, Vector2(1.2, 0))
+	check(a.pos.distance_to(b.pos) >= 0.99, "다른 유닛과 겹치지 않음 (거리 %.2f)" % a.pos.distance_to(b.pos))
+	check(a.facing == Vector2.RIGHT, "이동 방향을 바라봄")
+	st.move(a, Vector2(-50, -50))
+	check(a.pos == st.arena.min_p, "전장 경계에서 멈춤")
+
+
+func test_targeting_and_skills() -> void:
+	var hero = _unit("hero", "units", true, Vector2.ZERO)
+	var archer = _unit("archer", "units", true, Vector2.ZERO)
+	var priest = _unit("priest", "units", true, Vector2.ZERO)
+	var g1 = _unit("ghoul", "enemies", false, Vector2.ZERO)
+	var g2 = _unit("ghoul", "enemies", false, Vector2.ZERO)
+	var st = _state([hero, archer, priest], [g1, g2])
+	hero.pos = Vector2(0, 0)
+	archer.pos = Vector2(-5, 0)
+	priest.pos = Vector2(-1, 2)
+	g1.pos = Vector2(1.5, 0)
+	g2.pos = Vector2(4, 0)
+	check(st.targets_for(hero, "slash") == [g1], "근접: 사거리 안 가장 가까운 적")
+	check(st.use_block_reason(archer, "shot") == "", "원거리: 6.5m 적도 사격 가능")
+	check(st.targets_for(archer, "volley").size() == 1, "화살비: 사거리 안 적 전부 (g1만 7m 안)")
+	g1.pos = Vector2(3, 0)
+	check(st.use_block_reason(hero, "slash") == "사거리 안에 대상 없음", "근접 사거리 밖")
+	g1.pos = Vector2(1.5, 0)
+	var res: Array = st.resolve(hero, "slash", [g1], {g1: true})
+	check(res[0]["crit"] and g1.hp == 55 - roundi(11 * 1.8), "치명타 1.8배 (실제 %d)" % (55 - g1.hp))
+	check(st.action_used and not st.can_use(hero, "heavy_strike"), "한 차례에 행동 1번")
+	st.resolve(hero, "slash", [g1], {})
+	check(g1.hp == 55 - 20 - 11, "일반 피해 (실제 %d)" % (55 - g1.hp))
+	st.begin_turn(hero)
+	st.resolve(hero, "heavy_strike", [g1])
+	check(int(hero.cooldowns.get("heavy_strike", 0)) == 3, "처형 쿨다운 3")
+	st.begin_turn(hero)
+	check(int(hero.cooldowns["heavy_strike"]) == 2 and st.use_block_reason(hero, "heavy_strike").contains("2턴"), "자기 턴마다 쿨다운 감소")
+	hero.hp = 40
+	archer.hp = 70
+	st.begin_turn(priest)
+	check(st.targets_for(priest, "heal") == [hero], "치유: HP 비율 낮은 아군 (사거리 안)")
+	st.resolve(priest, "heal", [hero])
+	check(hero.hp == 60, "치유 8*2.5=20 (실제 %d)" % hero.hp)
+
+
+func test_dash_and_taunt() -> void:
+	var hero = _unit("hero", "units", true, Vector2.ZERO)
+	var shield = _unit("shieldbearer", "units", true, Vector2.ZERO)
+	var g1 = _unit("ghoul", "enemies", false, Vector2.ZERO)
+	var g2 = _unit("ghoul", "enemies", false, Vector2.ZERO)
+	var st = _state([hero, shield], [g1, g2])
+	hero.pos = Vector2(-2, 0)
+	hero.facing = Vector2.RIGHT
+	shield.pos = Vector2(-2, 3)
+	g1.pos = Vector2(-0.5, 0.3)
+	g2.pos = Vector2(5, -3)
+	st.begin_turn(hero)
+	st.resolve(hero, "slash", [g1])
+	check(st.can_use(hero, "dash"), "공격 후에도 돌진은 추가로 가능")
+	var path: Array = st.targets_for(hero, "dash")
+	check(path == [g1], "돌진 경로의 적")
+	st.resolve(hero, "dash", path)
+	check(hero.pos.x > g1.pos.x and g1.hp < 55 - 11, "돌진: 적을 지나쳐 가며 벰 (x %.1f)" % hero.pos.x)
+	check(not st.can_use(hero, "dash"), "돌진은 한 차례 1번")
+	g2.pos = Vector2(1, 3)
+	var before: float = g2.pos.distance_to(shield.pos)
+	st.begin_turn(shield)
+	st.resolve(shield, "taunt", [shield])
+	check(shield.statuses.get("taunt", false) and g2.pos.distance_to(shield.pos) < before, "도발: 끌어당김")
+	var plan := EnemyAI.plan(g2, st, _rng())
+	check(plan["target"] == shield, "적은 도발한 아군을 노림")
+	st.begin_turn(shield)
+	check(not shield.statuses.has("taunt"), "자기 턴 시작 시 도발 해제")
 
 
 func test_relics() -> void:
-	var mods := RelicEffects.compute(["bloodied_sigil", "ember_heart", "whetstone", "mirror_ward"], D["relics"])
-	check(int(mods["atk"]) == 2 and int(mods["start_gauge"]) == 30, "유물 효과 합산")
+	var mods := RelicEffects.compute(["bloodied_sigil", "ember_heart", "whetstone", "mirror_ward", "warding_bell"], D["relics"])
+	check(int(mods["atk"]) == 2 and is_equal_approx(float(mods["turn_time_s"]), 1.0), "유물 효과 합산")
 	var member := {"uid": "hero", "class_id": "hero", "name": "", "equip": {"weapon": "rusty_blade"}}
 	var u = UnitFactory.build_ally(member, D["units"], D["items"], mods, 1, -1)
 	check(u.atk == 13 + 2 + 2, "장비+유물 공격력 (실제 %d)" % u.atk)
-	var e = Unit.from_data("ghoul", D["enemies"]["ghoul"], false, 1)
+	var e = _unit("ghoul", "enemies", false, Vector2.ZERO)
 	var st = _state([u], [e], mods)
-	check(st.gauge == 30, "시작 게이지")
-	st.resolve(u, "slash", [e], "perfect")
-	check(e.hp == 55 - roundi((17 - 2) * 1.8), "perfect 배율 +0.3 (실제 %d)" % (55 - e.hp))
+	check(st.turn_time_ms() == 6000.0, "잿불 심장: 차례 시간 +1초")
+	st.resolve(u, "slash", [e], {e: true})
+	check(e.hp == 55 - roundi((17 - 2) * 2.1), "숫돌: 치명타 2.1배 (실제 %d)" % (55 - e.hp))
 	var hp_before: int = e.hp
-	st.resolve(e, "claw", [u], "perfect")
-	check(e.hp < hp_before, "거울 결계 반사")
+	var res: Array = st.resolve(e, "claw", [u])
+	check(int(res[0]["amount"]) == roundi((11 - 4) * 0.85), "수호의 종: 받는 피해 15%% 감소")
+	check(e.hp < hp_before, "거울 결계: 근접 피해 반사")
 
 
 func test_enemy_ai() -> void:
-	var a = _u("a", 10, true, 1)
-	var b = _u("b", 10, true, 2)
-	var e = Unit.from_data("ghoul", D["enemies"]["ghoul"], false, 1)
-	var st = _state([a, b], [e])
-	b.statuses["taunt"] = true
-	var c := EnemyAI.choose(e, st, _rng())
-	check(c["targets"] == [b], "도발 대상 우선")
-	e.slot = 3
-	check(EnemyAI.choose(e, st, _rng()).is_empty(), "쓸 스킬 없으면 대기")
+	var a = _unit("hero", "units", true, Vector2.ZERO)
+	var b = _unit("priest", "units", true, Vector2.ZERO)
+	var g = _unit("ghoul", "enemies", false, Vector2.ZERO)
+	var s = _unit("skeleton", "enemies", false, Vector2.ZERO)
+	var st = _state([a, b], [g, s])
+	a.pos = Vector2(-1, 0)
+	b.pos = Vector2(-5, 0)
+	g.pos = Vector2(4, 0)
+	s.pos = Vector2(4, 2)
+	var p := EnemyAI.plan(g, st, _rng())
+	check(p["target"] == a, "가장 가까운 아군을 노림")
+	check(is_equal_approx(p["dest"].distance_to(g.pos), g.move_dist), "이동 거리 한도만큼 다가감")
+	var p2 := EnemyAI.plan(s, st, _rng())
+	check(p2["dest"].distance_to(s.pos) < 0.5, "원거리 적은 사거리 안이면 거의 제자리")
+	g.pos = Vector2(1, 0)
+	var p3 := EnemyAI.plan(g, st, _rng())
+	st.move(g, p3["dest"] - g.pos)
+	check(st.can_use(g, p3["skill"]), "근접 적: 붙어 있으면 바로 공격 가능")
 
 
 func test_map() -> void:

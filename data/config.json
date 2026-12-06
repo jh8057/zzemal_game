@@ -1,40 +1,117 @@
 {
-  "timeline": { "action_cost": 100, "preview_turns": 8 },
-  "attack_timing": {
-    "bar_ms": 1000,
-    "target_ms": 700,
-    "windows": { "perfect": 60, "good": 150 },
-    "damage_mult": { "perfect": 1.5, "good": 1.0, "miss": 0.7, "auto": 1.0 },
-    "gauge_gain": { "perfect": 20, "good": 10, "miss": 0, "auto": 0 }
+  "timeline": {
+    "action_cost": 100,
+    "preview_turns": 8
   },
-  "parry": {
-    "windows": { "perfect": 80, "good": 160 },
-    "damage_mult": { "perfect": 0.0, "good": 0.5, "fail": 1.0 },
-    "gauge_gain": { "perfect": 25, "good": 10, "fail": 0 },
-    "lockout_ms": 300
+  "turn": {
+    "time_s": 5.0
   },
-  "gauge": { "max": 100 },
-  "status": { "taunt_def": 4 },
-  "enemy_ai": { "front_bias": 0.6 },
-  "flow": { "result_pause_ms": 650, "turn_start_pause_ms": 350, "battle_end_pause_ms": 1400 },
+  "weak": {
+    "period_ms": [
+      1500,
+      2300
+    ],
+    "window_ms": 420
+  },
+  "crit_mult": 1.8,
+  "arena": {
+    "min": [
+      -7.0,
+      -3.4
+    ],
+    "max": [
+      7.0,
+      3.2
+    ],
+    "unit_radius": 0.5
+  },
+  "spawn": {
+    "ally_x": -4.5,
+    "enemy_x": 4.5,
+    "z": [
+      0.0,
+      -1.9,
+      1.9
+    ]
+  },
+  "enemy_ai": {
+    "walk_speed": 4.0
+  },
+  "status": {
+    "taunt_def": 4
+  },
+  "flow": {
+    "result_pause_ms": 650,
+    "turn_start_pause_ms": 350,
+    "battle_end_pause_ms": 1400
+  },
   "map": {
     "depth": 10,
     "width_min": 2,
     "width_max": 3,
-    "weights": { "battle": 48, "elite": 10, "event": 18, "rest": 10, "treasure": 14 },
+    "weights": {
+      "battle": 48,
+      "elite": 10,
+      "event": 18,
+      "rest": 10,
+      "treasure": 14
+    },
     "elite_min_depth": 3
   },
   "rewards": {
-    "gold": { "battle": [12, 20], "elite": [25, 40], "boss": [90, 120], "treasure": [15, 30] },
-    "relic_chance": { "battle": 0.4, "elite": 1.0, "boss": 1.0, "treasure": 1.0 },
+    "gold": {
+      "battle": [
+        12,
+        20
+      ],
+      "elite": [
+        25,
+        40
+      ],
+      "boss": [
+        90,
+        120
+      ],
+      "treasure": [
+        15,
+        30
+      ]
+    },
+    "relic_chance": {
+      "battle": 0.4,
+      "elite": 1.0,
+      "boss": 1.0,
+      "treasure": 1.0
+    },
     "relic_choices": 3
   },
-  "rest": { "heal_pct": 0.35 },
+  "rest": {
+    "heal_pct": 0.35
+  },
   "hub": {
     "start_gold": 120,
-    "start_party": ["shieldbearer", "priest"],
+    "start_party": [
+      "shieldbearer",
+      "priest"
+    ],
     "hire_candidates": 3,
     "max_party": 3,
-    "names": ["에린", "브람", "오스릭", "델라", "카엘", "마렌", "토르빈", "이사", "고드릭", "세라", "로웬", "밀라", "하겐", "유나", "벡스"]
+    "names": [
+      "에린",
+      "브람",
+      "오스릭",
+      "델라",
+      "카엘",
+      "마렌",
+      "토르빈",
+      "이사",
+      "고드릭",
+      "세라",
+      "로웬",
+      "밀라",
+      "하겐",
+      "유나",
+      "벡스"
+    ]
   }
 }

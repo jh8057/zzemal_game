@@ -5,7 +5,7 @@ var id: String            # 데이터 id (hero, ghoul …)
 var uid: String = ""      # 아군 멤버 고유 id (런/저장 연결용)
 var name: String
 var is_ally: bool
-var slot: int = 1         # 1 = 앞열. 사망하면 0
+var slot: int = 1         # 출정 순서(전투 시작 위치). 1 = 가운데
 var max_hp: int
 var hp: int
 var atk: int
@@ -18,6 +18,13 @@ var color: Color = Color.GRAY
 var scale: float = 1.0
 var statuses: Dictionary = {}
 var next_time: float = 0.0
+var pos := Vector2.ZERO        # 전장 위치 (x, z)
+var facing := Vector2.RIGHT    # 바라보는 방향 (x, z), 길이 1
+var move_speed: float = 4.0    # 아군: 초당 이동 거리
+var move_dist: float = 3.0     # 적: 한 턴 이동 거리
+var cooldowns: Dictionary = {} # skill_id → 남은 자기 턴 수
+var weak_period: float = 2000.0
+var weak_phase: float = 0.0
 
 
 static func from_data(unit_id: String, data: Dictionary, ally: bool, unit_slot: int = 1):
@@ -35,6 +42,9 @@ static func from_data(unit_id: String, data: Dictionary, ally: bool, unit_slot: 
 	u.telegraph_ms = int(data.get("telegraph_ms", 0))
 	u.model = data.get("model", unit_id)
 	u.scale = float(data.get("scale", 1.0))
+	u.move_speed = float(data.get("move_speed", 4.0))
+	u.move_dist = float(data.get("move", 3.0))
+	u.facing = Vector2.RIGHT if ally else Vector2.LEFT
 	var c: Array = data.get("color", [0.5, 0.5, 0.5])
 	u.color = Color(c[0], c[1], c[2])
 	return u

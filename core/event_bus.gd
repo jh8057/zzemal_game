@@ -8,22 +8,17 @@ signal meta_changed
 # 전투 흐름
 signal battle_started(allies: Array, enemies: Array)
 signal turn_started(actor, preview: Array)
-signal action_menu_requested(actor, options: Array)  # options: [{id, name, cost, usable}]
-signal skill_chosen(skill_id: String)
-signal target_selection_started(actor, skill_id: String, targets: Array)
-signal target_hovered(unit)
-signal target_chosen(unit)
-signal target_cancelled
-signal attack_timing_started(actor, targets: Array, bar_ms: int, target_ms: int, windows: Dictionary)
-signal enemy_telegraph_started(actor, targets: Array, skill_name: String, telegraph_ms: int, windows: Dictionary)
+signal player_turn_started(actor, total_ms: float)    # 아군 차례: 이동·행동 입력 시작
+signal turn_time_changed(remaining_ms: float, total_ms: float, running: bool)
+signal skills_changed(actor)                          # 쿨다운·행동권 변화 → 스킬 칸 갱신
+signal action_started(actor, skill_id: String, targets: Array, windup_ms: float, crits: Dictionary)
+signal action_resolved(actor, skill_id: String, results: Array)
+signal action_cancelled(actor, reason: String)        # 시간 초과 등으로 무산
+signal action_denied(actor, reason: String)           # 쓸 수 없음(사거리 밖 등)
 signal enemy_waited(actor)
-signal parry_input(result: String)  # "early" | "locked"
-signal action_resolved(actor, skill_id: String, judge: String, results: Array)
-signal unit_damaged(unit, amount: int)
+signal unit_damaged(unit, amount: int, crit: bool)
 signal unit_healed(unit, amount: int)
 signal unit_died(unit)
-signal gauge_changed(value: int, max_value: int)
-signal slots_changed
 signal status_changed(unit)
 signal battle_ended(victory: bool)
 

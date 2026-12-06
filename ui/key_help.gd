@@ -23,10 +23,11 @@ static func keys(action: String) -> String:
 	return " / ".join(names)
 
 
-## 문장 속 {confirm} {parry} {cancel} {help} 를 실제 키 이름으로 바꾼다.
+## 문장 속 {액션 이름}(예: {confirm} {skill_1})을 실제 키 이름으로 바꾼다.
 static func fill(text: String) -> String:
-	for a in ["confirm", "parry", "cancel", "help"]:
-		text = text.replace("{%s}" % a, "[" + keys(a) + "]")
+	var re := RegEx.create_from_string("\\{([a-z_0-9]+)\\}")
+	for m in re.search_all(text):
+		text = text.replace(m.get_string(), "[" + keys(m.get_string(1)) + "]")
 	return text
 
 
@@ -81,24 +82,22 @@ func _build_overlay(root: Control) -> void:
 	col.add_theme_constant_override("separation", 6)
 	panel.add_child(col)
 	col.add_child(ThemeSetup.label("조작법", 26, ThemeSetup.ACCENT))
-	_section(col, "기본 키", [
-		"결정 · 공격 타이밍 : %s  (패드 A)" % fill("{confirm}"),
-		"패링(방어) : %s  (패드 RB / X)" % fill("{parry}"),
-		"취소 · 뒤로 : %s  (패드 B)" % fill("{cancel}"),
-		"고르기 : 방향키  (패드 십자키)",
-		"마우스 : 메뉴 · 맵 노드 · 전투 대상을 클릭해도 된다",
+	_section(col, "메뉴", [
+		fill("고르기 : 방향키   결정 : {confirm}   뒤로 : {cancel}   (마우스 클릭도 가능)"),
+	])
+	_section(col, "전투", [
+		"이동 : W A S D (또는 방향키, 패드 왼쪽 스틱)",
+		fill("기본 공격 : {confirm}     스킬 : {skill_1}     추가 스킬(돌진 등) : {skill_2}"),
+		fill("턴 넘기기 : {end_turn}"),
 	])
 	_section(col, "전투 진행", [
-		"1. 위쪽 타임라인이 다음 행동 순서. 왼쪽이 아군, 오른쪽이 적.",
-		"2. 아군 차례: ↑↓로 스킬 → 결정 → ←→로 대상 → 결정.",
-		fill("3. 공격: 아래 막대의 흰 표시가 금색 구간에 닿는 순간 {confirm}."),
-		"    완벽 ×1.5 · 좋음 ×1.0 · 실패 ×0.7",
-		"4. 적 차례: 적이 붉게 빛나며 예고 → 빨간 고리가 줄어든다.",
-		fill("    빨간 고리가 금색 원과 겹치는 순간 {parry}. 완벽 = 피해 0, 좋음 = 피해 절반."),
-		"    헛누르면 0.3초 동안 다시 누를 수 없다.",
-		"5. 타이밍·패링에 성공하면 결의 게이지가 찬다. 게이지로 강한 스킬을 쓴다.",
-		"6. 1열이 맨 앞. 스킬마다 쓸 수 있는 열과 노릴 수 있는 열이 다르다.",
-		"    '자리 이동'으로 옆 동료와 자리를 바꾼다.",
+		"1. 위쪽 칩이 행동 순서. 내 차례가 오면 그 캐릭터를 직접 움직인다.",
+		"2. 처음 움직이는 순간부터 제한 시간이 흐른다(아래 막대). 적은 그동안 멈춰 있다.",
+		"3. 한 차례에 공격 또는 스킬 1번. 방랑기사의 돌진 베기는 그와 별개로 1번 더.",
+		"4. 금색 원 = 내 공격 사거리. 원 안의 적이 금빛으로 반짝일 때 공격하면 치명타.",
+		"5. 공격 동작에도 시간이 든다. 칼을 휘두르기 전에 시간이 끝나면 공격은 무산된다.",
+		"6. 공격 후 남은 시간에 물러나자. 옅은 붉은 원 = 적이 다음 차례에 닿는 범위.",
+		"7. 강한 스킬은 쓰고 나면 몇 턴 동안 다시 못 쓴다(대기 턴).",
 	])
 	col.add_child(ThemeSetup.label(fill("{confirm} · {cancel} · {help} 로 닫기"), 15, Color(1, 1, 1, 0.5)))
 

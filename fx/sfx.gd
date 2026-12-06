@@ -22,8 +22,9 @@ func _ready() -> void:
 	_ambient.play()
 	EventBus.ui_moved.connect(play.bind("tick", -10))
 	EventBus.ui_confirmed.connect(play.bind("confirm", -6))
-	EventBus.enemy_telegraph_started.connect(func(_a, _t, _n, _ms, _w): play("telegraph", -8))
-	EventBus.parry_input.connect(func(_r): play("whiff", -8))
+	EventBus.action_started.connect(func(a, _s, _t, _w, _c): play("telegraph" if not a.is_ally else "tick", -8))
+	EventBus.action_cancelled.connect(func(_a, _r): play("whiff", -6))
+	EventBus.action_denied.connect(func(_a, _r): play("whiff", -12))
 	EventBus.unit_died.connect(func(_u): play("death", -4))
 	EventBus.action_resolved.connect(_on_resolved)
 	EventBus.battle_ended.connect(func(v): play("victory" if v else "death", -2))
@@ -41,7 +42,7 @@ func play(name: String, db: float = 0.0) -> void:
 			return
 
 
-func _on_resolved(actor, skill_id: String, judge: String, results: Array) -> void:
+func _on_resolved(_actor, _skill_id: String, results: Array) -> void:
 	var kinds := {}
 	for r in results:
 		kinds[r["kind"]] = true
@@ -51,10 +52,8 @@ func _on_resolved(actor, skill_id: String, judge: String, results: Array) -> voi
 		play("clang_low", -4)
 	if not kinds.has("damage"):
 		return
-	if actor.is_ally:
-		play({"perfect": "perfect", "good": "hit", "miss": "hit_soft"}.get(judge, "hit"), -2)
-	else:
-		play({"perfect": "parry", "good": "clang_low", "fail": "hit"}.get(judge, "hit"), -2)
+	var crit := results.any(func(r): return r.get("crit", false))
+	play("perfect" if crit else "hit", -2)
 
 
 # --- 합성 ---

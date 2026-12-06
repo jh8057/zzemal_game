@@ -4,9 +4,15 @@ extends Node
 
 const ACTIONS := {
 	"confirm": {"keys": [KEY_SPACE, KEY_Z, KEY_ENTER], "joy": [JOY_BUTTON_A]},
-	"parry": {"keys": [KEY_X, KEY_SHIFT], "joy": [JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_X]},
 	"cancel": {"keys": [KEY_ESCAPE, KEY_BACKSPACE], "joy": [JOY_BUTTON_B]},
 	"help": {"keys": [KEY_F1, KEY_H], "joy": [JOY_BUTTON_BACK]},
+	"move_up": {"keys": [KEY_W, KEY_UP], "joy": [JOY_BUTTON_DPAD_UP], "axis": [JOY_AXIS_LEFT_Y, -1.0]},
+	"move_down": {"keys": [KEY_S, KEY_DOWN], "joy": [JOY_BUTTON_DPAD_DOWN], "axis": [JOY_AXIS_LEFT_Y, 1.0]},
+	"move_left": {"keys": [KEY_A, KEY_LEFT], "joy": [JOY_BUTTON_DPAD_LEFT], "axis": [JOY_AXIS_LEFT_X, -1.0]},
+	"move_right": {"keys": [KEY_D, KEY_RIGHT], "joy": [JOY_BUTTON_DPAD_RIGHT], "axis": [JOY_AXIS_LEFT_X, 1.0]},
+	"skill_1": {"keys": [KEY_Q], "joy": [JOY_BUTTON_X]},
+	"skill_2": {"keys": [KEY_E], "joy": [JOY_BUTTON_Y]},
+	"end_turn": {"keys": [KEY_TAB, KEY_R], "joy": [JOY_BUTTON_RIGHT_SHOULDER]},
 }
 
 
@@ -23,3 +29,9 @@ func _enter_tree() -> void:
 			var jev := InputEventJoypadButton.new()
 			jev.button_index = button
 			InputMap.action_add_event(action, jev)
+		var axis: Array = ACTIONS[action].get("axis", [])
+		if not axis.is_empty():
+			var mev := InputEventJoypadMotion.new()
+			mev.axis = axis[0]
+			mev.axis_value = axis[1]
+			InputMap.action_add_event(action, mev)

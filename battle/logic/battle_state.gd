@@ -1,15 +1,14 @@
 extends RefCounted
-## 전투 1회의 상태와 규칙. 노드/화면/시간에 의존하지 않는다.
+## 전투 1회의 상태와 규칙(위치·사거리·쿨다운·피해). 노드/화면/시간에 의존하지 않는다.
 ## 결과는 반환값과 자체 시그널로 알리고, EventBus 중계는 battle_flow가 한다.
 
 const Timeline = preload("res://battle/logic/timeline.gd")
 const Damage = preload("res://battle/logic/damage.gd")
+const Arena = preload("res://battle/logic/arena.gd")
 
-signal unit_damaged(unit, amount: int)
+signal unit_damaged(unit, amount: int, crit: bool)
 signal unit_healed(unit, amount: int)
 signal unit_died(unit)
-signal gauge_changed(value: int, max_value: int)
-signal slots_changed
 signal status_changed(unit)
 
 var allies: Array = []
@@ -18,8 +17,9 @@ var skills: Dictionary
 var config: Dictionary
 var mods: Dictionary          # 유물 효과 합계 (relic_effects.gd)
 var timeline
-var gauge: int = 0
-var gauge_max: int = 100
+var arena
+var action_used := false      # 이번 차례에 공격/스킬을 썼는가
+var extra_used := false       # 이번 차례에 추가 행동(돌진)을 썼는가
 
 
 func _init(ally_units: Array, enemy_units: Array, skill_table: Dictionary, cfg: Dictionary, relic_mods: Dictionary = {}) -> void:
@@ -28,18 +28,22 @@ func _init(ally_units: Array, enemy_units: Array, skill_table: Dictionary, cfg: 
 	skills = skill_table
 	config = cfg
 	mods = relic_mods
-	gauge_max = int(cfg.get("gauge", {}).get("max", 100))
-	gauge = clampi(int(mods.get("start_gauge", 0)), 0, gauge_max)
+	arena = Arena.new(cfg)
 	timeline = Timeline.new(float(cfg.get("timeline", {}).get("action_cost", 100)))
 	timeline.setup(allies + enemies)
+	_place(allies, float(cfg.get("spawn", {}).get("ally_x", -4.5)))
+	_place(enemies, float(cfg.get("spawn", {}).get("enemy_x", 4.5)))
+
+
+func _place(units: Array, x: float) -> void:
+	var zs: Array = config.get("spawn", {}).get("z", [0.0, -1.9, 1.9])
+	for i in units.size():
+		var u = units[i]
+		u.pos = arena.clamp_pos(Vector2(x + signf(x) * 0.8 * floorf(float(i) / zs.size()), float(zs[i % zs.size()])))
 
 
 func all_units() -> Array:
 	return allies + enemies
-
-
-func side_of(u) -> Array:
-	return allies if u.is_ally else enemies
 
 
 func opponents_of(u) -> Array:
@@ -50,10 +54,16 @@ func next_actor():
 	return timeline.peek_next()
 
 
-## 턴 시작 시 지속 상태 해제(도발은 자기 다음 턴까지).
+## 자기 차례 시작: 도발 해제, 쿨다운 1 감소, 행동권 초기화.
 func begin_turn(actor) -> void:
 	if actor.statuses.erase("taunt"):
 		status_changed.emit(actor)
+	for id in actor.cooldowns.keys():
+		actor.cooldowns[id] = int(actor.cooldowns[id]) - 1
+		if actor.cooldowns[id] <= 0:
+			actor.cooldowns.erase(id)
+	action_used = false
+	extra_used = false
 
 
 func end_turn(actor) -> void:
@@ -68,98 +78,100 @@ func skill(skill_id: String) -> Dictionary:
 	return skills.get(skill_id, {})
 
 
-func cost_of(skill_id: String) -> int:
-	return int(skill(skill_id).get("cost", 0))
+func turn_time_ms() -> float:
+	return (float(config.get("turn", {}).get("time_s", 5.0)) + float(mods.get("turn_time_s", 0))) * 1000.0
+
+
+## 이동(아군 입력 / 적 AI 공통). 경계·겹침을 처리하고 바라보는 방향을 바꾼다.
+func move(u, delta: Vector2) -> void:
+	if delta.length() < 0.0001:
+		return
+	u.facing = delta.normalized()
+	u.pos = arena.step(u, delta, all_units())
+
+
+func face(u, target) -> void:
+	var d: Vector2 = target.pos - u.pos
+	if d.length() > 0.01:
+		u.facing = d.normalized()
+
+
+## 쓸 수 없으면 이유 문자열, 쓸 수 있으면 "".
+func use_block_reason(actor, skill_id: String) -> String:
+	var s := skill(skill_id)
+	if s.is_empty():
+		return "없는 스킬"
+	if int(actor.cooldowns.get(skill_id, 0)) > 0:
+		return "%d턴 뒤 사용 가능" % int(actor.cooldowns[skill_id])
+	if actor.is_ally:
+		if s.get("extra", false) and extra_used:
+			return "이미 사용함"
+		if not s.get("extra", false) and action_used:
+			return "이번 차례 행동을 이미 씀"
+	if targets_for(actor, skill_id).is_empty() and s.get("target", "enemy") != "self" and not s.has("dash"):
+		return "사거리 안에 대상 없음"
+	return ""
 
 
 func can_use(actor, skill_id: String) -> bool:
-	var s := skill(skill_id)
-	if s.is_empty():
-		return false
-	if actor.is_ally and cost_of(skill_id) > gauge:
-		return false
-	if not actor.slot in _slots(s, "use_from"):
-		return false
-	return not valid_targets(actor, skill_id).is_empty()
+	return use_block_reason(actor, skill_id) == ""
 
 
-## 스킬 대상 후보. target: enemy(상대편) / ally(같은 편) / self.
-func valid_targets(actor, skill_id: String) -> Array:
+## 대상: self / ally(HP 비율 낮은 순 1명) / enemy(aoe면 사거리 안 전부, 아니면 가장 가까운 1명, 도발 우선).
+func targets_for(actor, skill_id: String) -> Array:
 	var s := skill(skill_id)
 	var kind: String = s.get("target", "enemy")
 	if kind == "self":
 		return [actor]
-	var pool: Array = side_of(actor) if kind == "ally" else opponents_of(actor)
-	var out: Array = []
-	for u in pool:
-		if not u.is_alive():
-			continue
-		if s.get("effect", "damage") == "swap":
-			if absi(u.slot - actor.slot) == 1:
-				out.append(u)
-		elif u.slot in _slots(s, "target_slots"):
-			out.append(u)
-	out.sort_custom(func(a, b): return a.slot < b.slot)
-	return out
+	if s.has("dash"):
+		return Arena.along_path(actor.pos, actor.facing, float(s["dash"]), float(s.get("width", 0.9)), opponents_of(actor))
+	var rng := float(s.get("range", 1.8))
+	var pool: Array = (allies if actor.is_ally else enemies) if kind == "ally" else opponents_of(actor)
+	var out: Array = pool.filter(func(u): return u.is_alive() and Arena.in_range(actor, u, rng))
+	if out.is_empty() or s.get("aoe", false):
+		return out
+	if kind == "ally":
+		out.sort_custom(func(a, b): return float(a.hp) / a.max_hp < float(b.hp) / b.max_hp)
+		return [out[0]]
+	for u in out:
+		if u.statuses.get("taunt", false):
+			return [u]
+	out.sort_custom(func(a, b): return a.pos.distance_to(actor.pos) < b.pos.distance_to(actor.pos))
+	return [out[0]]
 
 
-func needs_target_choice(skill_id: String) -> bool:
-	var s := skill(skill_id)
-	return s.get("target", "enemy") != "self" and not s.get("aoe", false)
-
-
-## 메뉴 표시용 스킬 목록.
-func skill_options(actor) -> Array:
-	var out: Array = []
-	for id in actor.skills:
-		var s := skill(id)
-		out.append({"id": id, "name": s.get("name", id), "cost": cost_of(id), "usable": can_use(actor, id)})
-	return out
-
-
-## 스킬 실행. judge: 아군=perfect/good/miss/auto, 적=perfect/good/fail(패링 결과).
-## 반환: [{unit, amount, kind}] kind = damage/heal/taunt/swap/reflect
-func resolve(actor, skill_id: String, targets: Array, judge: String) -> Array:
+## 스킬 실행. crits: {unit: true} 치명타 대상. 반환: [{unit, amount, kind, crit}]
+## kind = damage/heal/taunt/reflect
+func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}) -> Array:
 	var s := skill(skill_id)
 	var results: Array = []
+	if int(s.get("cooldown", 0)) > 0:
+		actor.cooldowns[skill_id] = int(s["cooldown"])
 	if actor.is_ally:
-		add_gauge(-cost_of(skill_id))
+		if s.get("extra", false):
+			extra_used = true
+		else:
+			action_used = true
+	if s.has("dash"):
+		var end: Vector2 = actor.pos + actor.facing * float(s["dash"])
+		actor.pos = arena.resolve_overlap(arena.clamp_pos(end), actor, all_units())
 	match s.get("effect", "damage"):
 		"damage":
 			for t in targets:
-				results.append(_hit(actor, t, float(s.get("power", 1.0)), judge))
-				if not actor.is_ally and judge == "perfect" and float(mods.get("parry_reflect", 0)) > 0:
-					var full := Damage.calc(actor.atk, float(s.get("power", 1.0)), _def_of(t), 1.0)
-					var back := maxi(1, roundi(full * float(mods["parry_reflect"])))
-					results.append({"unit": actor, "amount": _apply_damage(actor, back), "kind": "reflect"})
+				if t.is_alive():
+					results.append_array(_hit(actor, t, float(s.get("power", 1.0)), crits.get(t, false), float(s.get("range", 1.8)) <= 2.5))
 		"heal":
-			var amount := roundi(actor.atk * float(s.get("power", 1.0)) * _attack_mult(judge))
+			var amount := roundi(actor.atk * float(s.get("power", 1.0)))
 			for t in targets:
 				var healed: int = t.heal(amount)
 				unit_healed.emit(t, healed)
-				results.append({"unit": t, "amount": healed, "kind": "heal"})
+				results.append({"unit": t, "amount": healed, "kind": "heal", "crit": false})
 		"taunt":
 			actor.statuses["taunt"] = true
 			status_changed.emit(actor)
-			results.append({"unit": actor, "amount": 0, "kind": "taunt"})
-		"swap":
-			var other = targets[0]
-			var tmp: int = actor.slot
-			actor.slot = other.slot
-			other.slot = tmp
-			slots_changed.emit()
-			results.append({"unit": other, "amount": 0, "kind": "swap"})
-	_gain_gauge(actor, judge)
-	_compact(allies)
-	_compact(enemies)
+			_pull(actor, float(s.get("radius", 4.0)), float(s.get("pull", 1.5)))
+			results.append({"unit": actor, "amount": 0, "kind": "taunt", "crit": false})
 	return results
-
-
-func add_gauge(amount: int) -> void:
-	var before := gauge
-	gauge = clampi(gauge + amount, 0, gauge_max)
-	if gauge != before:
-		gauge_changed.emit(gauge, gauge_max)
 
 
 ## 끝났으면 true/false(아군 승리 여부), 진행 중이면 null.
@@ -171,17 +183,22 @@ func outcome():
 	return null
 
 
+func crit_mult() -> float:
+	return float(config.get("crit_mult", 1.8)) + float(mods.get("crit_mult_bonus", 0))
+
+
 # --- 내부 ---
 
-## JSON 숫자는 float라 int로 맞춘다.
-func _slots(s: Dictionary, key: String) -> Array:
-	return s.get(key, [1, 2, 3]).map(func(x): return int(x))
-
-
-func _hit(actor, target, power: float, judge: String) -> Dictionary:
-	var mult := _attack_mult(judge) if actor.is_ally else _parry_mult(judge)
+func _hit(actor, target, power: float, crit: bool, melee: bool) -> Array:
+	var mult := crit_mult() if crit else 1.0
+	if not actor.is_ally:
+		mult *= maxf(0.0, 1.0 - float(mods.get("damage_reduction", 0)))
 	var dmg := Damage.calc(actor.atk, power, _def_of(target), mult)
-	return {"unit": target, "amount": _apply_damage(target, dmg), "kind": "damage"}
+	var out: Array = [{"unit": target, "amount": _apply_damage(target, dmg, crit), "kind": "damage", "crit": crit}]
+	if not actor.is_ally and melee and float(mods.get("thorns", 0)) > 0:
+		var back := maxi(1, roundi(dmg * float(mods["thorns"])))
+		out.append({"unit": actor, "amount": _apply_damage(actor, back, false), "kind": "reflect", "crit": false})
+	return out
 
 
 func _def_of(u) -> int:
@@ -189,52 +206,24 @@ func _def_of(u) -> int:
 	return u.def + bonus
 
 
-func _attack_mult(judge: String) -> float:
-	var m := float(config.get("attack_timing", {}).get("damage_mult", {}).get(judge, 1.0))
-	if judge == "perfect":
-		m += float(mods.get("perfect_mult_bonus", 0))
-	return m
-
-
-func _parry_mult(judge: String) -> float:
-	var m := float(config.get("parry", {}).get("damage_mult", {}).get(judge, 1.0))
-	if judge == "good":
-		m = maxf(0.0, m - float(mods.get("good_parry_bonus", 0)))
-	return m
-
-
-func _gain_gauge(actor, judge: String) -> void:
-	var key := "attack_timing" if actor.is_ally else "parry"
-	var gain := int(config.get(key, {}).get("gauge_gain", {}).get(judge, 0))
-	if actor.is_ally and judge == "perfect":
-		gain += int(mods.get("gauge_bonus_perfect", 0))
-	add_gauge(gain)
-
-
-func _apply_damage(target, dmg: int) -> int:
+func _apply_damage(target, dmg: int, crit: bool) -> int:
 	var was_alive: bool = target.is_alive()
 	var dealt: int = target.take_damage(dmg)
-	unit_damaged.emit(target, dealt)
+	unit_damaged.emit(target, dealt, crit)
 	if was_alive and not target.is_alive():
 		unit_died.emit(target)
 	return dealt
 
 
-## 사망자를 빼고 살아 있는 유닛을 1번 슬롯부터 다시 채운다.
-func _compact(units: Array) -> void:
-	var alive: Array = units.filter(func(u): return u.is_alive())
-	alive.sort_custom(func(a, b): return a.slot < b.slot)
-	var changed := false
-	for i in alive.size():
-		if alive[i].slot != i + 1:
-			alive[i].slot = i + 1
-			changed = true
-	for u in units:
-		if not u.is_alive() and u.slot != 0:
-			u.slot = 0
-			changed = true
-	if changed:
-		slots_changed.emit()
+## 반경 안 적을 actor 쪽으로 끌어당긴다.
+func _pull(actor, radius: float, dist: float) -> void:
+	for e in opponents_of(actor):
+		if not e.is_alive() or e.pos.distance_to(actor.pos) > radius:
+			continue
+		var d: Vector2 = actor.pos - e.pos
+		var step := minf(dist, maxf(0.0, d.length() - arena.radius * 2.2))
+		e.pos = arena.resolve_overlap(arena.clamp_pos(e.pos + d.normalized() * step), e, all_units())
+		face(e, actor)
 
 
 func _any_alive(units: Array) -> bool:
