@@ -130,6 +130,10 @@ func targets_for(actor, skill_id: String) -> Array:
 	var out: Array = pool.filter(func(u): return u.is_alive() and Arena.in_range(actor, u, rng))
 	if out.is_empty() or s.get("aoe", false):
 		return out
+	if kind == "ally" and s.get("effect", "") == "bless":
+		out = out.filter(func(u): return u != actor)
+		out.sort_custom(func(a, b): return a.atk > b.atk)
+		return [] if out.is_empty() else [out[0]]
 	if kind == "ally":
 		out.sort_custom(func(a, b): return float(a.hp) / a.max_hp < float(b.hp) / b.max_hp)
 		return [out[0]]
@@ -141,7 +145,7 @@ func targets_for(actor, skill_id: String) -> Array:
 
 
 ## 스킬 실행. crits: {unit: true} 치명타 대상. 반환: [{unit, amount, kind, crit}]
-## kind = damage/heal/taunt/reflect
+## kind = damage/heal/bless/taunt/reflect. 축복받은 유닛의 다음 피해 스킬은 전부 치명타.
 func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}) -> Array:
 	var s := skill(skill_id)
 	var results: Array = []
@@ -157,6 +161,10 @@ func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}) ->
 		actor.pos = arena.resolve_overlap(arena.clamp_pos(end), actor, all_units())
 	match s.get("effect", "damage"):
 		"damage":
+			if actor.statuses.erase("blessed"):
+				status_changed.emit(actor)
+				for t in targets:
+					crits[t] = true
 			for t in targets:
 				if t.is_alive():
 					results.append_array(_hit(actor, t, float(s.get("power", 1.0)), crits.get(t, false), float(s.get("range", 1.8)) <= 2.5))
@@ -166,6 +174,11 @@ func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}) ->
 				var healed: int = t.heal(amount)
 				unit_healed.emit(t, healed)
 				results.append({"unit": t, "amount": healed, "kind": "heal", "crit": false})
+		"bless":
+			for t in targets:
+				t.statuses["blessed"] = true
+				status_changed.emit(t)
+				results.append({"unit": t, "amount": 0, "kind": "bless", "crit": false})
 		"taunt":
 			actor.statuses["taunt"] = true
 			status_changed.emit(actor)

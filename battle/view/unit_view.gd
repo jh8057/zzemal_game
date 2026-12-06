@@ -153,9 +153,14 @@ func _on_healed(u, amount: int) -> void:
 
 
 func _on_status_changed(u) -> void:
-	if u == unit and unit.statuses.get("taunt", false):
+	if u != unit:
+		return
+	if unit.statuses.get("taunt", false):
 		_spawn_number("도발", Color(1, 0.5, 0.3), 1.0)
 		Vfx.ring(get_parent(), global_position + Vector3(0, 0.1, 0), Color(1, 0.5, 0.2))
+	if unit.statuses.get("blessed", false):
+		_spawn_number("축복", Color(1, 0.9, 0.55), 1.0)
+		Vfx.burst(get_parent(), global_position + Vector3(0, 1.0, 0), Color(1, 0.9, 0.55), 20, 1.5)
 
 
 func _spawn_number(text: String, color: Color, size: float) -> void:

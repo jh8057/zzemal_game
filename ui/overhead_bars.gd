@@ -6,6 +6,7 @@ const ThemeSetup = preload("res://ui/theme_setup.gd")
 
 var locate: Callable
 var units: Array = []
+var threat_query: Callable   # Callable(enemy) -> bool: 현재 아군 자리를 노릴 수 있는 적
 var _actor
 var _font: Font
 
@@ -36,8 +37,12 @@ func _draw() -> void:
 		var tag := ""
 		if u == _actor:
 			tag = u.name
+		elif not u.is_ally and threat_query.is_valid() and threat_query.call(u):
+			tag = "사정권!"
 		if u.statuses.get("taunt", false):
 			tag += ("  " if tag != "" else "") + "도발"
+		if u.statuses.get("blessed", false):
+			tag += ("  " if tag != "" else "") + "축복"
 		if tag != "":
 			var size := 15 if u == _actor else 12
 			var tw := _font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x

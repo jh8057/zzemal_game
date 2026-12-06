@@ -57,6 +57,18 @@ func weak_visible(u) -> bool:
 	return u.pos.distance_to(actor.pos) <= attack_range(actor) and WeakPoint.exposed(u, now_ms(), _weak_window)
 
 
+## 적이 다음 차례에 닿을 수 있는 거리(이동 + 최대 사거리).
+func threat_radius(e) -> float:
+	var r := 0.0
+	for id in e.skills:
+		r = maxf(r, float(state.skill(id).get("range", 1.7)))
+	return e.move_dist + r
+
+
+func threatens(e, u) -> bool:
+	return e.is_alive() and e.pos.distance_to(u.pos) <= threat_radius(e)
+
+
 func attack_range(u) -> float:
 	return float(state.skill(u.skills[0]).get("range", 1.8)) if not u.skills.is_empty() else 1.8
 

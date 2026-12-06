@@ -46,7 +46,7 @@ func _on_resolved(_actor, _skill_id: String, results: Array) -> void:
 	var kinds := {}
 	for r in results:
 		kinds[r["kind"]] = true
-	if kinds.has("heal"):
+	if kinds.has("heal") or kinds.has("bless"):
 		play("heal", -4)
 	if kinds.has("taunt"):
 		play("clang_low", -4)

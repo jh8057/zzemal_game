@@ -2,5 +2,5 @@
   "hero": { "name": "방랑기사", "class": "주인공", "hp": 110, "atk": 13, "def": 4, "speed": 10, "move_speed": 4.2, "skills": ["slash", "heavy_strike", "dash"], "model": "knight", "color": [0.45, 0.5, 0.62] },
   "shieldbearer": { "name": "방패병", "class": "방패병", "hp": 130, "atk": 9, "def": 7, "speed": 7, "move_speed": 3.4, "skills": ["bash", "taunt"], "model": "shield", "color": [0.5, 0.42, 0.3], "hire_cost": 60 },
   "archer": { "name": "궁수", "class": "궁수", "hp": 80, "atk": 12, "def": 2, "speed": 12, "move_speed": 4.4, "skills": ["shot", "volley"], "model": "archer", "color": [0.3, 0.45, 0.32], "hire_cost": 70 },
-  "priest": { "name": "사제", "class": "사제", "hp": 85, "atk": 8, "def": 2, "speed": 9, "move_speed": 3.8, "skills": ["smite", "heal"], "model": "priest", "color": [0.7, 0.66, 0.55], "hire_cost": 80 }
+  "priest": { "name": "사제", "class": "사제", "hp": 85, "atk": 8, "def": 2, "speed": 9, "move_speed": 3.8, "skills": ["smite", "heal", "bless"], "model": "priest", "color": [0.7, 0.66, 0.55], "hire_cost": 80 }
 }

@@ -45,6 +45,11 @@ func _ready() -> void:
 	_flow.start.call_deferred()
 
 
+func _threat_on_actor(e) -> bool:
+	var a = _flow.actor
+	return a != null and a.is_ally and _flow.phase in [_flow.Phase.MOVE, _flow.Phase.WINDUP, _flow.Phase.RECOVER] and _flow.threatens(e, a)
+
+
 ## 유닛 머리 위 화면 좌표.
 func screen_pos(u) -> Vector2:
 	var v = _views.get(u)
@@ -65,6 +70,7 @@ func _build_hud(state) -> void:
 	var bars = OverheadBars.new()
 	bars.locate = screen_pos
 	bars.units = state.all_units()
+	bars.threat_query = _threat_on_actor
 	root.add_child(bars)
 
 	var top := VBoxContainer.new()

@@ -4,7 +4,7 @@
     "preview_turns": 8
   },
   "turn": {
-    "time_s": 5.0
+    "time_s": 3.0
   },
   "weak": {
     "period_ms": [

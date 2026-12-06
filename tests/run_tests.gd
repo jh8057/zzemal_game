@@ -153,7 +153,15 @@ func test_targeting_and_skills() -> void:
 	st.begin_turn(priest)
 	check(st.targets_for(priest, "heal") == [hero], "치유: HP 비율 낮은 아군 (사거리 안)")
 	st.resolve(priest, "heal", [hero])
-	check(hero.hp == 60, "치유 8*2.5=20 (실제 %d)" % hero.hp)
+	check(hero.hp == 64, "치유 8*3=24 (실제 %d)" % hero.hp)
+	check(st.targets_for(priest, "bless") == [hero], "축복: 자신 제외, 공격력 높은 아군")
+	st.resolve(priest, "bless", [hero])
+	check(hero.statuses.get("blessed", false), "축복 상태")
+	var hp0: int = g2.hp
+	g2.pos = Vector2(1.2, 1.0)
+	st.begin_turn(hero)
+	var r2: Array = st.resolve(hero, "slash", [g2], {})
+	check(r2[0]["crit"] and hp0 - g2.hp == roundi(11 * 1.8) and not hero.statuses.has("blessed"), "축복: 다음 공격 치명타 후 소모")
 
 
 func test_dash_and_taunt() -> void:
@@ -194,12 +202,12 @@ func test_relics() -> void:
 	check(u.atk == 13 + 2 + 2, "장비+유물 공격력 (실제 %d)" % u.atk)
 	var e = _unit("ghoul", "enemies", false, Vector2.ZERO)
 	var st = _state([u], [e], mods)
-	check(st.turn_time_ms() == 6000.0, "잿불 심장: 차례 시간 +1초")
+	check(st.turn_time_ms() == 4000.0, "잿불 심장: 차례 시간 +1초 (3+1)")
 	st.resolve(u, "slash", [e], {e: true})
 	check(e.hp == 55 - roundi((17 - 2) * 2.1), "숫돌: 치명타 2.1배 (실제 %d)" % (55 - e.hp))
 	var hp_before: int = e.hp
 	var res: Array = st.resolve(e, "claw", [u])
-	check(int(res[0]["amount"]) == roundi((11 - 4) * 0.85), "수호의 종: 받는 피해 15%% 감소")
+	check(int(res[0]["amount"]) == roundi((15 - 4) * 0.85), "수호의 종: 받는 피해 15%% 감소")
 	check(e.hp < hp_before, "거울 결계: 근접 피해 반사")
 
 

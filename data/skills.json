@@ -7,7 +7,8 @@
   "shot": { "name": "사격", "power": 1.0, "range": 7.0, "cooldown": 0, "windup_ms": 350, "recover_ms": 250, "target": "enemy" },
   "volley": { "name": "화살비", "power": 0.7, "range": 7.0, "cooldown": 3, "windup_ms": 600, "recover_ms": 300, "target": "enemy", "aoe": true },
   "smite": { "name": "징벌", "power": 0.9, "range": 4.5, "cooldown": 0, "windup_ms": 300, "recover_ms": 250, "target": "enemy" },
-  "heal": { "name": "치유", "power": 2.5, "range": 4.5, "cooldown": 2, "windup_ms": 450, "recover_ms": 250, "target": "ally", "effect": "heal", "desc": "사거리 안에서 HP 비율이 가장 낮은 아군(자신 포함)을 회복." },
+  "heal": { "name": "치유", "power": 3.0, "range": 6.5, "cooldown": 0, "windup_ms": 400, "recover_ms": 250, "target": "ally", "effect": "heal", "desc": "사거리 안에서 HP 비율이 가장 낮은 아군(자신 포함)을 회복." },
+  "bless": { "name": "축복", "range": 6.5, "cooldown": 2, "windup_ms": 300, "recover_ms": 200, "target": "ally", "effect": "bless", "desc": "사거리 안 다른 아군(공격력 높은 순)의 다음 공격이 반드시 치명타가 된다." },
 
   "claw": { "name": "할퀴기", "power": 1.0, "range": 1.7, "cooldown": 0, "target": "enemy" },
   "bone_arrow": { "name": "뼈 화살", "power": 0.9, "range": 6.0, "cooldown": 0, "target": "enemy" },
