@@ -39,6 +39,7 @@ func _init() -> void:
 	test_combos()
 	test_terrain_and_dodge()
 	test_summon_and_loadout()
+	test_healer_targeting()
 	test_map()
 	test_run()
 	test_meta_and_save()
@@ -157,7 +158,7 @@ func test_targeting_and_skills() -> void:
 	st.begin_turn(priest)
 	check(st.targets_for(priest, "heal") == [hero], "치유: HP 비율 낮은 아군 (사거리 안)")
 	st.resolve(priest, "heal", [hero])
-	check(hero.hp == 64, "치유 8*3=24 (실제 %d)" % hero.hp)
+	check(hero.hp == 72, "치유 8*4=32 (실제 %d)" % hero.hp)
 	check(st.targets_for(priest, "bless") == [hero], "축복: 자신 제외, 공격력 높은 아군")
 	st.resolve(priest, "bless", [hero])
 	check(hero.statuses.get("blessed", false), "축복 상태")
@@ -217,7 +218,7 @@ func test_relics() -> void:
 
 func test_enemy_ai() -> void:
 	var a = _unit("hero", "units", true, Vector2.ZERO)
-	var b = _unit("priest", "units", true, Vector2.ZERO)
+	var b = _unit("archer", "units", true, Vector2.ZERO)
 	var g = _unit("ghoul", "enemies", false, Vector2.ZERO)
 	var s = _unit("skeleton", "enemies", false, Vector2.ZERO)
 	var st = _state([a, b], [g, s])
@@ -339,6 +340,32 @@ func test_summon_and_loadout() -> void:
 	check(skills == ["slash", "whirlwind", "dash"], "스킬 편성 반영 (%s)" % [skills])
 	member["loadout"]["e"] = "nope"
 	check(UnitFactory.loadout_skills(member, D["units"]["hero"])[2] == "dash", "잘못된 편성은 기본값")
+
+
+func test_healer_targeting() -> void:
+	var hero = _unit("hero", "units", true, Vector2.ZERO)
+	var shield = _unit("shieldbearer", "units", true, Vector2.ZERO)
+	var priest = _unit("priest", "units", true, Vector2.ZERO)
+	var g = _unit("ghoul", "enemies", false, Vector2.ZERO)
+	var st = _state([hero, shield, priest], [g])
+	g.pos = Vector2(4, 0)
+	hero.pos = Vector2(2, 2)
+	priest.pos = Vector2(-3, -2)
+	shield.pos = Vector2(-2, 2.5)
+	check(EnemyAI.plan(g, st, _rng())["target"] == priest, "가려지지 않은 사제를 먼저 노림")
+	shield.pos = Vector2(0.5, -0.9)
+	check(EnemyAI.is_covered(g, priest, st), "적-사제 일직선 위 방패병 = 엄호")
+	check(EnemyAI.plan(g, st, _rng())["target"] == hero, "엄호되면 가장 가까운 아군")
+	shield.statuses["taunt"] = true
+	check(EnemyAI.plan(g, st, _rng())["target"] == shield, "도발이 가장 우선")
+	shield.statuses.erase("taunt")
+	hero.hp = 50
+	shield.hp = 60
+	priest.pos = Vector2(-1, 0)
+	var t: Array = st.targets_for(priest, "radiance")
+	check(hero in t and shield in t and priest in t, "정화의 빛: 주변 5m 아군 전부")
+	st.resolve(priest, "radiance", t)
+	check(hero.hp == 50 + roundi(8 * 2.2), "정화의 빛 회복 8*2.2=18 (실제 %d)" % (hero.hp - 50))
 
 
 func test_map() -> void:

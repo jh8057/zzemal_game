@@ -16,8 +16,8 @@
   "retreat": { "name": "도약 후퇴", "retreat": 2.8, "cooldown": 2, "windup_ms": 80, "recover_ms": 150, "target": "self", "effect": "retreat", "extra": true, "desc": "가장 가까운 적에게서 뒤로 뛴다. 공격과 별개로 쓴다." },
 
   "smite": { "name": "징벌", "power": 0.9, "range": 4.5, "cooldown": 0, "windup_ms": 300, "recover_ms": 250, "target": "enemy", "desc": "기본 원거리 공격." },
-  "heal": { "name": "치유", "power": 3.0, "range": 6.5, "cooldown": 0, "windup_ms": 400, "recover_ms": 250, "target": "ally", "effect": "heal", "desc": "사거리 안에서 HP 비율이 가장 낮은 아군(자신 포함)을 회복." },
-  "radiance": { "name": "정화의 빛", "power": 1.6, "area": 3.5, "cooldown": 2, "windup_ms": 450, "recover_ms": 250, "target": "ally", "effect": "heal", "desc": "주변 3.5m 아군 전부를 조금씩 회복." },
+  "heal": { "name": "치유", "power": 4.0, "range": 6.5, "cooldown": 0, "windup_ms": 400, "recover_ms": 250, "target": "ally", "effect": "heal", "desc": "사거리 안에서 HP 비율이 가장 낮은 아군(자신 포함)을 회복." },
+  "radiance": { "name": "정화의 빛", "power": 2.2, "area": 5.0, "cooldown": 2, "windup_ms": 450, "recover_ms": 250, "target": "ally", "effect": "heal", "desc": "주변 5m 아군 전부(자신 포함)를 회복." },
   "bless": { "name": "축복", "range": 6.5, "cooldown": 2, "windup_ms": 300, "recover_ms": 200, "target": "ally", "effect": "bless", "desc": "다른 아군 1명(공격력 높은 순)의 다음 공격이 반드시 치명타." },
   "root": { "name": "속박", "range": 6.0, "cooldown": 3, "windup_ms": 350, "recover_ms": 200, "target": "enemy", "effect": "status", "status": "rooted", "desc": "적 1명이 다음 차례에 움직이지 못한다." },
 

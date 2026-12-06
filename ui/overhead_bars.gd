@@ -3,6 +3,7 @@ extends Control
 ## locate: Callable(unit) -> Vector2 (머리 위 화면 좌표), state: battle_state(유닛 목록 조회).
 
 const ThemeSetup = preload("res://ui/theme_setup.gd")
+const EnemyAI = preload("res://battle/logic/enemy_ai.gd")
 
 const STATUS_NAMES := {"taunt": "도발", "blessed": "축복", "staggered": "비틀거림", "marked": "표식", "barrier": "방벽", "rooted": "속박"}
 
@@ -41,6 +42,8 @@ func _draw() -> void:
 			tag = u.name
 		elif not u.is_ally and threat_query.is_valid() and threat_query.call(u):
 			tag = "사정권!"
+		if u.role == "healer":
+			tag += ("  " if tag != "" else "") + ("엄호됨" if _covered_from_all(u) else "노출!")
 		for key in STATUS_NAMES:
 			if u.statuses.has(key):
 				tag += ("  " if tag != "" else "") + STATUS_NAMES[key]
@@ -49,4 +52,15 @@ func _draw() -> void:
 			var tw := _font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 			var pos := p + Vector2(-tw / 2, -5)
 			draw_string_outline(_font, pos, tag, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color.BLACK)
-			draw_string(_font, pos, tag, HORIZONTAL_ALIGNMENT_LEFT, -1, size, ThemeSetup.ACCENT if u == _actor else Color(1, 0.55, 0.35))
+			var col := ThemeSetup.ACCENT if u == _actor else Color(1, 0.55, 0.35)
+			if u.role == "healer" and u != _actor:
+				col = Color(0.55, 0.8, 1) if _covered_from_all(u) else Color(1, 0.35, 0.3)
+			draw_string(_font, pos, tag, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+
+
+## 살아 있는 모든 적에게서 탱커 뒤에 가려져 있는가(아니면 적이 힐러를 먼저 노린다).
+func _covered_from_all(healer) -> bool:
+	for e in state.enemies:
+		if e.is_alive() and not EnemyAI.is_covered(e, healer, state):
+			return false
+	return true
