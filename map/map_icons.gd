@@ -3,11 +3,11 @@ extends RefCounted
 
 const NAME := {
 	"battle": "전투", "elite": "정예", "event": "기척", "rest": "모닥불",
-	"treasure": "보물", "boss": "텅 빈 왕",
+	"treasure": "보물", "companion": "생존자", "boss": "텅 빈 왕",
 }
 const COLOR := {
 	"battle": Color(0.78, 0.36, 0.3), "elite": Color(0.95, 0.45, 0.18), "event": Color(0.6, 0.55, 0.85),
-	"rest": Color(0.45, 0.75, 0.42), "treasure": Color(0.95, 0.78, 0.3),
+	"rest": Color(0.45, 0.75, 0.42), "treasure": Color(0.95, 0.78, 0.3), "companion": Color(0.45, 0.7, 0.95),
 	"boss": Color(0.85, 0.15, 0.18),
 }
 
@@ -39,6 +39,11 @@ static func draw(ci: CanvasItem, type: String, c: Vector2, s: float, col: Color,
 			ci.draw_rect(Rect2(c + Vector2(-s * 0.8, -s * 0.1), Vector2(s * 1.6, s * 0.8)), col.darkened(0.25))
 			ci.draw_rect(Rect2(c + Vector2(-s * 0.8, -s * 0.55), Vector2(s * 1.6, s * 0.4)), col)
 			ci.draw_rect(Rect2(c + Vector2(-s * 0.15, -s * 0.25), Vector2(s * 0.3, s * 0.35)), Color(0.15, 0.1, 0.05))
+		"companion":
+			for side in [-1.0, 1.0]:
+				var o := c + Vector2(side * s * 0.42, 0)
+				ci.draw_circle(o + Vector2(0, -s * 0.45), s * 0.24, col)
+				ci.draw_colored_polygon(PackedVector2Array([o + Vector2(-s * 0.32, s * 0.65), o + Vector2(0, -s * 0.15), o + Vector2(s * 0.32, s * 0.65)]), col)
 		"boss":
 			var crown := PackedVector2Array([c + Vector2(-s, s * 0.5), c + Vector2(-s, -s * 0.4), c + Vector2(-s * 0.5, s * 0.05),
 				c + Vector2(0, -s * 0.7), c + Vector2(s * 0.5, s * 0.05), c + Vector2(s, -s * 0.4), c + Vector2(s, s * 0.5)])

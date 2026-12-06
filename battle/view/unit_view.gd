@@ -55,6 +55,10 @@ func setup(u) -> void:
 	EventBus.action_cancelled.connect(_on_cancelled)
 	EventBus.status_changed.connect(_on_status_changed)
 	EventBus.dodge_result.connect(_on_dodge)
+	EventBus.dashed.connect(func(u):
+		if u == unit:
+			_speed = DASH_SPEED
+			Vfx.ring(get_parent(), global_position + Vector3(0, 0.15, 0), Color(0.6, 0.85, 1)))
 
 
 func _target_pos() -> Vector3:
@@ -181,7 +185,7 @@ func _on_status_changed(u) -> void:
 	_shown_status = unit.statuses.keys()
 
 
-## 회피 성공: 옆으로 짧게 뛴다(모델만).
+## 회피 성공(구르기 무적으로 피함): 글자 + 짧은 흔들림(모델만).
 func _on_dodge(targets: Array, result: String) -> void:
 	if not unit in targets or result != "success":
 		return

@@ -5,8 +5,6 @@ extends SceneTree
 const STEPS := [
 	# [대기 프레임, 동작, 스크린샷 이름]
 	[40, "", "intro"], [10, "confirm", ""], [30, "", "help"], [5, "confirm", ""],
-	[10, "ui_down", ""], [10, "confirm", "party"], [10, "confirm", "party_member"], [10, "cancel", ""], [10, "cancel", ""],
-	[10, "ui_down", ""], [10, "confirm", "hire"], [10, "confirm", ""], [10, "cancel", ""],
 	[10, "ui_down", ""], [10, "confirm", "shop"], [10, "confirm", ""], [10, "cancel", ""],
 	[10, "ui_down", ""], [10, "confirm", "equip"], [10, "confirm", "equip_slots"], [10, "confirm", "equip_pick"],
 	[10, "ui_down", ""], [10, "confirm", "equipped"], [10, "cancel", ""], [10, "cancel", ""],

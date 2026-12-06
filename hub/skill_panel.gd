@@ -55,8 +55,8 @@ func pick(uid: String, key: String) -> void:
 	var items: Array = []
 	for sid in DataDB.unit(m["class_id"]).get("skill_pool", {}).get(key, []):
 		var s: Dictionary = DataDB.skill(sid)
-		var cd := int(s.get("cooldown", 0))
-		items.append({"id": sid, "label": s.get("name", sid) + ("  (대기 %d턴)" % cd if cd > 0 else ""), "desc": s.get("desc", "")})
+		var cd := int(s.get("cooldown_s", 0))
+		items.append({"id": sid, "label": s.get("name", sid) + ("  (대기 %d초)" % cd if cd > 0 else ""), "desc": s.get("desc", "")})
 	var menu = _menu(KEY_NAMES[key] + " 선택", items, func(sid, _j):
 		GameState.meta.set_skill(uid, key, sid)
 		GameState.save_game()

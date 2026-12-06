@@ -18,6 +18,8 @@ var curse := 0               # 이벤트 저주 횟수(적 공격력 증가)
 var revealed := {}           # 방 종류가 보이는 방 id
 var note := ""               # 맵 화면에 한 번 띄울 알림
 var sight := 1
+var members := {}            # 이번 출정에서 만난 동료 uid → {uid, class_id, name, equip}
+var _next_uid := 1
 
 
 func _init(dungeon_map: Dictionary, party_uids: Array, max_hps: Dictionary, map_sight: int = 1) -> void:
@@ -37,6 +39,21 @@ func add_member(uid: String, member_max_hp: int) -> void:
 	party.append(uid)
 	hp[uid] = member_max_hp
 	max_hp[uid] = member_max_hp
+
+
+## 던전에서 만난 동료(런 한정) 등록. uid를 돌려준다. 파티 합류는 add_member로.
+func new_companion(class_id: String, member_name: String) -> String:
+	var uid := "r%d" % _next_uid
+	_next_uid += 1
+	members[uid] = {"uid": uid, "class_id": class_id, "name": member_name, "equip": {}}
+	return uid
+
+
+func remove_member(uid: String) -> void:
+	party.erase(uid)
+	hp.erase(uid)
+	max_hp.erase(uid)
+	members.erase(uid)
 
 
 func node(id: String) -> Dictionary:

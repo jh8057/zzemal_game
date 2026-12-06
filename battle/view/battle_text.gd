@@ -1,5 +1,5 @@
 extends Control
-## 화면 글자 연출: 약점 포착·배후, 행동 불가 사유, 시간 초과·추가, 회피 판정, 대기, 승리/전멸 배너. 시그널만 받는다.
+## 화면 글자 연출: 단계 전환(공격!/피하라!), 약점 포착·연타·진형, 행동 불가 사유, 시간 추가, 승리/패배 배너. 시그널만 받는다.
 ## locate: Callable(unit) -> Vector2 (유닛 머리 위 화면 좌표).
 
 const ThemeSetup = preload("res://ui/theme_setup.gd")
@@ -19,11 +19,11 @@ func _ready() -> void:
 	EventBus.action_started.connect(_on_action_started)
 	EventBus.action_denied.connect(func(a, reason): _float(a, reason, Color(0.8, 0.75, 0.7), 18))
 	EventBus.action_cancelled.connect(func(a, reason): _float(a, reason, Color(0.95, 0.4, 0.3), 24))
-	EventBus.enemy_waited.connect(func(a): _float(a, "대기", Color(0.7, 0.7, 0.7), 18))
 	EventBus.battle_ended.connect(_on_battle_ended)
 	EventBus.action_resolved.connect(_on_resolved)
 	EventBus.dodge_result.connect(_on_dodge)
-	EventBus.turn_time_added.connect(func(ms): _float(null, "+%.1f초" % (ms / 1000.0), Color(1, 0.85, 0.4), 22))
+	EventBus.phase_extended.connect(func(ms): _float(null, "공격 시간 +%.1f초" % (ms / 1000.0), Color(1, 0.85, 0.4), 22))
+	EventBus.phase_changed.connect(_on_phase)
 	EventBus.unit_spawned.connect(func(u): _float(u, "소환됨", Color(0.8, 0.5, 1), 18))
 
 
@@ -49,22 +49,34 @@ func _on_resolved(actor, _skill_id: String, results: Array) -> void:
 			_float(r["unit"], "방패 막기!", Color(0.55, 0.8, 1), 22)
 
 
-func _on_dodge(targets: Array, result: String) -> void:
-	if result == "early":
-		_float(targets[0] if not targets.is_empty() else null, "너무 이름", Color(0.7, 0.7, 0.7), 18)
+func _on_dodge(_targets: Array, _result: String) -> void:
+	pass
+
+
+## 단계 전환 알림: 화면 가운데 큰 글자.
+func _on_phase(phase: String, _total: float) -> void:
+	var l := ThemeSetup.label("공격!" if phase == "attack" else "피하라!", 44, Color(1, 0.95, 0.8) if phase == "attack" else Color(1, 0.3, 0.22))
+	l.add_theme_constant_override("outline_size", 10)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.size = Vector2(size.x, 60)
+	l.position = Vector2(0, size.y * 0.22)
+	add_child(l)
+	var tw := l.create_tween()
+	tw.tween_property(l, "scale", Vector2.ONE, 0.15).from(Vector2(1.3, 1.3))
+	tw.tween_property(l, "modulate:a", 0.0, 0.5).set_delay(0.45)
+	tw.tween_callback(l.queue_free)
 
 
 func _on_action_started(actor, skill_id: String, targets: Array, _windup: float, crits: Dictionary) -> void:
 	if not actor.is_ally:
-		var who: String = "전체" if targets.size() > 1 else targets[0].name
-		_float(actor, "%s → %s" % [DataDB.skill(skill_id).get("name", skill_id), who], Color(1, 0.45, 0.35), 18)
 		return
 	if not crits.is_empty():
 		_float(actor, "약점 포착!", Color(1, 0.82, 0.3), 26)
 
 
 func _on_battle_ended(victory: bool) -> void:
-	_banner.text = "승리" if victory else "전멸"
+	_banner.text = "승리" if victory else "패배"
 	_banner.modulate = Color(1, 0.8, 0.4, 0) if victory else Color(0.85, 0.15, 0.12, 0)
 	_banner.position = Vector2(0, size.y * 0.3)
 	_banner.size = Vector2(size.x, 80)

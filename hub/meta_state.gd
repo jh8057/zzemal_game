@@ -44,33 +44,18 @@ func companions() -> Array:
 	return members.keys().filter(func(uid): return uid != HERO_UID)
 
 
-func hire(class_id: String, member_name: String, cost: int) -> String:
-	if gold < cost:
-		return ""
-	gold -= cost
-	return add_member(class_id, member_name)
-
-
 ## 고용·합류 가능한 직업(주인공·숨긴 직업 제외).
 static func hireable(units: Dictionary) -> Array:
 	return units.keys().filter(func(k): return k != "hero" and not units[k].get("hidden", false))
 
 
-## 숨긴 직업 동료는 출정에서 빼고, 인원을 max_party로 자른다(예전 저장 파일 대응).
-func sanitize_party(units: Dictionary, max_party: int) -> void:
-	party = party.filter(func(uid): return members.has(uid) and not units.get(members[uid]["class_id"], {}).get("hidden", false))
-	if not HERO_UID in party:
-		party.push_front(HERO_UID)
-	party = party.slice(0, max_party)
-
-
-func roll_candidates(rng: RandomNumberGenerator, units: Dictionary, names: Array, count: int) -> Array:
-	var classes: Array = hireable(units)
-	var out: Array = []
-	for i in count:
-		var cls: String = classes[rng.randi() % classes.size()]
-		out.append({"class_id": cls, "name": names[rng.randi() % names.size()], "cost": int(units[cls].get("hire_cost", 50))})
-	return out
+## 동료는 이제 던전에서만 만난다(런 한정). 예전 저장 파일의 거점 동료는 장비를 창고로 돌려받고 떠난다.
+func dismiss_companions() -> void:
+	for uid in companions():
+		for slot in members[uid].get("equip", {}):
+			inventory.append(members[uid]["equip"][slot])
+		members.erase(uid)
+	party = [HERO_UID]
 
 
 func buy(item_id: String, price: int) -> bool:
@@ -99,28 +84,6 @@ func unequip(uid: String, slot_name: String) -> void:
 	if equip.get(slot_name, "") != "":
 		inventory.append(equip[slot_name])
 	equip.erase(slot_name)
-
-
-## 파티 넣기/빼기. 주인공은 뺄 수 없다.
-func toggle_party(uid: String, max_party: int) -> bool:
-	if uid == HERO_UID:
-		return false
-	if uid in party:
-		party.erase(uid)
-		return true
-	if party.size() >= max_party:
-		return false
-	party.append(uid)
-	return true
-
-
-func move_in_party(uid: String, delta: int) -> void:
-	var i := party.find(uid)
-	var j := i + delta
-	if i < 0 or j < 0 or j >= party.size():
-		return
-	party[i] = party[j]
-	party[j] = uid
 
 
 ## 동료 영구사망: 장비는 인벤토리로 회수하고 묘지에 기록.

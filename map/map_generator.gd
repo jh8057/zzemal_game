@@ -3,7 +3,7 @@ extends RefCounted
 ## 오른쪽 끝 밖에 보스 방이 있고, 마지막 열의 방 1~2개와 이어진다. 오가는 방향 제한이 없다.
 ## 반환: {"cols", "rows", "start", "boss", "nodes": {id: {id, col, row, depth, type, next:[id…]}}}
 
-const TYPES := ["battle", "elite", "event", "rest", "treasure"]
+const TYPES := ["battle", "elite", "event", "rest", "treasure", "companion"]
 
 
 static func generate(cfg: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
@@ -77,10 +77,13 @@ static func _add_loops(nodes: Dictionary, cols: int, rows: int, chance: float, r
 					_link(nodes, _id(c, r), nb)
 
 
-## 시작 = 전투, 보스 앞 = 휴식 하나, 나머지는 가중치.
+## 시작 = 전투, 보스 앞 = 휴식 하나, 두 번째 열에 생존자(동료) 하나 보장, 나머지는 가중치.
 static func _assign_types(nodes: Dictionary, _cols: int, _rows: int, start: String, gates: Array, cfg: Dictionary, rng: RandomNumberGenerator) -> void:
 	nodes[start]["type"] = "battle"
 	nodes[gates[0]]["type"] = "rest"
+	var early: Array = nodes.keys().filter(func(id): return int(nodes[id]["col"]) == 1 and nodes[id]["type"] == "")
+	if not early.is_empty():
+		nodes[early[rng.randi() % early.size()]]["type"] = "companion"
 	for id in nodes:
 		if nodes[id]["type"] == "":
 			nodes[id]["type"] = _pick_type(int(nodes[id]["col"]), cfg, rng)

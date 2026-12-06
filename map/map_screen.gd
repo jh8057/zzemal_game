@@ -11,7 +11,7 @@ const HUD_H := 130.0
 const GLOW := 190.0
 const INFO := {
 	"battle": "전투", "elite": "정예 전투 · 유물 확정", "event": "무언가의 기척 · 사건",
-	"rest": "모닥불 · 파티 HP 회복", "treasure": "보물 상자 · 유물 선택",
+	"rest": "모닥불 · 파티 HP 회복", "treasure": "보물 상자 · 유물 선택", "companion": "길 잃은 생존자 · 동료로 맞을 수 있다",
 	"boss": "텅 빈 왕 · 이 방을 이기면 정복",
 }
 
@@ -184,7 +184,7 @@ func _draw_hud() -> void:
 	draw_string(_font, Vector2(44, y), "파티", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ThemeSetup.ACCENT)
 	for uid in _run.party:
 		y += 24.0
-		var m: Dictionary = GameState.meta.members[uid]
+		var m: Dictionary = GameState.member(uid)
 		var k := float(_run.hp[uid]) / maxf(1.0, float(_run.max_hp[uid]))
 		draw_string(_font, Vector2(44, y), m["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ThemeSetup.TEXT)
 		draw_rect(Rect2(Vector2(130, y - 11), Vector2(150, 10)), Color(0.15, 0.1, 0.1))

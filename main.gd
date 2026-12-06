@@ -8,6 +8,7 @@ const SCREENS := {
 	"reward": "res://map/reward_screen.gd",
 	"event": "res://map/event_screen.gd",
 	"message": "res://ui/message_screen.gd",
+	"companion": "res://map/companion_screen.gd",
 }
 
 ## 화면별 아래쪽 키 안내. {confirm} 등은 실제 키 이름으로 바뀐다. 전투는 battle_scene이 상황별로 바꾼다.
@@ -18,6 +19,7 @@ const HINTS := {
 	"reward": "←→ 고르기   {confirm} 결정   (마우스 클릭도 가능)",
 	"event": "↑↓ 고르기   {confirm} 결정",
 	"message": "{confirm} 계속",
+	"companion": "←→ 고르기   {confirm} 결정",
 }
 
 const ThemeSetup = preload("res://ui/theme_setup.gd")

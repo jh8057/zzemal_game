@@ -1,6 +1,6 @@
 extends Node3D
-## 바닥 표시: 현재 아군의 공격 사거리(금색 원)와 바라보는 방향, 지형(기둥·불씨 웅덩이),
-## 나를 노릴 수 있는 적의 위협 범위(붉은 원), 적 공격 예고 범위(차오르는 붉은 원판 → 다 차면 명중),
+## 바닥 표시: 주인공 평타 사거리(금색 원, 회피 시간엔 흐림)와 바라보는 방향, 지형(기둥·불씨 웅덩이),
+## 적 공격 예고(차오르는 붉은 원판 → 다 차면 그 안에 있는 아군이 맞음, 여러 개 동시),
 ## 방패병 엄호 구역(가장 가까운 적 기준, 방패병 뒤 푸른 부채꼴: 이 안의 아군은 방패병이 대신 막는다).
 ## flow: battle_flow (조회만 한다).
 
@@ -13,10 +13,7 @@ const COVER_LEN := 5.0
 var flow
 var _range_ring: MeshInstance3D
 var _arrow := Node3D.new()
-var _threat := {}
-var _tele: Array = []        # [{fill: MeshInstance3D, ring: MeshInstance3D}]
-var _tele_start := 0.0
-var _tele_ms := 1.0
+var _tele := {}              # id → {fill, ring, start, ms}
 var _cover := MeshInstance3D.new()
 var _cover_mesh := ImmediateMesh.new()
 
@@ -35,9 +32,11 @@ func setup(battle_flow) -> void:
 	m.albedo_color = Color(0.4, 0.7, 1.0, 0.16)
 	_cover.material_override = m
 	add_child(_cover)
-	EventBus.action_started.connect(_on_action_started)
-	EventBus.action_resolved.connect(func(_a, _s, _r): _clear_tele())
-	EventBus.turn_started.connect(func(_a, _p): _clear_tele())
+	EventBus.telegraph_started.connect(_on_telegraph)
+	EventBus.telegraph_ended.connect(_end_tele)
+	EventBus.battle_ended.connect(func(_v):
+		for id in _tele.keys():
+			_end_tele(id))
 
 
 func _build_terrain() -> void:
@@ -79,63 +78,44 @@ func _disc(r: float, color: Color) -> MeshInstance3D:
 	return mi
 
 
-## 적 공격 예고: 맞을 자리마다 원판이 차오른다(단일 = 대상 발밑, 주변 범위 = 시전자 둘레).
-func _on_action_started(actor, skill_id: String, targets: Array, windup_ms: float, _crits) -> void:
-	if actor.is_ally:
-		return
-	_clear_tele()
-	var s: Dictionary = flow.state.skill(skill_id)
-	if s.get("effect", "damage") != "damage":
-		return
-	var spots: Array = []
-	if s.has("area"):
-		spots.append([actor.pos, float(s["area"])])
-	else:
-		for t in targets:
-			spots.append([t.pos, 0.85 * t.scale])
-	for sp in spots:
-		var pos := Vector3(sp[0].x, 0.04, sp[0].y)
-		var fill := _disc(float(sp[1]), Color(0.95, 0.12, 0.08, 0.45))
-		fill.position = pos
-		fill.scale = Vector3(0.01, 1, 0.01)
-		var ring := Vfx.ground_ring(self, Color(1, 0.25, 0.15, 1.0), 0.06)
-		Vfx.set_ring_radius(ring, float(sp[1]), 0.06)
-		ring.position = pos
-		_tele.append({"fill": fill, "ring": ring})
-	_tele_start = flow.now_ms()
-	_tele_ms = maxf(windup_ms, 1.0)
+## 적 공격 예고: 정해진 자리에 원판이 예고 시간 동안 차오른다.
+func _on_telegraph(id: int, _actor, center: Vector2, radius: float, ms: float) -> void:
+	var pos := Vector3(center.x, 0.04, center.y)
+	var fill := _disc(radius, Color(0.95, 0.12, 0.08, 0.45))
+	fill.position = pos
+	fill.scale = Vector3(0.01, 1, 0.01)
+	var ring := Vfx.ground_ring(self, Color(1, 0.25, 0.15, 1.0), 0.06)
+	Vfx.set_ring_radius(ring, radius, 0.06)
+	ring.position = pos
+	_tele[id] = {"fill": fill, "ring": ring, "start": flow.now_ms(), "ms": maxf(ms, 1.0)}
 
 
-func _clear_tele() -> void:
-	for t in _tele:
-		t["fill"].queue_free()
-		t["ring"].queue_free()
-	_tele.clear()
+func _end_tele(id: int) -> void:
+	if not _tele.has(id):
+		return
+	_tele[id]["fill"].queue_free()
+	_tele[id]["ring"].queue_free()
+	_tele.erase(id)
 
 
 func _process(_delta: float) -> void:
-	var k := clampf((flow.now_ms() - _tele_start) / _tele_ms, 0.01, 1.0)
-	for t in _tele:
+	var now: float = flow.now_ms()
+	for id in _tele:
+		var t: Dictionary = _tele[id]
+		var k := clampf((now - float(t["start"])) / float(t["ms"]), 0.01, 1.0)
 		t["fill"].scale = Vector3(k, 1, k)
-	var a = flow.actor
-	var mine: bool = flow.my_turn() and a.is_alive()
-	_range_ring.visible = mine
-	_arrow.visible = mine
-	if mine:
+	var a = flow.hero
+	var show: bool = a != null and a.is_alive() and not flow.ended
+	_range_ring.visible = show
+	_arrow.visible = show
+	if show:
 		_range_ring.position = Vector3(a.pos.x, 0.03, a.pos.y)
 		Vfx.set_ring_radius(_range_ring, flow.attack_range(a), 0.05)
+		_range_ring.transparency = 0.0 if flow.can_attack() else 0.75
 		var f: Vector2 = a.facing
 		_arrow.position = Vector3(a.pos.x + f.x * 0.95, 0.06, a.pos.y + f.y * 0.95)
 		_arrow.rotation.y = atan2(-f.x, -f.y)
-	_draw_cover(mine)
-	for e in flow.state.enemies:
-		if not _threat.has(e):
-			_threat[e] = Vfx.ground_ring(self, Color(0.95, 0.2, 0.12, 0.35), 0.05)
-		var ring: MeshInstance3D = _threat[e]
-		ring.visible = mine and flow.threatens(e, a)
-		if ring.visible:
-			ring.position = Vector3(e.pos.x, 0.025, e.pos.y)
-			Vfx.set_ring_radius(ring, flow.threat_radius(e), 0.05)
+	_draw_cover(show)
 
 
 ## 가장 가까운 적 → 방패병 직선 뒤쪽 부채꼴(EnemyAI.covers와 같은 기하).
