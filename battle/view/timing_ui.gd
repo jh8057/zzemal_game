@@ -3,6 +3,7 @@ extends Control
 ## locate: Callable(unit) -> Vector2 (유닛 머리 위 화면 좌표). battle_scene이 넣어 준다.
 
 const ThemeSetup = preload("res://ui/theme_setup.gd")
+const KeyHelp = preload("res://ui/key_help.gd")
 
 enum Mode { NONE, ATTACK, PARRY }
 
@@ -35,8 +36,6 @@ func _ready() -> void:
 	EventBus.action_resolved.connect(_on_resolved)
 	EventBus.parry_input.connect(_on_parry_input)
 	EventBus.enemy_waited.connect(func(a): _float_text(a, "대기", Color(0.7, 0.7, 0.7)))
-	EventBus.target_selection_started.connect(func(_a, _s, _t): _set_hint("[방향키] 대상 선택   [confirm] 결정   [cancel] 뒤로"))
-	EventBus.action_menu_requested.connect(func(_a, _o): _set_hint(""))
 	EventBus.battle_ended.connect(_on_battle_ended)
 
 
@@ -66,14 +65,14 @@ func _end() -> void:
 
 
 func _on_attack_started(_actor, _targets, bar_ms: int, target_ms: int, windows: Dictionary) -> void:
-	_begin(Mode.ATTACK, bar_ms, target_ms, windows, "[confirm] 표시가 금색 구간에 닿을 때")
+	_begin(Mode.ATTACK, bar_ms, target_ms, windows, KeyHelp.fill("{confirm} 흰 표시가 금색 구간에 닿을 때!"))
 
 
 func _on_telegraph(actor, targets: Array, skill_name: String, telegraph_ms: int, windows: Dictionary) -> void:
 	_ring_unit = targets[0] if targets.size() == 1 else actor
 	var who: String = "전체" if targets.size() > 1 else targets[0].name
 	_begin(Mode.PARRY, telegraph_ms + float(windows.get("good", 0)), telegraph_ms, windows,
-		"%s의 %s → %s   [parry] 고리가 닫힐 때" % [actor.name, skill_name, who])
+		KeyHelp.fill("%s의 %s → %s   {parry} 고리가 닫힐 때!") % [actor.name, skill_name, who])
 
 
 func _on_resolved(actor, _skill_id: String, judge: String, results: Array) -> void:

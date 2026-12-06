@@ -10,13 +10,25 @@ const SCREENS := {
 	"message": "res://ui/message_screen.gd",
 }
 
+## 화면별 아래쪽 키 안내. {confirm} 등은 실제 키 이름으로 바뀐다. 전투는 battle_scene이 상황별로 바꾼다.
+const HINTS := {
+	"hub": "↑↓ 메뉴 이동   {confirm} 결정   {cancel} 뒤로",
+	"map": "방향키 다음 길 고르기   {confirm} 출발   (마우스 클릭도 가능)",
+	"battle": "",
+	"reward": "↑↓ 고르기   {confirm} 결정",
+	"event": "↑↓ 고르기   {confirm} 결정",
+	"message": "{confirm} 계속",
+}
+
 const ThemeSetup = preload("res://ui/theme_setup.gd")
+const KeyHelp = preload("res://ui/key_help.gd")
 
 var _current: Node
 
 
 func _ready() -> void:
 	ThemeSetup.apply(get_tree().root)
+	add_child(KeyHelp.new())
 	EventBus.screen_requested.connect(_on_screen_requested)
 	GameState.boot.call_deferred()
 
@@ -33,5 +45,6 @@ func _swap(screen: String, params: Dictionary) -> void:
 	node.name = screen.capitalize()
 	if node.has_method("setup"):
 		node.setup(params)
+	EventBus.key_hint_changed.emit(HINTS.get(screen, ""))
 	add_child(node)
 	_current = node

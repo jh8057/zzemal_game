@@ -61,7 +61,7 @@ func _refresh_info() -> void:
 	for rid in GameState.meta.relics:
 		relic_names.append(DataDB.table("relics")[rid]["name"])
 	lines.append("유물  " + (", ".join(relic_names) if not relic_names.is_empty() else "없음"))
-	lines.append("골드 %d     [↑↓] 경로 선택   [confirm] 진입" % GameState.meta.gold)
+	lines.append("골드 %d" % GameState.meta.gold)
 	if not _choices.is_empty():
 		var t: String = _run.node(_choices[_sel])["type"]
 		lines.append("선택: %s" % {"battle": "전투", "elite": "정예 전투 (유물 확정)", "event": "이벤트", "rest": "휴식 (HP 회복)", "treasure": "보물", "boss": "보스: 텅 빈 왕"}[t])

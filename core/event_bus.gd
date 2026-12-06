@@ -30,3 +30,7 @@ signal battle_ended(victory: bool)
 # UI 공통 (효과음용)
 signal ui_moved
 signal ui_confirmed
+
+# 조작 안내
+signal key_hint_changed(text: String)
+signal help_requested

@@ -25,6 +25,8 @@ func _ready() -> void:
 	_build_ui()
 	EventBus.meta_changed.connect(refresh)
 	refresh()
+	if GameState.meta.runs == 0:
+		EventBus.help_requested.emit.call_deferred()
 
 
 func _build_ui() -> void:
@@ -75,6 +77,7 @@ func refresh() -> void:
 		{"id": "shop", "label": "장비 상점"},
 		{"id": "equip", "label": "장비 장착"},
 		{"id": "graveyard", "label": "묘지 · 기록"},
+		{"id": "help", "label": "조작법", "desc": "키 설명과 전투 진행 방법."},
 		{"id": "new_game", "label": "처음부터 다시"},
 	], true)
 	_place_models()
@@ -83,6 +86,9 @@ func refresh() -> void:
 func _on_main_chosen(id, _i: int) -> void:
 	if id == "depart":
 		GameState.depart()
+		return
+	if id == "help":
+		EventBus.help_requested.emit()
 		return
 	_panels.open(id)
 

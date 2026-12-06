@@ -42,6 +42,16 @@ func _ready() -> void:
 	add_child(flow)
 	flow.setup(state)
 	flow.start.call_deferred()
+	_connect_hints()
+
+
+## 아래쪽 키 안내 줄을 전투 상황에 맞게 바꾼다.
+func _connect_hints() -> void:
+	EventBus.action_menu_requested.connect(func(_a, _o): EventBus.key_hint_changed.emit("↑↓ 스킬 고르기   {confirm} 결정   (회색 = 지금 못 쓰는 스킬)"))
+	EventBus.target_selection_started.connect(func(_a, _s, _t): EventBus.key_hint_changed.emit("방향키 대상 고르기   {confirm} 결정   {cancel} 스킬 다시 고르기"))
+	EventBus.turn_started.connect(func(_a, _p): EventBus.key_hint_changed.emit(""))
+	EventBus.attack_timing_started.connect(func(_a, _t, _b, _m, _w): EventBus.key_hint_changed.emit(""))
+	EventBus.battle_ended.connect(func(_v): EventBus.key_hint_changed.emit(""))
 
 
 ## 슬롯 1(앞열)이 가운데에 가깝다. 아군 왼쪽, 적 오른쪽.
@@ -83,8 +93,9 @@ func _build_hud(state) -> void:
 	var bottom := MarginContainer.new()
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	for side in ["left", "right", "bottom"]:
+	for side in ["left", "right"]:
 		bottom.add_theme_constant_override("margin_" + side, 18)
+	bottom.add_theme_constant_override("margin_bottom", 34)
 	root.add_child(bottom)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
@@ -102,8 +113,6 @@ func _build_hud(state) -> void:
 	right.alignment = BoxContainer.ALIGNMENT_END
 	row.add_child(right)
 	right.add_child(_cards(state.enemies))
-	var keys := ThemeSetup.label("confirm: Space/Z · parry: X/Shift · cancel: Esc · 이동: 방향키", 13, Color(1, 1, 1, 0.4))
-	left.add_child(keys)
 
 	var timing = TimingUI.new()
 	timing.locate = screen_pos

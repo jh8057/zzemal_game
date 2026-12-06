@@ -6,6 +6,7 @@ const ACTIONS := {
 	"confirm": {"keys": [KEY_SPACE, KEY_Z, KEY_ENTER], "joy": [JOY_BUTTON_A]},
 	"parry": {"keys": [KEY_X, KEY_SHIFT], "joy": [JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_X]},
 	"cancel": {"keys": [KEY_ESCAPE, KEY_BACKSPACE], "joy": [JOY_BUTTON_B]},
+	"help": {"keys": [KEY_F1, KEY_H], "joy": [JOY_BUTTON_BACK]},
 }
 
 
