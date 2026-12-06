@@ -51,8 +51,21 @@ func hire(class_id: String, member_name: String, cost: int) -> String:
 	return add_member(class_id, member_name)
 
 
+## 고용·합류 가능한 직업(주인공·숨긴 직업 제외).
+static func hireable(units: Dictionary) -> Array:
+	return units.keys().filter(func(k): return k != "hero" and not units[k].get("hidden", false))
+
+
+## 숨긴 직업 동료는 출정에서 빼고, 인원을 max_party로 자른다(예전 저장 파일 대응).
+func sanitize_party(units: Dictionary, max_party: int) -> void:
+	party = party.filter(func(uid): return members.has(uid) and not units.get(members[uid]["class_id"], {}).get("hidden", false))
+	if not HERO_UID in party:
+		party.push_front(HERO_UID)
+	party = party.slice(0, max_party)
+
+
 func roll_candidates(rng: RandomNumberGenerator, units: Dictionary, names: Array, count: int) -> Array:
-	var classes: Array = units.keys().filter(func(k): return k != "hero")
+	var classes: Array = hireable(units)
 	var out: Array = []
 	for i in count:
 		var cls: String = classes[rng.randi() % classes.size()]

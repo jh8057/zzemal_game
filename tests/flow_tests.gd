@@ -37,14 +37,14 @@ func _run() -> void:
 	gs.choose_node(gs.run.next_choices()[0])
 	check(_screens.back() == "battle", "첫 노드는 전투")
 	var b: Dictionary = gs.build_battle("battle")
-	check(b["allies"].size() == 3, "아군 3명 생성")
+	check(b["allies"].size() == 2, "아군 2명 생성")
 	for u in b["allies"]:
 		u.hp = 0
 	bus.battle_ended.emit(false)
 	await create_timer(2.0).timeout
 	check(gs.run == null, "전멸 후 런 종료")
 	check(meta.relics.is_empty(), "전멸 시 유물 상실")
-	check(meta.graveyard.size() == 2, "동료 2명 묘지행 (실제 %d)" % meta.graveyard.size())
+	check(meta.graveyard.size() == 1, "동료 1명 묘지행 (실제 %d)" % meta.graveyard.size())
 	check(meta.members.has("hero") and meta.party == ["hero"], "주인공만 남음")
 	check("rusty_blade" in meta.inventory and meta.gold == gold_before, "장비·골드 유지")
 	check(_screens.back() == "message", "전멸 메시지")

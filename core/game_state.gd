@@ -40,6 +40,7 @@ func goto(screen: String, params: Dictionary = {}) -> void:
 func boot() -> void:
 	var data := SaveSystem.load_meta(save_path)
 	meta = MetaState.from_dict(data) if not data.is_empty() else MetaState.new_game(cfg("hub"), DataDB.table("units"), rng)
+	meta.sanitize_party(DataDB.table("units"), int(cfg("hub").get("max_party", 2)))
 	save_game()
 	_intro_or_hub(data.is_empty())
 
@@ -195,7 +196,7 @@ func _event_join() -> String:
 	if run.party.size() >= int(cfg("hub").get("max_party", 3)):
 		meta.gold += 25
 		return "자리가 없어 사례금만 받았다. 골드 +25"
-	var classes: Array = DataDB.table("units").keys().filter(func(k): return k != "hero")
+	var classes: Array = MetaState.hireable(DataDB.table("units"))
 	var class_id: String = classes[rng.randi() % classes.size()]
 	var names: Array = cfg("hub").get("names", ["이름 없는 자"])
 	var uid: String = meta.add_member(class_id, names[rng.randi() % names.size()])

@@ -127,11 +127,10 @@
   "hub": {
     "start_gold": 120,
     "start_party": [
-      "shieldbearer",
-      "priest"
+      "shieldbearer"
     ],
     "hire_candidates": 3,
-    "max_party": 3,
+    "max_party": 2,
     "names": [
       "에린",
       "브람",

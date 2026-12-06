@@ -56,25 +56,23 @@ func _draw() -> void:
 			draw_string_outline(_font, pos, tag, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color.BLACK)
 			var col := ThemeSetup.ACCENT if u == _actor else Color(1, 0.55, 0.35)
 			if form != "" and u != _actor:
-				col = Color(1, 0.35, 0.3) if form.contains("노출") else Color(0.55, 0.8, 1)
+				col = Color(0.55, 0.8, 1)
 			draw_string(_font, pos, tag, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
 
-## 아군 진형 표시: 후열(안전) / 엄호(방패병 뒤) / 사제 노출.
+## 아군 진형 표시: 후열(안전) / 엄호(방패병 뒤).
 func _formation_tag(u) -> String:
 	if not u.is_ally or u.role == "tank":
 		return ""
 	var words: Array = []
 	if _covered_from_all(u):
 		words.append("엄호")
-	elif u.role == "healer":
-		words.append("노출!")
 	if Formation.backline_safe(state, u):
 		words.append("후열")
 	return " ".join(words)
 
 
-## 살아 있는 모든 적에게서 탱커 뒤에 가려져 있는가(아니면 적이 힐러를 먼저 노린다).
+## 살아 있는 모든 적에게서 방패병 뒤에 가려져 있는가(방패 막기 구역).
 func _covered_from_all(healer) -> bool:
 	for e in state.enemies:
 		if e.is_alive() and not EnemyAI.is_covered(e, healer, state):

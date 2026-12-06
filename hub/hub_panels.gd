@@ -69,8 +69,11 @@ func _class_line(class_id: String) -> String:
 func party() -> void:
 	var meta = _meta()
 	var items: Array = []
+	var units: Dictionary = DataDB.table("units")
 	for uid in [MetaState.HERO_UID] + meta.companions():
 		var m: Dictionary = meta.members[uid]
+		if units.get(m["class_id"], {}).get("hidden", false):
+			continue
 		var pos: int = meta.party.find(uid)
 		var tag := "[%d번] " % (pos + 1) if pos >= 0 else "[대기] "
 		items.append({"id": uid, "label": tag + m["name"], "desc": _class_line(m["class_id"])})
@@ -143,8 +146,11 @@ func _on_shop_buy(id, _j) -> void:
 func equip_members() -> void:
 	var meta = _meta()
 	var items: Array = []
+	var units: Dictionary = DataDB.table("units")
 	for uid in [MetaState.HERO_UID] + meta.companions():
 		var m: Dictionary = meta.members[uid]
+		if units.get(m["class_id"], {}).get("hidden", false):
+			continue
 		var eq: Array = []
 		for s in MetaState.EQUIP_SLOTS:
 			if m["equip"].get(s, "") != "":

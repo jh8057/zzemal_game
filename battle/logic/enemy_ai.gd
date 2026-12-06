@@ -1,6 +1,6 @@
 extends RefCounted
-## 적 AI(단순 규칙). 노릴 대상: 도발 중인 아군 > 탱커에게 가려지지 않은 힐러 > 가장 가까운 아군.
-## 가려짐: 적 → 힐러 일직선(폭 COVER_WIDTH) 위, 힐러보다 앞에 살아 있는 탱커가 있으면 힐러를 노리지 못한다.
+## 적 AI(단순 규칙). 노릴 대상: 도발 중인 아군 > 가장 가까운 아군.
+## 가려짐(is_covered/covers): 적 → 대상 일직선(폭 COVER_WIDTH) 위, 대상보다 앞에 탱커가 있음. 방패 막기(formation.gd)에 쓴다.
 ## ai 종류: melee = 스킬이 닿을 때까지 다가감 / kite = 아군이 keep_away 안이면 물러난 뒤 쏨 /
 ##          skirmish = 다가가 치고 retreat_dist만큼 물러남(물러나기는 flow가 처리).
 ## 소환 스킬은 쓸 수 있으면 우선(자리에서 시전).
@@ -40,17 +40,14 @@ static func plan(actor, state, rng: RandomNumberGenerator) -> Dictionary:
 
 static func _pick_target(actor, state):
 	var best = null
-	var healer = null
 	for u in state.opponents_of(actor):
 		if not u.is_alive():
 			continue
 		if u.statuses.get("taunt", false):
 			return u
-		if u.role == "healer" and not is_covered(actor, u, state):
-			healer = u
 		if best == null or u.pos.distance_to(actor.pos) < best.pos.distance_to(actor.pos):
 			best = u
-	return healer if healer != null else best
+	return best
 
 
 ## target이 actor 시점에서 탱커 뒤에 숨어 있는가.

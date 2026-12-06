@@ -364,10 +364,9 @@ func test_healer_targeting() -> void:
 	hero.pos = Vector2(2, 2)
 	priest.pos = Vector2(-3, -2)
 	shield.pos = Vector2(-2, 2.5)
-	check(EnemyAI.plan(g, st, _rng())["target"] == priest, "가려지지 않은 사제를 먼저 노림")
+	check(EnemyAI.plan(g, st, _rng())["target"] == hero, "사제 우선 없음: 가장 가까운 아군을 노림")
 	shield.pos = Vector2(0.5, -0.9)
 	check(EnemyAI.is_covered(g, priest, st), "적-사제 일직선 위 방패병 = 엄호")
-	check(EnemyAI.plan(g, st, _rng())["target"] == hero, "엄호되면 가장 가까운 아군")
 	shield.statuses["taunt"] = true
 	check(EnemyAI.plan(g, st, _rng())["target"] == shield, "도발이 가장 우선")
 	shield.statuses.erase("taunt")
@@ -517,7 +516,14 @@ func test_run() -> void:
 
 func test_meta_and_save() -> void:
 	var meta = MetaState.new_game(D["config"]["hub"], D["units"], _rng())
-	check(meta.party.size() == 3 and meta.party[0] == "hero", "시작 파티 3명")
+	check(meta.party.size() == 2 and meta.party[0] == "hero", "시작 파티 2명")
+	check(not "priest" in MetaState.hireable(D["units"]) and "archer" in MetaState.hireable(D["units"]), "사제는 고용 후보에서 빠짐")
+	var old = MetaState.new_game(D["config"]["hub"], D["units"], _rng())
+	var p_uid: String = old.add_member("priest", "옛 사제")
+	var a_uid: String = old.add_member("archer", "궁수")
+	old.party = ["hero", p_uid, a_uid]
+	old.sanitize_party(D["units"], 2)
+	check(old.party == ["hero", a_uid], "예전 저장: 사제 제외·2명으로 자름 (%s)" % [old.party])
 	check(meta.buy("rusty_blade", 30) and meta.gold == 90, "구매")
 	check(meta.equip("hero", "rusty_blade", D["items"]) and meta.inventory.is_empty(), "장착")
 	var uid: String = meta.party[1]
