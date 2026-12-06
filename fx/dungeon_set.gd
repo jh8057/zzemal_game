@@ -36,12 +36,14 @@ static func environment(fog_color: Color, fog_density: float) -> WorldEnvironmen
 	return we
 
 
-static func build_battle(root: Node3D) -> Camera3D:
-	root.add_child(environment(Color(0.35, 0.36, 0.45), 0.03))
-	_moon(root, 0.85)
+## light: 등불 밝기("bright"/"dim"/"dark"). 어두울수록 달빛·횃불이 약하다.
+static func build_battle(root: Node3D, light: String = "dim") -> Camera3D:
+	var k: float = {"bright": 1.15, "dim": 1.0, "dark": 0.55}.get(light, 1.0)
+	root.add_child(environment(Color(0.35, 0.36, 0.45), 0.03 if light != "dark" else 0.05))
+	_moon(root, 0.85 * k)
 	_floor(root, 22, 18)
 	for x in [-5.0, 0.0, 5.0]:
-		_light(root, Vector3(x, 3.2, 1.2), Color(0.95, 0.6, 0.35), 1.1, 7.5)
+		_light(root, Vector3(x, 3.2, 1.2), Color(0.95, 0.6, 0.35), 1.1 * k, 7.5)
 	for x in [-8.5, -4.2, 0.0, 4.2, 8.5]:
 		_pillar(root, Vector3(x, 0, -4.8), x == -4.2 or x == 4.2)
 	for x in [-8.6, 8.6]:

@@ -13,9 +13,9 @@ const SCREENS := {
 ## 화면별 아래쪽 키 안내. {confirm} 등은 실제 키 이름으로 바뀐다. 전투는 battle_scene이 상황별로 바꾼다.
 const HINTS := {
 	"hub": "↑↓ 메뉴 이동   {confirm} 결정   {cancel} 뒤로",
-	"map": "방향키 다음 길 고르기   {confirm} 출발   (마우스 클릭도 가능)",
+	"map": "방향키 갈 방 고르기   {confirm} 이동 (되돌아가기 가능)   마우스 클릭도 가능",
 	"battle": "",
-	"reward": "↑↓ 고르기   {confirm} 결정",
+	"reward": "←→ 고르기   {confirm} 결정   (마우스 클릭도 가능)",
 	"event": "↑↓ 고르기   {confirm} 결정",
 	"message": "{confirm} 계속",
 }

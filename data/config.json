@@ -44,8 +44,8 @@
     ]
   },
   "scaling": {
-    "hp_per_row": 0.07,
-    "atk_per_row": 0.05,
+    "hp_per_row": 0.1,
+    "atk_per_row": 0.07,
     "curse_atk": 0.15
   },
   "arena": {
@@ -80,17 +80,19 @@
     "battle_end_pause_ms": 1400
   },
   "map": {
-    "depth": 10,
-    "width_min": 2,
-    "width_max": 3,
+    "cols": 7,
+    "rows": 4,
+    "loop_chance": 0.22,
     "weights": {
-      "battle": 48,
-      "elite": 10,
-      "event": 18,
-      "rest": 10,
-      "treasure": 14
+      "battle": 46,
+      "elite": 9,
+      "event": 17,
+      "rest": 7,
+      "treasure": 13,
+      "shrine": 3
     },
-    "elite_min_depth": 3
+    "elite_min_depth": 2,
+    "normal2_from": 3
   },
   "rewards": {
     "gold": {
@@ -150,5 +152,23 @@
   },
   "audio": {
     "enabled": false
+  },
+  "lantern": {
+    "max_oil": 12,
+    "bright_ratio": 0.6,
+    "dark_damage": 5,
+    "shrine_oil": 6,
+    "rest_oil": 3,
+    "effects": {
+      "bright": {
+        "weak_window_pct": 0.25
+      },
+      "dim": {},
+      "dark": {
+        "weak_window_pct": -0.3,
+        "turn_time_s": -0.5,
+        "enemy_atk_pct": 0.15
+      }
+    }
   }
 }

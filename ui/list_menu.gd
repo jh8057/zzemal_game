@@ -47,13 +47,15 @@ func _render() -> void:
 	for i in _items.size():
 		var it: Dictionary = _items[i]
 		var selected := i == _index and active
-		var l := ThemeSetup.label(("▶ " if selected else "   ") + str(it.get("label", "")), 18,
-			ThemeSetup.ACCENT if selected else ThemeSetup.TEXT)
+		var row := PanelContainer.new()
+		row.add_theme_stylebox_override("panel", ThemeSetup.row_style(selected))
+		var l := ThemeSetup.label(str(it.get("label", "")), 18, ThemeSetup.ACCENT if selected else ThemeSetup.TEXT)
+		row.add_child(l)
 		if it.get("disabled", false):
-			l.modulate = Color(1, 1, 1, 0.35)
-		l.mouse_filter = Control.MOUSE_FILTER_STOP
-		l.gui_input.connect(_on_row_input.bind(i))
-		_rows.add_child(l)
+			row.modulate = Color(1, 1, 1, 0.35)
+		row.mouse_filter = Control.MOUSE_FILTER_STOP
+		row.gui_input.connect(_on_row_input.bind(i))
+		_rows.add_child(row)
 	var d := ""
 	if _index < _items.size():
 		d = str(_items[_index].get("desc", ""))

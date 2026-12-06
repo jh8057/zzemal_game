@@ -76,40 +76,64 @@ func _build_overlay(root: Control) -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(760, 0)
+	panel.custom_minimum_size = Vector2(1000, 0)
 	center.add_child(panel)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
-	panel.add_child(col)
-	col.add_child(ThemeSetup.label("조작법", 26, ThemeSetup.ACCENT))
-	_section(col, "메뉴", [
-		fill("고르기 : 방향키   결정 : {confirm}   뒤로 : {cancel}   (마우스 클릭도 가능)"),
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 8)
+	panel.add_child(outer)
+	outer.add_child(ThemeSetup.label("조작법", 26, ThemeSetup.ACCENT))
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 28)
+	outer.add_child(cols)
+	var left := _column(cols, 340)
+	var right := _column(cols, 600)
+	_section(left, "메뉴", [
+		fill("고르기 : 방향키   결정 : {confirm}"),
+		fill("뒤로 : {cancel}   (마우스 클릭도 가능)"),
 	])
-	_section(col, "전투", [
-		"이동 : W A S D (또는 방향키, 패드 왼쪽 스틱)",
-		fill("기본 공격 : {confirm}   스킬 : {skill_1}   추가 스킬 : {skill_2}   턴 넘기기 : {end_turn}"),
-		fill("회피(적 차례) : {dodge}"),
+	_section(left, "전투 키", [
+		"이동 : W A S D (방향키, 패드 스틱)",
+		fill("기본 공격 : {confirm}"),
+		fill("스킬 : {skill_1}   추가 스킬 : {skill_2}"),
+		fill("턴 넘기기 : {end_turn}   회피 : {dodge}"),
 	])
-	_section(col, "전투 진행", [
-		"1. 내 차례: 처음 움직이는 순간부터 제한 시간이 흐른다. 적은 그동안 멈춰 있다.",
-		"2. 한 차례에 공격 또는 스킬 1번 + 추가 스킬(돌진·질풍 걸음·도약 후퇴 등) 1번.",
-		"3. 금색 원 = 내 사거리. 원 안의 적이 옅게 깜빡이면 곧, 밝게 반짝이면 지금 → 공격하면 치명타.",
-		"4. 적의 등 뒤에서 치면 배후 공격(피해 증가). 칼이 닿기 전에 시간이 끝나면 공격 무산.",
+	_section(left, "등불 탐색 (맵)", [
+		"방향키로 이어진 방을 고른다. 지나온 방으로 되돌아갈 수 있다.",
+		"이동마다 등불 기름 -1. 기름이 많으면 2칸 앞까지 보이고 전투에서 약점이 오래 열린다.",
+		"기름 0 = 어둠: 이동마다 파티 피해, 전투 시간·약점이 줄고 적이 강해진다.",
+		"등불 제단·모닥불에서 기름을 채운다.",
+	])
+	_section(right, "전투 진행", [
+		"1. 처음 움직이는 순간부터 제한 시간이 흐른다. 적은 그동안 멈춰 있다.",
+		"2. 한 차례에 공격·스킬 1번 + 추가 스킬(돌진·질풍 걸음·도약 후퇴 등) 1번.",
+		"3. 금색 원 = 내 사거리. 원 안의 적이 옅게 깜빡이면 곧, 밝게 반짝이면 지금 → 치명타.",
+		"4. 적의 등 뒤를 치면 배후 공격. 칼이 닿기 전에 시간이 끝나면 공격 무산.",
 		"5. 붉은 원 = 지금 자리를 노릴 수 있는 적의 범위. 머리 위 '사정권!'.",
 		"6. 적 차례: 맞을 자리에 붉은 원판이 차오른다. 가득 차기 직전에 회피 키.",
-		"7. 연계: 방패 치기로 약점을 맞히면 비틀거림(계속 약점), 궁수 표식(+30%), 사제 축복(확정 치명타).",
-		"8. 지형: 기둥은 지나갈 수 없고, 불씨 웅덩이에서 차례를 끝내면 피해.",
-		"   적은 사제를 먼저 노린다. 적과 사제 사이 일직선에 방패병이 서면 가릴 수 있다(사제 머리 위 '엄호됨').",
-		"9. 마우스를 유닛 위에 올리면 정보가 보인다. 거점의 '스킬 편성'에서 Q·E 스킬을 바꾼다.",
+		"7. 연계: 방패 치기 약점 명중 → 비틀거림, 궁수 표식(+30%), 사제 축복(확정 치명타).",
+		"8. 기둥은 지나갈 수 없고, 불씨 웅덩이에서 차례를 끝내면 피해.",
+		"9. 적은 사제를 먼저 노린다. 적과 사제 사이 일직선에 방패병이 서면 가린다('엄호됨').",
+		"10. 유닛 위에 마우스를 올리면 정보. 거점 '스킬 편성'에서 Q·E를 바꾼다.",
 	])
-	col.add_child(ThemeSetup.label(fill("{confirm} · {cancel} · {help} 로 닫기"), 15, Color(1, 1, 1, 0.5)))
+	outer.add_child(ThemeSetup.label(fill("{confirm} · {cancel} · {help} 로 닫기"), 15, Color(1, 1, 1, 0.5)))
+
+
+func _column(parent: Control, width: float) -> VBoxContainer:
+	var c := VBoxContainer.new()
+	c.custom_minimum_size = Vector2(width, 0)
+	c.add_theme_constant_override("separation", 6)
+	parent.add_child(c)
+	return c
 
 
 func _section(col: VBoxContainer, title: String, lines: Array) -> void:
 	var t := ThemeSetup.label(title, 19, ThemeSetup.ACCENT)
 	col.add_child(t)
 	for line in lines:
-		col.add_child(ThemeSetup.label(line, 16))
+		var l := ThemeSetup.label(line, 16)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(col.custom_minimum_size.x, 0)
+		col.add_child(l)
 
 
 ## 창이 열려 있는 동안 다른 입력은 막는다.

@@ -19,6 +19,7 @@ var _kind := "battle"
 var _camera: Camera3D
 var _views := {}
 var _flow
+var _light := "dim"
 
 
 func setup(params: Dictionary) -> void:
@@ -26,8 +27,9 @@ func setup(params: Dictionary) -> void:
 
 
 func _ready() -> void:
-	_camera = DungeonSet.build_battle(self)
 	var data := GameState.build_battle(_kind)
+	_light = String(data.get("light", "dim"))
+	_camera = DungeonSet.build_battle(self, _light)
 	var state = BattleState.new(data["allies"], data["enemies"], DataDB.table("skills"), DataDB.config(), data["mods"])
 	_flow = BattleFlow.new()
 	_flow.name = "BattleFlow"
@@ -94,6 +96,11 @@ func _build_hud(state) -> void:
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		top.add_child(t)
 	top.add_child(TimelineBar.new())
+	var light_txt: String = {"bright": "등불 밝음 · 약점이 오래 열린다", "dark": "어둠 속 전투 · 차례 시간 감소 · 약점이 짧다 · 적 공격 강화"}.get(_light, "")
+	if light_txt != "":
+		var lt := ThemeSetup.label(light_txt, 14, Color(1, 0.85, 0.5) if _light == "bright" else Color(1, 0.45, 0.35))
+		lt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		top.add_child(lt)
 
 	var bottom := CenterContainer.new()
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)

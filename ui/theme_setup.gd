@@ -25,7 +25,8 @@ static func panel_style(bg: Color = PANEL_BG, border: Color = PANEL_BORDER) -> S
 	sb.bg_color = bg
 	sb.border_color = border
 	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(2)
+	sb.border_width_top = 2
+	sb.set_corner_radius_all(4)
 	sb.set_content_margin_all(12)
 	sb.shadow_color = Color(0, 0, 0, 0.5)
 	sb.shadow_size = 6
@@ -38,3 +39,31 @@ static func label(text: String, size: int = 18, color: Color = TEXT) -> Label:
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	return l
+
+
+## 선택 줄 배경. selected면 금빛 띠 + 왼쪽 굵은 선.
+static func row_style(selected: bool) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.95, 0.65, 0.3, 0.14) if selected else Color(0, 0, 0, 0)
+	sb.border_color = ACCENT
+	sb.border_width_left = 3 if selected else 0
+	sb.set_corner_radius_all(3)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	return sb
+
+
+## 제목 아래 장식선: ── ◆ ──
+static func ornament(width: float = 260.0) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(width, 14)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func():
+		var mid := Vector2(c.size.x / 2, 7)
+		var line := Color(PANEL_BORDER, 0.8)
+		c.draw_line(mid - Vector2(width / 2, 0), mid - Vector2(12, 0), line, 1.0)
+		c.draw_line(mid + Vector2(12, 0), mid + Vector2(width / 2, 0), line, 1.0)
+		c.draw_colored_polygon(PackedVector2Array([mid + Vector2(0, -6), mid + Vector2(6, 0), mid + Vector2(0, 6), mid + Vector2(-6, 0)]), ACCENT))
+	return c

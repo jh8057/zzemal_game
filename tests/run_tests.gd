@@ -41,6 +41,7 @@ func _init() -> void:
 	test_summon_and_loadout()
 	test_healer_targeting()
 	test_map()
+	test_lantern()
 	test_run()
 	test_meta_and_save()
 	test_data_refs()
@@ -372,26 +373,53 @@ func test_map() -> void:
 	var cfg: Dictionary = D["config"]["map"]
 	for s in 20:
 		var m := MapGenerator.generate(cfg, _rng(s))
-		var rows: Array = m["rows"]
-		check(rows.size() == int(cfg["depth"]) + 1, "열 수")
-		check(m["nodes"][rows[-1][0]]["type"] == "boss", "마지막은 보스")
+		var nodes: Dictionary = m["nodes"]
+		check(nodes.size() == int(cfg["cols"]) * int(cfg["rows"]) + 1, "방 수 = 격자 + 보스")
+		check(nodes["boss"]["type"] == "boss" and not nodes["boss"]["next"].is_empty(), "보스 방이 이어짐")
+		check(nodes[m["start"]]["type"] == "battle" and int(nodes[m["start"]]["col"]) == 0, "시작 방은 왼쪽 열 전투")
 		var ok := true
-		for r in rows.size() - 1:
-			var incoming := {}
-			for id in rows[r]:
-				if m["nodes"][id]["next"].is_empty():
-					ok = false
-				for n in m["nodes"][id]["next"]:
-					incoming[n] = true
-			for id in rows[r + 1]:
-				if not incoming.has(id):
-					ok = false
-		check(ok, "모든 노드가 연결됨 (seed %d)" % s)
+		var two_way := true
+		for id in nodes:
+			if MapGenerator.distance(nodes, m["start"], id) < 0:
+				ok = false
+			for n in nodes[id]["next"]:
+				if not id in nodes[n]["next"]:
+					two_way = false
+		check(ok, "모든 방에 갈 수 있음 (seed %d)" % s)
+		check(two_way, "복도는 양방향 (seed %d)" % s)
+		check(nodes.values().filter(func(n): return n["type"] == "shrine").size() >= 1, "등불 제단 1개 이상")
+		var gate_rest := false
+		for g in nodes["boss"]["next"]:
+			gate_rest = gate_rest or nodes[g]["type"] == "rest"
+		check(gate_rest, "보스 앞 모닥불")
+
+
+func test_lantern() -> void:
+	var lantern: Dictionary = D["config"]["lantern"]
+	var m := MapGenerator.generate(D["config"]["map"], _rng(5))
+	var run = DungeonRun.new(m, ["hero"], {"hero": 100}, lantern)
+	check(run.oil == int(lantern["max_oil"]) and run.light() == "bright", "처음엔 기름 가득·밝음")
+	check(run.next_choices() == [m["start"]], "입구 → 시작 방")
+	var r: Dictionary = run.move_to(m["start"])
+	check(r["fresh"] and run.oil == int(lantern["max_oil"]), "입장은 기름을 쓰지 않음")
+	check(run.revealed.size() > 2, "밝으면 주변 방이 보임")
+	var nxt: String = run.next_choices()[0]
+	run.move_to(nxt)
+	check(run.oil == int(lantern["max_oil"]) - 1, "이동마다 기름 -1")
+	var back: Dictionary = run.move_to(m["start"])
+	check(not back["fresh"], "되돌아가기: 다시 들른 방은 빈 방")
+	run.oil = 0
+	check(run.light() == "dark" and run.light_radius() == 0, "기름 0 → 어둠")
+	var dark: Dictionary = run.move_to(nxt)
+	check(int(dark["dark_damage"]) > 0 and int(run.hp["hero"]) == 100 - int(lantern["dark_damage"]), "어둠 속 이동 → 파티 피해")
+	check(float(run.light_mods().get("turn_time_s", 0)) < 0, "어둠 → 전투 차례 시간 감소")
+	run.add_oil(99)
+	check(run.oil == run.max_oil and run.light_mods().get("weak_window_pct", 0) > 0, "기름 상한·밝음 → 약점 창 증가")
 
 
 func test_run() -> void:
 	var m := MapGenerator.generate(D["config"]["map"], _rng(3))
-	var run = DungeonRun.new(m, ["hero", "m1", "m2"], {"hero": 100, "m1": 80, "m2": 60})
+	var run = DungeonRun.new(m, ["hero", "m1", "m2"], {"hero": 100, "m1": 80, "m2": 60}, D["config"]["lantern"])
 	var first: String = run.next_choices()[0]
 	run.move_to(first)
 	check(run.current == first and not run.next_choices().is_empty(), "노드 이동")

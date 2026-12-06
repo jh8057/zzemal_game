@@ -47,6 +47,7 @@ func _build_ui() -> void:
 	left.add_theme_constant_override("separation", 12)
 	row.add_child(left)
 	left.add_child(ThemeSetup.label("거점 · 꺼지지 않는 화톳불", 26, ThemeSetup.ACCENT))
+	left.add_child(ThemeSetup.ornament(300.0))
 	left.add_child(_status)
 	_main_menu = ListMenu.new()
 	_main_menu.allow_cancel = false

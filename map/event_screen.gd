@@ -9,7 +9,7 @@ func setup(params: Dictionary) -> void:
 
 
 func _ready() -> void:
-	add_text(_event.get("title", "???"), 36, ThemeSetup.ACCENT)
+	add_title(_event.get("title", "???"), 36)
 	add_text(_event.get("text", ""), 19)
 	var items: Array = []
 	var options: Array = _event.get("options", [])

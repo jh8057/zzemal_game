@@ -19,10 +19,10 @@ static func roll_relic_choices(kind: String, owned: Array, relic_table: Dictiona
 	return out
 
 
-static func encounter_key(kind: String, row: int) -> String:
+static func encounter_key(kind: String, depth: int, normal2_from: int = 3) -> String:
 	match kind:
 		"elite":
 			return "elite"
 		"boss":
 			return "boss"
-	return "normal_1" if row < 4 else "normal_2"
+	return "normal_1" if depth < normal2_from else "normal_2"

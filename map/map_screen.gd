@@ -1,71 +1,84 @@
 extends Control
-## 노드 맵 표시·선택. 왼쪽→오른쪽으로 진행. 위/아래(또는 좌/우)로 갈 수 있는 노드를 고르고 confirm.
+## 등불 탐색 맵. 방 격자를 복도로 잇고, 등불 빛이 닿는 방만 종류가 보인다.
+## 방향키 = 그 방향의 이어진 방 고르기, confirm = 이동(되돌아가기 가능). 마우스 클릭도 가능.
 
 const ThemeSetup = preload("res://ui/theme_setup.gd")
 const Vignette = preload("res://ui/vignette.gd")
+const Icons = preload("res://map/map_icons.gd")
 
-const ICON := {"battle": "전투", "elite": "정예", "event": "?", "rest": "휴식", "treasure": "보물", "boss": "왕"}
-const COLOR := {
-	"battle": Color(0.62, 0.3, 0.26), "elite": Color(0.85, 0.35, 0.15), "event": Color(0.45, 0.42, 0.62),
-	"rest": Color(0.35, 0.55, 0.35), "treasure": Color(0.8, 0.65, 0.25), "boss": Color(0.6, 0.1, 0.12),
+const ROOM := 26.0           # 방 반 크기(px)
+const HUD_H := 130.0
+const GLOW := {"bright": 250.0, "dim": 165.0, "dark": 70.0}
+const LIGHT_TEXT := {
+	"bright": "밝음 · 2칸 앞까지 보임 · 전투에서 약점이 오래 열림",
+	"dim": "흐림 · 바로 옆 방만 보임",
+	"dark": "어둠 · 이동마다 파티 HP -%d · 전투 불리 (시간·약점↓ 적 공격↑)",
 }
-const NODE_R := 26.0
+const INFO := {
+	"battle": "전투", "elite": "정예 전투 · 유물 확정", "event": "무언가의 기척 · 사건",
+	"rest": "모닥불 · HP 회복, 기름 +%d", "treasure": "보물 상자 · 유물 선택", "shrine": "등불 제단 · 기름 +%d",
+	"boss": "텅 빈 왕 · 이 방을 이기면 정복",
+}
 
 var _run
 var _choices: Array = []
 var _sel := 0
-var _info := ThemeSetup.label("", 16)
 var _pos := {}
+var _note_ms := 0.0
+var _font: Font
 
 
 func _ready() -> void:
 	_run = GameState.run
+	_font = get_theme_default_font()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_choices = _run.next_choices()
-	var vig = Vignette.new()
-	add_child(vig)
-	var title := ThemeSetup.label("망자의 지하묘지", 28, ThemeSetup.ACCENT)
-	title.position = Vector2(32, 20)
-	add_child(title)
-	_info.position = Vector2(32, 0)
-	add_child(_info)
-	_refresh_info()
+	_sel = _default_choice()
+	add_child(Vignette.new())
+	_note_ms = Time.get_ticks_msec() if _run.note != "" else -99999.0
 	resized.connect(_layout)
 	_layout()
 
 
+## 아직 안 가 본 방 중 가장 오른쪽(보스 쪽)을 먼저 고른다.
+func _default_choice() -> int:
+	var best := 0
+	var best_score := -INF
+	for i in _choices.size():
+		var n: Dictionary = _run.node(_choices[i])
+		var score: float = float(n["col"]) + (0.0 if _choices[i] in _run.visited else 100.0)
+		if score > best_score:
+			best_score = score
+			best = i
+	return best
+
+
 func _layout() -> void:
 	_pos.clear()
-	var rows: Array = _run.map["rows"]
-	var left := 90.0
-	var right := size.x - 90.0
-	var top := 130.0
-	var bottom := size.y - 170.0
-	for r in rows.size():
-		var x := lerpf(left, right, float(r) / maxf(1.0, rows.size() - 1))
-		var row: Array = rows[r]
-		for c in row.size():
-			var y := lerpf(top, bottom, (c + 1.0) / (row.size() + 1.0))
-			_pos[row[c]] = Vector2(x, y)
-	_info.position.y = size.y - 140
+	var cols := int(_run.map["cols"])
+	var rows := int(_run.map["rows"])
+	var left := 110.0
+	var right := size.x - 110.0
+	var top := 125.0
+	var bottom := size.y - HUD_H - 24.0 - 52.0
+	for id in _run.map["nodes"]:
+		var n: Dictionary = _run.node(id)
+		_pos[id] = Vector2(lerpf(left, right, float(n["col"]) / cols), lerpf(top, bottom, float(n["row"]) / maxf(1.0, rows - 1)))
 	queue_redraw()
 
 
-func _refresh_info() -> void:
-	var lines: Array = []
-	var party_txt: Array = []
-	for uid in _run.party:
-		party_txt.append("%s %d/%d" % [GameState.meta.members[uid]["name"], int(_run.hp[uid]), int(_run.max_hp[uid])])
-	lines.append("파티  " + "   ".join(party_txt))
-	var relic_names: Array = []
-	for rid in GameState.meta.relics:
-		relic_names.append(DataDB.table("relics")[rid]["name"])
-	lines.append("유물  " + (", ".join(relic_names) if not relic_names.is_empty() else "없음"))
-	lines.append("골드 %d" % GameState.meta.gold)
-	if not _choices.is_empty():
-		var t: String = _run.node(_choices[_sel])["type"]
-		lines.append("선택: %s" % {"battle": "전투", "elite": "정예 전투 (유물 확정)", "event": "이벤트", "rest": "휴식 (HP 회복)", "treasure": "보물", "boss": "보스: 텅 빈 왕"}[t])
-	_info.text = "\n".join(lines)
+func _known(id: String) -> bool:
+	return _run.revealed.has(id) or id in _run.visited
+
+
+## 종류는 모르지만 있는 줄은 아는 방: 현재·지나온 방의 이웃.
+func _hinted(id: String) -> bool:
+	if _known(id):
+		return true
+	for n in _run.node(id)["next"]:
+		if n == _run.current or n in _run.visited:
+			return true
+	return id == _run.map["start"]
 
 
 func _process(_delta: float) -> void:
@@ -73,59 +86,206 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.035, 0.03, 0.04))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.026, 0.03))
+	_draw_floor()
+	var cur_pos: Vector2 = _pos.get(_run.current, Vector2(_pos[_run.map["start"]].x - 90, _pos[_run.map["start"]].y))
+	_draw_glow(cur_pos, GLOW[_run.light()])
 	var nodes: Dictionary = _run.map["nodes"]
-	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 180.0)
 	for id in nodes:
-		for nxt in nodes[id]["next"]:
-			var walked: bool = id in _run.visited and nxt in _run.visited
-			draw_line(_pos[id], _pos[nxt], Color(0.8, 0.6, 0.3, 0.8) if walked else Color(0.35, 0.3, 0.28, 0.5), 3.0 if walked else 2.0)
+		for n in nodes[id]["next"]:
+			if id < n and _hinted(id) and _hinted(n) and (_known(id) or _known(n)):
+				_draw_corridor(id, n)
+	if _run.current == "":
+		_draw_entrance(cur_pos)
 	for id in nodes:
-		var n: Dictionary = nodes[id]
-		var p: Vector2 = _pos[id]
-		var r := NODE_R * (1.4 if n["type"] == "boss" else 1.0)
-		var col: Color = COLOR[n["type"]]
-		var visited: bool = id in _run.visited
-		var reachable: bool = id in _choices
-		if not visited and not reachable:
-			col = col.darkened(0.55)
-		draw_circle(p, r, col)
-		draw_arc(p, r, 0, TAU, 32, Color(0.1, 0.08, 0.06), 3.0)
-		if id == _run.current:
-			draw_arc(p, r + 6, 0, TAU, 32, Color(1, 0.85, 0.5), 3.0)
-		if reachable and id == _choices[_sel]:
-			draw_arc(p, r + 8 + pulse * 4, 0, TAU, 32, Color(1, 0.8, 0.35, 0.9), 3.0)
-		var font := get_theme_default_font()
-		var txt: String = ICON[n["type"]]
-		var fs := 15
-		var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		draw_string(font, p + Vector2(-tw / 2, 6), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.95, 0.92, 0.85))
+		if _hinted(id) or id == "boss":
+			_draw_room(id)
+	_draw_header()
+	_draw_hud()
+
+
+func _draw_floor() -> void:
+	var c := Color(1, 0.9, 0.7, 0.025)
+	var step := 48.0
+	for i in int(size.x / step) + 1:
+		draw_line(Vector2(i * step, 0), Vector2(i * step, size.y - HUD_H), c, 1.0)
+	for j in int((size.y - HUD_H) / step) + 1:
+		draw_line(Vector2(0, j * step), Vector2(size.x, j * step), c, 1.0)
+
+
+func _draw_glow(p: Vector2, r: float) -> void:
+	var flick := 1.0 + 0.03 * sin(Time.get_ticks_msec() / 90.0) + 0.02 * sin(Time.get_ticks_msec() / 37.0)
+	for i in 14:
+		var k := 1.0 - i / 14.0
+		draw_circle(p, r * k * flick, Color(1.0, 0.62, 0.25, 0.022 + 0.01 * (1.0 - k)))
+
+
+func _draw_corridor(a: String, b: String) -> void:
+	var walked: bool = a in _run.visited and b in _run.visited
+	draw_line(_pos[a], _pos[b], Color(0.1, 0.085, 0.08), 16.0)
+	draw_line(_pos[a], _pos[b], Color(0.6, 0.42, 0.2, 0.9) if walked else Color(0.24, 0.2, 0.17), 5.0 if walked else 4.0)
+
+
+func _draw_entrance(p: Vector2) -> void:
+	draw_line(p, _pos[_run.map["start"]], Color(0.6, 0.42, 0.2, 0.6), 4.0)
+	draw_arc(p + Vector2(0, 8), 18, PI, TAU, 16, ThemeSetup.ACCENT, 3.0)
+	_label("입구", p + Vector2(0, 34), 13, Color(0.7, 0.65, 0.55))
+
+
+func _draw_room(id: String) -> void:
+	var n: Dictionary = _run.node(id)
+	var p: Vector2 = _pos[id]
+	var t: String = n["type"]
+	var known := _known(id)
+	var visited: bool = id in _run.visited and id != _run.current
+	var reach := _choices.find(id)
+	var s := ROOM * (1.35 if t == "boss" else 1.0)
+	var col: Color = Icons.COLOR[t] if known else Color(0.4, 0.38, 0.36)
+	if reach >= 0 and reach == _sel:
+		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)
+		var g := s + 7 + pulse * 3
+		draw_rect(Rect2(p - Vector2.ONE * g, Vector2.ONE * g * 2), Color(1, 0.75, 0.3, 0.16 + pulse * 0.12))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.07, 0.06, 0.06) if not known else col.darkened(0.8 if visited else 0.62)
+	sb.border_color = col.darkened(0.5) if visited or not known else col
+	sb.set_border_width_all(3 if reach >= 0 or id == _run.current else 2)
+	if reach >= 0:
+		sb.border_color = Color(1, 0.82, 0.45)
+	sb.set_corner_radius_all(6)
+	draw_style_box(sb, Rect2(p - Vector2.ONE * s, Vector2.ONE * s * 2))
+	if known:
+		Icons.draw(self, t, p, s * 0.55, col.darkened(0.45) if visited else col, _font)
+		if not visited:
+			_label(Icons.NAME[t], p + Vector2(0, s + 16), 13, col.lightened(0.2))
+	else:
+		_label("?", p + Vector2(0, 8), 22, Color(0.45, 0.42, 0.4))
+	if id == _run.current:
+		_draw_party_marker(p + Vector2(0, -s - 14))
+
+
+func _draw_party_marker(p: Vector2) -> void:
+	var tri := PackedVector2Array([p + Vector2(-9, -8), p + Vector2(9, -8), p + Vector2(0, 6)])
+	draw_colored_polygon(tri, ThemeSetup.ACCENT)
+
+
+func _label(text: String, p: Vector2, fs: int, col: Color) -> void:
+	var w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	draw_string(_font, p + Vector2(-w / 2, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+
+func _draw_header() -> void:
+	draw_string(_font, Vector2(32, 52), "망자의 지하묘지", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, ThemeSetup.ACCENT)
+	draw_string(_font, Vector2(34, 80), "등불이 닿는 곳만 보인다. 지나온 방으로 되돌아갈 수 있지만 기름이 든다.", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.62, 0.58, 0.52))
+	var age := Time.get_ticks_msec() - _note_ms
+	if age < 3500.0:
+		var a := clampf((3500.0 - age) / 800.0, 0.0, 1.0)
+		_label(_run.note, Vector2(size.x / 2, 112), 18, Color(1, 0.4, 0.3, a))
+
+
+func _draw_hud() -> void:
+	var top := size.y - HUD_H - 24.0
+	draw_style_box(ThemeSetup.panel_style(), Rect2(Vector2(24, top), Vector2(size.x - 48, HUD_H)))
+	var y := top + 28.0
+	draw_string(_font, Vector2(44, y), "파티", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ThemeSetup.ACCENT)
+	for uid in _run.party:
+		y += 24.0
+		var m: Dictionary = GameState.meta.members[uid]
+		var k := float(_run.hp[uid]) / maxf(1.0, float(_run.max_hp[uid]))
+		draw_string(_font, Vector2(44, y), m["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ThemeSetup.TEXT)
+		draw_rect(Rect2(Vector2(130, y - 11), Vector2(150, 10)), Color(0.15, 0.1, 0.1))
+		draw_rect(Rect2(Vector2(130, y - 11), Vector2(150 * k, 10)), Color(0.75, 0.2, 0.18).lerp(Color(0.4, 0.75, 0.35), k))
+		draw_string(_font, Vector2(290, y), "%d/%d" % [int(_run.hp[uid]), int(_run.max_hp[uid])], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.7, 0.66, 0.6))
+	_draw_lantern(Vector2(400, top + 28.0))
+	_draw_selection(Vector2(size.x * 0.62, top + 28.0))
+
+
+func _draw_lantern(o: Vector2) -> void:
+	var light: String = _run.light()
+	draw_string(_font, o, "등불 기름  %d / %d" % [_run.oil, _run.max_oil], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ThemeSetup.ACCENT)
+	for i in _run.max_oil:
+		var full: bool = i < _run.oil
+		var r := Rect2(o + Vector2(i * 22, 12), Vector2(16, 20))
+		draw_rect(r, Color(1, 0.65, 0.25) if full else Color(0.16, 0.13, 0.11))
+		draw_rect(r, Color(0.35, 0.25, 0.15), false, 1.0)
+	var txt: String = LIGHT_TEXT[light]
+	if light == "dark":
+		txt = txt % int(GameState.cfg("lantern").get("dark_damage", 5))
+	var col := {"bright": Color(1, 0.85, 0.5), "dim": Color(0.75, 0.7, 0.6), "dark": Color(1, 0.4, 0.3)}[light] as Color
+	draw_string(_font, o + Vector2(0, 58), txt, HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.62 - o.x - 20, 14, col)
+	var relic_names: Array = []
+	for rid in GameState.meta.relics:
+		relic_names.append(DataDB.table("relics")[rid]["name"])
+	draw_string(_font, o + Vector2(0, 84), "골드 %d   유물 %s" % [GameState.meta.gold, ", ".join(relic_names) if not relic_names.is_empty() else "없음"],
+		HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.62 - o.x - 20, 14, Color(0.7, 0.66, 0.6))
+
+
+func _draw_selection(o: Vector2) -> void:
+	if _choices.is_empty():
+		return
+	var id: String = _choices[_sel]
+	var t: String = _run.node(id)["type"]
+	var title := "다음 방"
+	var body := "보이지 않는 방 · 등불이 밝으면 더 멀리 보인다"
+	if id in _run.visited:
+		body = "지나온 방 · 비어 있다 (기름만 든다)"
+	elif _known(id):
+		title = Icons.NAME[t]
+		body = INFO[t]
+		var lantern := GameState.cfg("lantern")
+		if t == "rest":
+			body = body % int(lantern.get("rest_oil", 3))
+		elif t == "shrine":
+			body = body % int(lantern.get("shrine_oil", 6))
+	draw_string(_font, o, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ThemeSetup.ACCENT)
+	draw_string(_font, o + Vector2(0, 30), body, HORIZONTAL_ALIGNMENT_LEFT, size.x - o.x - 50, 15, ThemeSetup.TEXT)
+	draw_string(_font, o + Vector2(0, 84), "이동하면 기름 -1" if _run.current != "" else "지하묘지로 들어간다", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.6, 0.56, 0.5))
+
+
+# --- 입력 ---
+
+const DIRS := {"ui_right": Vector2.RIGHT, "ui_left": Vector2.LEFT, "ui_up": Vector2.UP, "ui_down": Vector2.DOWN}
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo() or _choices.is_empty():
 		return
-	if event.is_action_pressed("ui_down") or event.is_action_pressed("ui_right"):
-		_sel = (_sel + 1) % _choices.size()
-		EventBus.ui_moved.emit()
-	elif event.is_action_pressed("ui_up") or event.is_action_pressed("ui_left"):
-		_sel = (_sel - 1 + _choices.size()) % _choices.size()
-		EventBus.ui_moved.emit()
-	elif event.is_action_pressed("confirm"):
+	if event.is_action_pressed("confirm"):
 		get_viewport().set_input_as_handled()
-		EventBus.ui_confirmed.emit()
-		GameState.choose_node(_choices[_sel])
+		_go(_sel)
 		return
-	else:
-		return
-	get_viewport().set_input_as_handled()
-	_refresh_info()
+	for action in DIRS:
+		if event.is_action_pressed(action):
+			get_viewport().set_input_as_handled()
+			_pick_dir(DIRS[action])
+			return
+
+
+## 그 방향에 가장 가까운 이어진 방을 고른다. 없으면 다음 후보로 돌린다.
+func _pick_dir(dir: Vector2) -> void:
+	var from: Vector2 = _pos.get(_run.current, _pos[_choices[0]] - Vector2(90, 0))
+	var best := -1
+	var best_dot := 0.4
+	for i in _choices.size():
+		var d: float = (_pos[_choices[i]] - from).normalized().dot(dir)
+		if d > best_dot:
+			best_dot = d
+			best = i
+	_sel = best if best >= 0 else (_sel + 1) % _choices.size()
+	EventBus.ui_moved.emit()
+
+
+func _go(i: int) -> void:
+	EventBus.ui_confirmed.emit()
+	GameState.choose_node(_choices[i])
 
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		for i in _choices.size():
-			if _pos[_choices[i]].distance_to(event.position) < NODE_R * 1.4:
-				EventBus.ui_confirmed.emit()
-				GameState.choose_node(_choices[i])
+			if absf(_pos[_choices[i]].x - event.position.x) < ROOM * 1.4 and absf(_pos[_choices[i]].y - event.position.y) < ROOM * 1.4:
+				_go(i)
 				return
+	elif event is InputEventMouseMotion:
+		for i in _choices.size():
+			if _pos[_choices[i]].distance_to(event.position) < ROOM * 1.4:
+				_sel = i
