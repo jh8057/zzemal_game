@@ -67,6 +67,11 @@ func _screen():
 func _drive_battle(flow) -> void:
 	for a in ["move_left", "move_right", "move_up", "move_down"]:
 		Input.action_release(a)
+	if flow.phase == flow.Phase.ENEMY_WINDUP and flow.dodge != null and flow.dodge.result == "pending":
+		if flow.now_ms() >= flow.dodge.hit_ms - 120:
+			_shot("dodge")
+			_press("dodge")
+		return
 	if flow.phase != flow.Phase.MOVE or flow.actor == null or not flow.actor.is_ally:
 		return
 	var me = flow.actor

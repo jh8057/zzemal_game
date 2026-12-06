@@ -3,15 +3,18 @@ extends RefCounted
 
 const ListMenu = preload("res://ui/list_menu.gd")
 const MetaState = preload("res://hub/meta_state.gd")
+const SkillPanel = preload("res://hub/skill_panel.gd")
 
 const SLOT_NAMES := {"weapon": "무기", "armor": "갑옷", "trinket": "장신구"}
 const STAT_NAMES := {"hp": "HP", "atk": "공격", "def": "방어", "speed": "속도"}
 
 var hub
+var _skills
 
 
 func _init(hub_screen) -> void:
 	hub = hub_screen
+	_skills = SkillPanel.new(hub_screen)
 
 
 func open(id: String) -> void:
@@ -20,6 +23,7 @@ func open(id: String) -> void:
 		"hire": hire()
 		"shop": shop()
 		"equip": equip_members()
+		"skills": _skills.members()
 		"graveyard": graveyard()
 		"new_game": new_game()
 
@@ -52,8 +56,11 @@ func _class_line(class_id: String) -> String:
 	var d: Dictionary = DataDB.unit(class_id)
 	var skills: Array = []
 	for s in d.get("skills", []):
-		if s != "move":
-			skills.append(DataDB.skill(s).get("name", s))
+		skills.append(DataDB.skill(s).get("name", s))
+	for key in ["q", "e"]:
+		var pool: Array = d.get("skill_pool", {}).get(key, [])
+		if not pool.is_empty():
+			skills.append("|".join(pool.map(func(id): return DataDB.skill(id).get("name", id))))
 	return "%s · HP %d 공격 %d 방어 %d 속도 %d · %s" % [d.get("class", class_id), int(d["hp"]), int(d["atk"]), int(d["def"]), int(d["speed"]), "/".join(skills)]
 
 
@@ -65,7 +72,7 @@ func party() -> void:
 	for uid in [MetaState.HERO_UID] + meta.companions():
 		var m: Dictionary = meta.members[uid]
 		var pos: int = meta.party.find(uid)
-		var tag := "[%d열] " % (pos + 1) if pos >= 0 else "[대기] "
+		var tag := "[%d번] " % (pos + 1) if pos >= 0 else "[대기] "
 		items.append({"id": uid, "label": tag + m["name"], "desc": _class_line(m["class_id"])})
 	_menu("파티 편성 (최대 %d명)" % int(GameState.cfg("hub").get("max_party", 3)), items, _on_party_member)
 

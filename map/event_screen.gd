@@ -21,5 +21,9 @@ func _ready() -> void:
 
 
 func _on_chosen(id, _i: int) -> void:
-	var result: String = GameState.apply_event(_event["options"][id].get("effects", {}))
+	var effects: Dictionary = _event["options"][id].get("effects", {})
+	if effects.has("battle"):
+		GameState.goto("battle", {"kind": String(effects["battle"])})
+		return
+	var result: String = GameState.apply_event(effects)
 	GameState.goto("message", {"title": _event.get("title", ""), "body": result, "next": "map"})

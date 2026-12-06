@@ -1,18 +1,139 @@
 {
-  "shrine": { "title": "버려진 제단", "text": "검게 굳은 피가 제단을 덮고 있다. 무언가가 대가를 원한다.",
+  "shrine": {
+    "title": "버려진 제단",
+    "text": "검게 굳은 피가 제단을 덮고 있다. 무언가가 대가를 원한다.",
     "options": [
-      { "label": "피를 바친다 (전원 HP -12, 유물 획득)", "effects": { "hp": -12, "relic": 1 } },
-      { "label": "지나친다", "effects": {} } ] },
-  "fallen": { "title": "쓰러진 모험가", "text": "먼저 온 누군가가 벽에 기대 죽어 있다. 허리춤에 주머니가 보인다.",
+      {
+        "label": "피를 바친다 (전원 HP -12, 유물 획득)",
+        "effects": {
+          "hp": -12,
+          "relic": 1
+        }
+      },
+      {
+        "label": "지나친다",
+        "effects": {}
+      }
+    ]
+  },
+  "fallen": {
+    "title": "쓰러진 모험가",
+    "text": "먼저 온 누군가가 벽에 기대 죽어 있다. 허리춤에 주머니가 보인다.",
     "options": [
-      { "label": "주머니를 뒤진다 (골드 +30)", "effects": { "gold": 30 } },
-      { "label": "묻어준다 (전원 HP +12)", "effects": { "hp": 12 } } ] },
-  "black_spring": { "title": "검은 샘", "text": "차갑고 검은 물이 고여 있다. 상처가 욱신거린다.",
+      {
+        "label": "주머니를 뒤진다 (골드 +30)",
+        "effects": {
+          "gold": 30
+        }
+      },
+      {
+        "label": "묻어준다 (전원 HP +12)",
+        "effects": {
+          "hp": 12
+        }
+      }
+    ]
+  },
+  "black_spring": {
+    "title": "검은 샘",
+    "text": "차갑고 검은 물이 고여 있다. 상처가 욱신거린다.",
     "options": [
-      { "label": "마신다 (전원 HP +25, 골드 -10)", "effects": { "hp": 25, "gold": -10 } },
-      { "label": "떠난다", "effects": {} } ] },
-  "peddler": { "title": "떠돌이 상인", "text": "어둠 속에서 등불 하나가 흔들린다. \"뭐든 팔지, 값만 맞으면.\"",
+      {
+        "label": "마신다 (전원 HP +25, 골드 -10)",
+        "effects": {
+          "hp": 25,
+          "gold": -10
+        }
+      },
+      {
+        "label": "떠난다",
+        "effects": {}
+      }
+    ]
+  },
+  "peddler": {
+    "title": "떠돌이 상인",
+    "text": "어둠 속에서 등불 하나가 흔들린다. \"뭐든 팔지, 값만 맞으면.\"",
     "options": [
-      { "label": "거래한다 (골드 -40, 유물 획득)", "effects": { "gold": -40, "relic": 1 }, "require_gold": 40 },
-      { "label": "무시한다", "effects": {} } ] }
+      {
+        "label": "거래한다 (골드 -40, 유물 획득)",
+        "effects": {
+          "gold": -40,
+          "relic": 1
+        },
+        "require_gold": 40
+      },
+      {
+        "label": "무시한다",
+        "effects": {}
+      }
+    ]
+  },
+  "caged_soul": {
+    "title": "갇힌 영혼",
+    "text": "녹슨 철창 안에서 누군가 손을 뻗는다. \"꺼내 주면 따라가겠소.\"",
+    "options": [
+      {
+        "label": "철창을 부순다 (파티에 빈자리가 있으면 동료 합류, 없으면 골드 +25)",
+        "effects": {
+          "join": 1
+        }
+      },
+      {
+        "label": "지나친다",
+        "effects": {}
+      }
+    ]
+  },
+  "cursed_idol": {
+    "title": "저주받은 우상",
+    "text": "웃는 얼굴의 작은 우상. 손에 쥐면 힘이 차오르지만, 어둠 속 무언가가 눈을 뜬다.",
+    "options": [
+      {
+        "label": "가져간다 (유물 획득, 이번 출정 동안 적 공격력 +15%)",
+        "effects": {
+          "relic": 1,
+          "curse": 1
+        }
+      },
+      {
+        "label": "내려놓는다",
+        "effects": {}
+      }
+    ]
+  },
+  "bone_pit": {
+    "title": "해골 구덩이",
+    "text": "구덩이 바닥에서 뼈가 달그락거린다. 무언가가 지키고 있다.",
+    "options": [
+      {
+        "label": "내려가 싸운다 (정예 전투)",
+        "effects": {
+          "battle": "elite"
+        }
+      },
+      {
+        "label": "가장자리로 몰래 지나간다 (전원 HP -8)",
+        "effects": {
+          "hp": -8
+        }
+      }
+    ]
+  },
+  "whispering_wall": {
+    "title": "속삭이는 벽",
+    "text": "벽 틈에서 금화 소리와 함께 속삭임이 들린다. \"손을 넣어 봐.\"",
+    "options": [
+      {
+        "label": "손을 넣는다 (반반: 골드 +50 / 전원 HP -15)",
+        "effects": {
+          "gamble": 1
+        }
+      },
+      {
+        "label": "무시한다",
+        "effects": {}
+      }
+    ]
+  }
 }

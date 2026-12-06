@@ -1,0 +1,90 @@
+extends RefCounted
+## 스킬 효과 계산(battle_state.resolve가 호출). 피해 배율(치명타·배후·표식·방벽·축복), 상태 부여, 끌어당기기, 후퇴.
+## 결과 항목: {unit, amount, kind, crit, back}
+
+const Damage = preload("res://battle/logic/damage.gd")
+const Arena = preload("res://battle/logic/arena.gd")
+
+
+## actor → target 한 번의 타격. 반사·흡혈 결과까지 포함해 배열로 돌려준다.
+static func hit(st, actor, target, s: Dictionary, crit: bool) -> Array:
+	var cfg: Dictionary = st.config
+	var mods: Dictionary = st.mods
+	var mult: float = st.crit_mult() if crit else 1.0
+	var back: bool = Arena.is_behind(target, actor)
+	if back:
+		mult *= float(cfg.get("back_mult", 1.3)) + (float(mods.get("back_bonus", 0)) if actor.is_ally else 0.0)
+	var marker = target.statuses.get("marked")
+	if marker != null and marker != actor:
+		mult *= float(cfg.get("mark_mult", 1.3))
+		target.statuses.erase("marked")
+		st.status_changed.emit(target)
+	if target.statuses.has("barrier"):
+		mult *= float(cfg.get("barrier_mult", 0.6))
+	if not actor.is_ally:
+		mult *= maxf(0.0, 1.0 - float(mods.get("damage_reduction", 0)))
+	var dmg := Damage.calc(actor.atk, float(s.get("power", 1.0)), st.def_of(target), mult)
+	var out: Array = [{"unit": target, "amount": st.apply_damage(target, dmg, crit), "kind": "damage", "crit": crit, "back": back}]
+	if target.is_alive():
+		if s.get("stagger", false) or (s.get("stagger_on_crit", false) and crit):
+			_add_status(st, target, "staggered", true)
+		if s.get("mark", false):
+			_add_status(st, target, "marked", actor)
+	var melee := float(s.get("range", s.get("area", 1.8))) <= 2.5
+	if not actor.is_ally and melee and float(mods.get("thorns", 0)) > 0:
+		var back_dmg := maxi(1, roundi(dmg * float(mods["thorns"])))
+		out.append({"unit": actor, "amount": st.apply_damage(actor, back_dmg, false), "kind": "reflect", "crit": false, "back": false})
+	if actor.is_ally and crit and float(mods.get("crit_heal", 0)) > 0:
+		var healed: int = actor.heal(int(mods["crit_heal"]))
+		st.unit_healed.emit(actor, healed)
+	return out
+
+
+static func heal(st, actor, targets: Array, s: Dictionary) -> Array:
+	var out: Array = []
+	var amount := roundi(actor.atk * float(s.get("power", 1.0)))
+	for t in targets:
+		var healed: int = t.heal(amount)
+		st.unit_healed.emit(t, healed)
+		out.append(_res(t, healed, "heal"))
+	return out
+
+
+static func add_status_all(st, targets: Array, status: String, value) -> Array:
+	var out: Array = []
+	for t in targets:
+		_add_status(st, t, status, value)
+		out.append(_res(t, 0, status))
+	return out
+
+
+static func _add_status(st, u, status: String, value) -> void:
+	u.statuses[status] = value
+	st.status_changed.emit(u)
+
+
+## 반경 안 적을 actor 쪽으로 끌어당긴다.
+static func pull(st, actor, radius: float, dist: float) -> void:
+	for e in st.opponents_of(actor):
+		if not e.is_alive() or e.pos.distance_to(actor.pos) > radius:
+			continue
+		var d: Vector2 = actor.pos - e.pos
+		var step := minf(dist, maxf(0.0, d.length() - st.arena.radius * 2.2))
+		e.pos = st.arena.resolve_overlap(st.arena.clamp_pos(e.pos + d.normalized() * step), e, st.all_units())
+		st.face(e, actor)
+
+
+## 가장 가까운 적의 반대 방향으로 dist만큼 물러난다(적이 없으면 바라보는 반대 방향).
+static func retreat(st, u, dist: float) -> void:
+	var near = null
+	for e in st.opponents_of(u):
+		if e.is_alive() and (near == null or e.pos.distance_to(u.pos) < near.pos.distance_to(u.pos)):
+			near = e
+	var dir: Vector2 = (u.pos - near.pos).normalized() if near != null else -u.facing
+	u.pos = st.arena.resolve_overlap(st.arena.clamp_pos(u.pos + dir * dist), u, st.all_units())
+	if near != null:
+		st.face(u, near)
+
+
+static func _res(u, amount: int, kind: String) -> Dictionary:
+	return {"unit": u, "amount": amount, "kind": kind, "crit": false, "back": false}

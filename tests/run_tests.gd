@@ -8,6 +8,7 @@ const Timeline = preload("res://battle/logic/timeline.gd")
 const Arena = preload("res://battle/logic/arena.gd")
 const TurnClock = preload("res://battle/logic/turn_clock.gd")
 const WeakPoint = preload("res://battle/logic/weak_point.gd")
+const DodgeWindow = preload("res://battle/logic/dodge_window.gd")
 const Damage = preload("res://battle/logic/damage.gd")
 const BattleState = preload("res://battle/logic/battle_state.gd")
 const EnemyAI = preload("res://battle/logic/enemy_ai.gd")
@@ -35,6 +36,9 @@ func _init() -> void:
 	test_dash_and_taunt()
 	test_relics()
 	test_enemy_ai()
+	test_combos()
+	test_terrain_and_dodge()
+	test_summon_and_loadout()
 	test_map()
 	test_run()
 	test_meta_and_save()
@@ -103,7 +107,7 @@ func test_clock_and_weak() -> void:
 	e.weak_phase = 0.0
 	check(WeakPoint.exposed(e, 100.0, 400.0) and not WeakPoint.exposed(e, 500.0, 400.0), "약점 노출 구간")
 	check(WeakPoint.exposed(e, 2100.0, 400.0), "주기 반복")
-	check(is_equal_approx(WeakPoint.window_ms(D["config"], {"weak_window_pct": 0.5}), 630.0), "매의 눈: 노출 시간 +50%")
+	check(is_equal_approx(WeakPoint.window_ms(D["config"], {"weak_window_pct": 0.5}), 750.0), "매의 눈: 노출 시간 +50%")
 
 
 func test_movement() -> void:
@@ -232,6 +236,111 @@ func test_enemy_ai() -> void:
 	check(st.can_use(g, p3["skill"]), "근접 적: 붙어 있으면 바로 공격 가능")
 
 
+func test_combos() -> void:
+	var hero = _unit("hero", "units", true, Vector2(-1, 0))
+	var archer = _unit("archer", "units", true, Vector2(-5, 0))
+	var shield = _unit("shieldbearer", "units", true, Vector2(-1, 2))
+	var g = _unit("ghoul", "enemies", false, Vector2(0.5, 0))
+	var st = _state([hero, archer, shield], [g])
+	hero.pos = Vector2(-1, 0)
+	archer.pos = Vector2(-5, 0)
+	shield.pos = Vector2(-1, 2)
+	g.pos = Vector2(0.5, 0)
+	g.facing = Vector2.LEFT
+	st.resolve(shield, "bash", [g], {})
+	check(not g.statuses.has("staggered"), "방패 치기: 약점 아니면 비틀거림 없음")
+	st.resolve(shield, "bash", [g], {g: true})
+	check(g.statuses.has("staggered") and WeakPoint.exposed(g, 99999.0, 1.0), "약점 방패 치기 → 비틀거림 = 약점 계속 열림")
+	st.begin_turn(g)
+	check(not g.statuses.has("staggered"), "비틀거림은 그 적의 차례에 풀림")
+	g.hp = 55
+	st.resolve(archer, "shot", [g], {})
+	check(g.statuses.get("marked") == archer, "사격 → 표식")
+	var before: int = g.hp
+	st.resolve(hero, "slash", [g], {})
+	check(before - g.hp == roundi(11 * 1.3) and not g.statuses.has("marked"), "표식: 다른 아군 피해 +30%% 후 소모 (실제 %d)" % (before - g.hp))
+	g.hp = 55
+	hero.pos = Vector2(1.6, 0)
+	before = g.hp
+	var r: Array = st.resolve(hero, "slash", [g], {})
+	check(r[0]["back"] and before - g.hp == roundi(11 * 1.3), "배후 공격 +30%")
+	hero.pos = Vector2(-0.5, 0.8)
+	st.resolve(shield, "barrier", st.targets_for(shield, "barrier"))
+	check(shield.statuses.has("barrier") and hero.statuses.has("barrier"), "방벽: 주변 아군")
+	var dmg: Array = st.resolve(g, "claw", [hero])
+	check(int(dmg[0]["amount"]) == roundi((15 - 4) * 0.6), "방벽: 받는 피해 40% 감소")
+	var priest = _unit("priest", "units", true, Vector2(-3, -2))
+	st.allies.append(priest)
+	priest.pos = Vector2(-3, -2)
+	st.resolve(priest, "root", [g])
+	g.pos = Vector2(0.5, 0)
+	st.move(g, Vector2(-1, 0))
+	check(g.pos == Vector2(0.5, 0), "속박: 움직이지 못함")
+	st.end_turn(g)
+	check(not g.statuses.has("rooted"), "속박은 그 적의 차례 끝에 풀림")
+	archer.pos = Vector2(-0.5, 0)
+	g.pos = Vector2(0.5, 0)
+	st.resolve(archer, "retreat", [archer])
+	check(archer.pos.distance_to(g.pos) > 3.0, "도약 후퇴: 적에게서 멀어짐")
+	var res2: Array = st.resolve(hero, "haste", [hero])
+	check(res2[0]["kind"] == "haste" and int(res2[0]["amount"]) == 1500, "질풍 걸음: 시간 +1.5초 결과")
+	g.hp = 55
+	hero.pos = Vector2(-0.5, 0.5)
+	var hit: Array = st.targets_for(hero, "whirlwind")
+	check(hit == [g], "회전 베기: 주변 반경 적")
+
+
+func test_terrain_and_dodge() -> void:
+	var a = _unit("hero", "units", true, Vector2.ZERO)
+	var e = _unit("ghoul", "enemies", false, Vector2.ZERO)
+	var st = _state([a], [e])
+	st.generate_terrain(_rng(5))
+	check(st.arena.pillars.size() >= 1 and st.arena.pillars.size() <= 3, "기둥 1~3개")
+	var pl: Dictionary = st.arena.pillars[0]
+	a.pos = pl["pos"] + Vector2(1.5, 0)
+	st.move(a, Vector2(-1.5, 0))
+	check(a.pos.distance_to(pl["pos"]) >= float(pl["r"]) + 0.49, "기둥은 통과 불가")
+	st.arena.hazards = [{"pos": Vector2(-3, 0), "r": 1.0}]
+	a.pos = Vector2(-3, 0.2)
+	st.end_turn(a)
+	check(a.hp == a.max_hp - 8, "불씨 웅덩이에서 차례 끝 → 피해 8")
+	st.mods["hazard_immune"] = 1
+	st.end_turn(a)
+	check(a.hp == a.max_hp - 8, "불씨 장화: 웅덩이 피해 없음")
+	var d = DodgeWindow.new(1000.0, 260.0, 450.0)
+	check(d.press(500.0) == DodgeWindow.EARLY, "너무 이른 회피")
+	check(d.press(800.0) == DodgeWindow.LOCKED, "이른 입력 뒤 잠금")
+	var d2 = DodgeWindow.new(1000.0, 260.0, 450.0)
+	check(d2.press(850.0) == DodgeWindow.SUCCESS and d2.succeeded(), "명중 직전 회피 성공")
+	var r: Array = st.resolve(e, "claw", [a], {}, true)
+	check(r[0]["kind"] == "dodge" and a.hp == a.max_hp - 8, "회피 성공 → 피해 0")
+
+
+func test_summon_and_loadout() -> void:
+	var a = _unit("hero", "units", true, Vector2(-4, 0))
+	var c = _unit("cultist", "enemies", false, Vector2(4, 0))
+	var st = _state([a], [c])
+	check(EnemyAI.plan(c, st, _rng())["skill"] == "summon", "광신도: 소환 우선")
+	var res: Array = st.resolve(c, "summon", [c])
+	check(res[0]["kind"] == "summon" and res[0]["id"] == "ghoul", "소환 결과")
+	var g = UnitFactory.build_enemy("ghoul", D["enemies"], 2, {"enemy_hp_mult": 1.5, "enemy_atk_mult": 1.2})
+	check(g.max_hp == roundi(55 * 1.5) and g.atk == 18, "층 깊이 보정 (hp %d atk %d)" % [g.max_hp, g.atk])
+	st.add_enemy(g, c.pos)
+	check(g in st.enemies and g.next_time > 0.0 and g.pos.distance_to(c.pos) >= 0.99, "소환된 적 합류")
+	a.pos = Vector2(2.5, 0)
+	c.pos = Vector2(4, 0)
+	c.cooldowns["summon"] = 3
+	var p := EnemyAI.plan(c, st, _rng())
+	check(p["dest"].x > c.pos.x, "카이팅: 가까우면 물러남")
+	var w = _unit("wraith", "enemies", false, Vector2(4, 0))
+	check(EnemyAI.plan(w, st, _rng())["retreat"] == 2.5, "망령: 치고 빠지기")
+	var member := {"uid": "hero", "class_id": "hero", "loadout": {"q": "whirlwind"}}
+	var skills := UnitFactory.loadout_skills(member, D["units"]["hero"])
+	check(skills == ["slash", "whirlwind", "dash"], "스킬 편성 반영 (%s)" % [skills])
+	member["loadout"]["e"] = "nope"
+	check(UnitFactory.loadout_skills(member, D["units"]["hero"])[2] == "dash", "잘못된 편성은 기본값")
+
+
 func test_map() -> void:
 	var cfg: Dictionary = D["config"]["map"]
 	for s in 20:
@@ -292,8 +401,14 @@ func test_meta_and_save() -> void:
 func test_data_refs() -> void:
 	for table in ["units", "enemies"]:
 		for id in D[table]:
-			for s in D[table][id].get("skills", []):
+			var all: Array = D[table][id].get("skills", []).duplicate()
+			for key in D[table][id].get("skill_pool", {}):
+				all.append_array(D[table][id]["skill_pool"][key])
+			for s in all:
 				check(D["skills"].has(s), "%s.%s 스킬 %s 존재" % [table, id, s])
+	for id in D["skills"]:
+		if D["skills"][id].has("summon"):
+			check(D["enemies"].has(D["skills"][id]["summon"]), "소환 대상 %s 존재" % id)
 	for key in D["encounters"]:
 		for group in D["encounters"][key]:
 			for e in group:

@@ -16,6 +16,9 @@ signal action_resolved(actor, skill_id: String, results: Array)
 signal action_cancelled(actor, reason: String)        # 시간 초과 등으로 무산
 signal action_denied(actor, reason: String)           # 쓸 수 없음(사거리 밖 등)
 signal enemy_waited(actor)
+signal dodge_result(targets: Array, result: String)   # success / early / locked
+signal unit_spawned(unit)                             # 소환 등으로 전투 중 합류
+signal turn_time_added(ms: float)                     # 질풍 걸음·유물로 차례 시간 증가
 signal unit_damaged(unit, amount: int, crit: bool)
 signal unit_healed(unit, amount: int)
 signal unit_died(unit)

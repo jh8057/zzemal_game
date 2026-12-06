@@ -14,6 +14,7 @@ static func build_ally(member: Dictionary, units: Dictionary, items: Dictionary,
 		base[stat] = float(base.get(stat, 0)) + float(bonus.get(stat, 0)) + float(mods.get(stat, 0))
 	if member.get("name", "") != "":
 		base["name"] = member["name"]
+	base["skills"] = loadout_skills(member, base)
 	var u = Unit.from_data(member.get("class_id", ""), base, true, slot)
 	u.uid = member.get("uid", "")
 	if hp_now >= 0:
@@ -21,8 +22,27 @@ static func build_ally(member: Dictionary, units: Dictionary, items: Dictionary,
 	return u
 
 
-static func build_enemy(enemy_id: String, enemies: Dictionary, slot: int):
-	return Unit.from_data(enemy_id, enemies.get(enemy_id, {}), false, slot)
+## 기본 스킬 + 편성한 Q/E 스킬(없으면 후보 첫 번째). 반환 순서 = [confirm, skill_1, skill_2] 키 순서.
+static func loadout_skills(member: Dictionary, base: Dictionary) -> Array:
+	var out: Array = base.get("skills", []).duplicate()
+	var pool: Dictionary = base.get("skill_pool", {})
+	var chosen: Dictionary = member.get("loadout", {})
+	for key in ["q", "e"]:
+		var options: Array = pool.get(key, [])
+		if options.is_empty():
+			continue
+		var pick: String = chosen.get(key, options[0])
+		out.append(pick if pick in options else options[0])
+	return out
+
+
+## mods의 enemy_hp_mult / enemy_atk_mult(층 깊이·저주)를 적용한다.
+static func build_enemy(enemy_id: String, enemies: Dictionary, slot: int, mods: Dictionary = {}):
+	var u = Unit.from_data(enemy_id, enemies.get(enemy_id, {}), false, slot)
+	u.max_hp = roundi(u.max_hp * float(mods.get("enemy_hp_mult", 1.0)))
+	u.hp = u.max_hp
+	u.atk = roundi(u.atk * float(mods.get("enemy_atk_mult", 1.0)))
+	return u
 
 
 ## 장착 장비의 스탯 합.

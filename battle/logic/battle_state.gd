@@ -1,10 +1,13 @@
 extends RefCounted
-## 전투 1회의 상태와 규칙(위치·사거리·쿨다운·피해). 노드/화면/시간에 의존하지 않는다.
+## 전투 1회의 상태와 규칙(위치·지형·사거리·쿨다운·상태·피해). 노드/화면/시간에 의존하지 않는다.
 ## 결과는 반환값과 자체 시그널로 알리고, EventBus 중계는 battle_flow가 한다.
+## 상태: taunt·staggered·barrier = 자기 차례 시작에 해제 / rooted = 자기 차례 끝에 해제 / blessed·marked = 다음 타격에 소모.
 
 const Timeline = preload("res://battle/logic/timeline.gd")
-const Damage = preload("res://battle/logic/damage.gd")
 const Arena = preload("res://battle/logic/arena.gd")
+const FX = preload("res://battle/logic/skill_effects.gd")
+
+const CLEAR_ON_TURN := ["taunt", "staggered", "barrier"]
 
 signal unit_damaged(unit, amount: int, crit: bool)
 signal unit_healed(unit, amount: int)
@@ -19,7 +22,7 @@ var mods: Dictionary          # 유물 효과 합계 (relic_effects.gd)
 var timeline
 var arena
 var action_used := false      # 이번 차례에 공격/스킬을 썼는가
-var extra_used := false       # 이번 차례에 추가 행동(돌진)을 썼는가
+var extra_used := false       # 이번 차례에 추가 행동(돌진 등)을 썼는가
 
 
 func _init(ally_units: Array, enemy_units: Array, skill_table: Dictionary, cfg: Dictionary, relic_mods: Dictionary = {}) -> void:
@@ -33,13 +36,21 @@ func _init(ally_units: Array, enemy_units: Array, skill_table: Dictionary, cfg: 
 	timeline.setup(allies + enemies)
 	_place(allies, float(cfg.get("spawn", {}).get("ally_x", -4.5)))
 	_place(enemies, float(cfg.get("spawn", {}).get("enemy_x", 4.5)))
+	for a in allies:
+		a.move_speed *= 1.0 + float(mods.get("move_speed_pct", 0))
+	if float(mods.get("open_stagger", 0)) > 0:
+		for e in enemies:
+			e.statuses["staggered"] = true
 
 
 func _place(units: Array, x: float) -> void:
 	var zs: Array = config.get("spawn", {}).get("z", [0.0, -1.9, 1.9])
 	for i in units.size():
-		var u = units[i]
-		u.pos = arena.clamp_pos(Vector2(x + signf(x) * 0.8 * floorf(float(i) / zs.size()), float(zs[i % zs.size()])))
+		units[i].pos = arena.clamp_pos(Vector2(x + signf(x) * 0.8 * floorf(float(i) / zs.size()), float(zs[i % zs.size()])))
+
+
+func generate_terrain(rng: RandomNumberGenerator) -> void:
+	arena.generate_terrain(config, rng)
 
 
 func all_units() -> Array:
@@ -54,10 +65,22 @@ func next_actor():
 	return timeline.peek_next()
 
 
-## 자기 차례 시작: 도발 해제, 쿨다운 1 감소, 행동권 초기화.
+## 전투 중 합류(소환). 가까운 빈자리에 놓고 타임라인에 넣는다.
+func add_enemy(u, near: Vector2) -> void:
+	u.pos = arena.resolve_overlap(arena.clamp_pos(near + Vector2(0.9, 0)), u, all_units())
+	enemies.append(u)
+	timeline.add(u)
+
+
+func alive_count(units: Array) -> int:
+	return units.filter(func(u): return u.is_alive()).size()
+
+
+## 자기 차례 시작: 상태 해제, 쿨다운 1 감소, 행동권 초기화.
 func begin_turn(actor) -> void:
-	if actor.statuses.erase("taunt"):
-		status_changed.emit(actor)
+	for st in CLEAR_ON_TURN:
+		if actor.statuses.erase(st):
+			status_changed.emit(actor)
 	for id in actor.cooldowns.keys():
 		actor.cooldowns[id] = int(actor.cooldowns[id]) - 1
 		if actor.cooldowns[id] <= 0:
@@ -66,7 +89,12 @@ func begin_turn(actor) -> void:
 	extra_used = false
 
 
+## 자기 차례 끝: 속박 해제, 불씨 웅덩이 피해, 타임라인 진행.
 func end_turn(actor) -> void:
+	if actor.statuses.erase("rooted"):
+		status_changed.emit(actor)
+	if actor.is_alive() and arena.in_hazard(actor.pos) and not (actor.is_ally and float(mods.get("hazard_immune", 0)) > 0):
+		apply_damage(actor, int(config.get("terrain", {}).get("hazard_damage", 8)), false)
 	timeline.advance(actor)
 
 
@@ -79,12 +107,12 @@ func skill(skill_id: String) -> Dictionary:
 
 
 func turn_time_ms() -> float:
-	return (float(config.get("turn", {}).get("time_s", 5.0)) + float(mods.get("turn_time_s", 0))) * 1000.0
+	return (float(config.get("turn", {}).get("time_s", 3.0)) + float(mods.get("turn_time_s", 0))) * 1000.0
 
 
-## 이동(아군 입력 / 적 AI 공통). 경계·겹침을 처리하고 바라보는 방향을 바꾼다.
+## 이동(아군 입력 / 적 AI 공통). 경계·겹침·기둥을 처리하고 바라보는 방향을 바꾼다.
 func move(u, delta: Vector2) -> void:
-	if delta.length() < 0.0001:
+	if delta.length() < 0.0001 or u.statuses.has("rooted"):
 		return
 	u.facing = delta.normalized()
 	u.pos = arena.step(u, delta, all_units())
@@ -94,6 +122,12 @@ func face(u, target) -> void:
 	var d: Vector2 = target.pos - u.pos
 	if d.length() > 0.01:
 		u.facing = d.normalized()
+
+
+## 스킬이 닿는 거리(사거리 또는 주변 반경). 화면 표시·AI용.
+func reach_of(skill_id: String) -> float:
+	var s := skill(skill_id)
+	return float(s.get("range", s.get("area", s.get("dash", 1.8))))
 
 
 ## 쓸 수 없으면 이유 문자열, 쓸 수 있으면 "".
@@ -108,7 +142,9 @@ func use_block_reason(actor, skill_id: String) -> String:
 			return "이미 사용함"
 		if not s.get("extra", false) and action_used:
 			return "이번 차례 행동을 이미 씀"
-	if targets_for(actor, skill_id).is_empty() and s.get("target", "enemy") != "self" and not s.has("dash"):
+	if s.get("effect", "") == "summon" and alive_count(enemies) >= int(s.get("max_enemies", 4)):
+		return "자리가 없음"
+	if s.get("target", "enemy") != "self" and not s.has("dash") and targets_for(actor, skill_id).is_empty():
 		return "사거리 안에 대상 없음"
 	return ""
 
@@ -117,7 +153,8 @@ func can_use(actor, skill_id: String) -> bool:
 	return use_block_reason(actor, skill_id) == ""
 
 
-## 대상: self / ally(HP 비율 낮은 순 1명) / enemy(aoe면 사거리 안 전부, 아니면 가장 가까운 1명, 도발 우선).
+## 대상: self / area(주변 반경 전부) / 돌진 경로 / aoe(사거리 안 전부) /
+## 아군 단일(치유: HP 비율 최저, 축복: 자신 제외 공격력 최고) / 적 단일(도발 우선, 가장 가까운 1명).
 func targets_for(actor, skill_id: String) -> Array:
 	var s := skill(skill_id)
 	var kind: String = s.get("target", "enemy")
@@ -125,12 +162,12 @@ func targets_for(actor, skill_id: String) -> Array:
 		return [actor]
 	if s.has("dash"):
 		return Arena.along_path(actor.pos, actor.facing, float(s["dash"]), float(s.get("width", 0.9)), opponents_of(actor))
-	var rng := float(s.get("range", 1.8))
 	var pool: Array = (allies if actor.is_ally else enemies) if kind == "ally" else opponents_of(actor)
-	var out: Array = pool.filter(func(u): return u.is_alive() and Arena.in_range(actor, u, rng))
-	if out.is_empty() or s.get("aoe", false):
+	var reach := float(s.get("area", s.get("range", 1.8)))
+	var out: Array = pool.filter(func(u): return u.is_alive() and Arena.in_range(actor, u, reach))
+	if out.is_empty() or s.get("aoe", false) or s.has("area"):
 		return out
-	if kind == "ally" and s.get("effect", "") == "bless":
+	if s.get("effect", "") == "bless":
 		out = out.filter(func(u): return u != actor)
 		out.sort_custom(func(a, b): return a.atk > b.atk)
 		return [] if out.is_empty() else [out[0]]
@@ -144,9 +181,10 @@ func targets_for(actor, skill_id: String) -> Array:
 	return [out[0]]
 
 
-## 스킬 실행. crits: {unit: true} 치명타 대상. 반환: [{unit, amount, kind, crit}]
-## kind = damage/heal/bless/taunt/reflect. 축복받은 유닛의 다음 피해 스킬은 전부 치명타.
-func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}) -> Array:
+## 스킬 실행. crits: {unit: true} 치명타 대상. dodged: 적 공격을 회피했으면 피해 0.
+## 반환: [{unit, amount, kind, crit, back}]
+## kind = damage/heal/blessed/taunt/barrier/rooted/haste/summon/retreat/dodge/reflect
+func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}, dodged: bool = false) -> Array:
 	var s := skill(skill_id)
 	var results: Array = []
 	if int(s.get("cooldown", 0)) > 0:
@@ -161,37 +199,41 @@ func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}) ->
 		actor.pos = arena.resolve_overlap(arena.clamp_pos(end), actor, all_units())
 	match s.get("effect", "damage"):
 		"damage":
+			if dodged:
+				for t in targets:
+					results.append({"unit": t, "amount": 0, "kind": "dodge", "crit": false, "back": false})
+				return results
 			if actor.statuses.erase("blessed"):
 				status_changed.emit(actor)
 				for t in targets:
 					crits[t] = true
 			for t in targets:
 				if t.is_alive():
-					results.append_array(_hit(actor, t, float(s.get("power", 1.0)), crits.get(t, false), float(s.get("range", 1.8)) <= 2.5))
+					results.append_array(FX.hit(self, actor, t, s, crits.get(t, false)))
 		"heal":
-			var amount := roundi(actor.atk * float(s.get("power", 1.0)))
-			for t in targets:
-				var healed: int = t.heal(amount)
-				unit_healed.emit(t, healed)
-				results.append({"unit": t, "amount": healed, "kind": "heal", "crit": false})
+			results = FX.heal(self, actor, targets, s)
 		"bless":
-			for t in targets:
-				t.statuses["blessed"] = true
-				status_changed.emit(t)
-				results.append({"unit": t, "amount": 0, "kind": "bless", "crit": false})
+			results = FX.add_status_all(self, targets, "blessed", true)
+		"status":
+			results = FX.add_status_all(self, targets, String(s.get("status", "")), true)
 		"taunt":
-			actor.statuses["taunt"] = true
-			status_changed.emit(actor)
-			_pull(actor, float(s.get("radius", 4.0)), float(s.get("pull", 1.5)))
-			results.append({"unit": actor, "amount": 0, "kind": "taunt", "crit": false})
+			results = FX.add_status_all(self, [actor], "taunt", true)
+			FX.pull(self, actor, float(s.get("radius", 4.0)), float(s.get("pull", 1.5)))
+		"retreat":
+			FX.retreat(self, actor, float(s.get("retreat", 2.5)))
+			results.append({"unit": actor, "amount": 0, "kind": "retreat", "crit": false, "back": false})
+		"haste":
+			results.append({"unit": actor, "amount": int(s.get("time_bonus_ms", 0)), "kind": "haste", "crit": false, "back": false})
+		"summon":
+			results.append({"unit": actor, "amount": 0, "kind": "summon", "id": s.get("summon", "ghoul"), "crit": false, "back": false})
 	return results
 
 
 ## 끝났으면 true/false(아군 승리 여부), 진행 중이면 null.
 func outcome():
-	if not _any_alive(enemies):
+	if alive_count(enemies) == 0:
 		return true
-	if not _any_alive(allies):
+	if alive_count(allies) == 0:
 		return false
 	return null
 
@@ -200,47 +242,15 @@ func crit_mult() -> float:
 	return float(config.get("crit_mult", 1.8)) + float(mods.get("crit_mult_bonus", 0))
 
 
-# --- 내부 ---
-
-func _hit(actor, target, power: float, crit: bool, melee: bool) -> Array:
-	var mult := crit_mult() if crit else 1.0
-	if not actor.is_ally:
-		mult *= maxf(0.0, 1.0 - float(mods.get("damage_reduction", 0)))
-	var dmg := Damage.calc(actor.atk, power, _def_of(target), mult)
-	var out: Array = [{"unit": target, "amount": _apply_damage(target, dmg, crit), "kind": "damage", "crit": crit}]
-	if not actor.is_ally and melee and float(mods.get("thorns", 0)) > 0:
-		var back := maxi(1, roundi(dmg * float(mods["thorns"])))
-		out.append({"unit": actor, "amount": _apply_damage(actor, back, false), "kind": "reflect", "crit": false})
-	return out
-
-
-func _def_of(u) -> int:
+func def_of(u) -> int:
 	var bonus := int(config.get("status", {}).get("taunt_def", 0)) if u.statuses.get("taunt", false) else 0
 	return u.def + bonus
 
 
-func _apply_damage(target, dmg: int, crit: bool) -> int:
+func apply_damage(target, dmg: int, crit: bool) -> int:
 	var was_alive: bool = target.is_alive()
 	var dealt: int = target.take_damage(dmg)
 	unit_damaged.emit(target, dealt, crit)
 	if was_alive and not target.is_alive():
 		unit_died.emit(target)
 	return dealt
-
-
-## 반경 안 적을 actor 쪽으로 끌어당긴다.
-func _pull(actor, radius: float, dist: float) -> void:
-	for e in opponents_of(actor):
-		if not e.is_alive() or e.pos.distance_to(actor.pos) > radius:
-			continue
-		var d: Vector2 = actor.pos - e.pos
-		var step := minf(dist, maxf(0.0, d.length() - arena.radius * 2.2))
-		e.pos = arena.resolve_overlap(arena.clamp_pos(e.pos + d.normalized() * step), e, all_units())
-		face(e, actor)
-
-
-func _any_alive(units: Array) -> bool:
-	for u in units:
-		if u.is_alive():
-			return true
-	return false

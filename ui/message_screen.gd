@@ -9,6 +9,7 @@ func setup(params: Dictionary) -> void:
 
 
 func _ready() -> void:
+	content.custom_minimum_size = Vector2(760, 0)
 	add_text(_params.get("title", ""), 40, ThemeSetup.ACCENT)
 	add_text(_params.get("body", ""), 19)
 	var m = add_menu("", [{"id": "next", "label": "계속"}])

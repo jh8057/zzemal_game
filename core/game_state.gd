@@ -41,14 +41,23 @@ func boot() -> void:
 	var data := SaveSystem.load_meta(save_path)
 	meta = MetaState.from_dict(data) if not data.is_empty() else MetaState.new_game(cfg("hub"), DataDB.table("units"), rng)
 	save_game()
-	goto("hub")
+	_intro_or_hub(data.is_empty())
 
 
 func new_game() -> void:
 	meta = MetaState.new_game(cfg("hub"), DataDB.table("units"), rng)
 	run = null
 	save_game()
-	goto("hub")
+	_intro_or_hub(true)
+
+
+## 새 게임이면 세계관 소개(임시안) 후 거점.
+func _intro_or_hub(fresh: bool) -> void:
+	var intro: Dictionary = DataDB.table("story").get("intro", {})
+	if fresh and not intro.is_empty():
+		goto("message", {"title": intro.get("title", ""), "body": intro.get("body", ""), "next": "hub"})
+	else:
+		goto("hub")
 
 
 func save_game() -> void:
@@ -100,12 +109,16 @@ func build_battle(kind: String) -> Dictionary:
 	for i in run.party.size():
 		var uid: String = run.party[i]
 		allies.append(UnitFactory.build_ally(meta.members[uid], DataDB.table("units"), DataDB.table("items"), mods, i + 1, int(run.hp[uid])))
-	var key := Rewards.encounter_key(kind, int(run.node(run.current).get("row", 0)))
+	var row := int(run.node(run.current).get("row", 0))
+	var sc := cfg("scaling")
+	mods["enemy_hp_mult"] = 1.0 + float(sc.get("hp_per_row", 0)) * row
+	mods["enemy_atk_mult"] = 1.0 + float(sc.get("atk_per_row", 0)) * row + float(sc.get("curse_atk", 0)) * run.curse
+	var key := Rewards.encounter_key(kind, row)
 	var pool: Array = DataDB.table("encounters").get(key, [["ghoul"]])
 	var group: Array = pool[rng.randi() % pool.size()]
 	var enemies: Array = []
 	for i in group.size():
-		enemies.append(UnitFactory.build_enemy(group[i], DataDB.table("enemies"), i + 1))
+		enemies.append(UnitFactory.build_enemy(group[i], DataDB.table("enemies"), i + 1, mods))
 	_battle_allies = allies
 	return {"allies": allies, "enemies": enemies, "mods": mods}
 
@@ -158,7 +171,33 @@ func apply_event(effects: Dictionary) -> String:
 			meta.relics.append(rid)
 			run.relics_gained.append(rid)
 			lines.append("유물 획득: %s" % DataDB.table("relics")[rid]["name"])
+	if int(effects.get("curse", 0)) > 0:
+		run.curse += int(effects["curse"])
+		lines.append("저주: 이번 출정 동안 적 공격력 +%d%%" % roundi(float(cfg("scaling").get("curse_atk", 0)) * 100 * run.curse))
+	if int(effects.get("gamble", 0)) > 0:
+		if rng.randf() < 0.5:
+			meta.gold += 50
+			lines.append("금화를 움켜쥐었다. 골드 +50")
+		else:
+			run.change_hp_all(-15)
+			lines.append("무언가가 손을 물었다. 파티 HP -15")
+	if int(effects.get("join", 0)) > 0:
+		lines.append(_event_join())
 	return "\n".join(lines) if not lines.is_empty() else "아무 일도 일어나지 않았다."
+
+
+## 빈자리가 있으면 무작위 직업 동료가 무료로 합류(거점 명단에도 추가), 없으면 골드.
+func _event_join() -> String:
+	if run.party.size() >= int(cfg("hub").get("max_party", 3)):
+		meta.gold += 25
+		return "자리가 없어 사례금만 받았다. 골드 +25"
+	var classes: Array = DataDB.table("units").keys().filter(func(k): return k != "hero")
+	var class_id: String = classes[rng.randi() % classes.size()]
+	var names: Array = cfg("hub").get("names", ["이름 없는 자"])
+	var uid: String = meta.add_member(class_id, names[rng.randi() % names.size()])
+	meta.party.append(uid)
+	run.add_member(uid, member_max_hp(uid))
+	return "%s(%s)이(가) 합류했다." % [meta.members[uid]["name"], DataDB.unit(class_id).get("class", class_id)]
 
 
 func _bury_fallen() -> void:

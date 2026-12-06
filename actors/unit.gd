@@ -25,6 +25,10 @@ var move_dist: float = 3.0     # 적: 한 턴 이동 거리
 var cooldowns: Dictionary = {} # skill_id → 남은 자기 턴 수
 var weak_period: float = 2000.0
 var weak_phase: float = 0.0
+var ai: String = "melee"       # 적 행동 방식: melee / kite / skirmish
+var keep_away: float = 0.0     # kite: 이 거리 안으로 아군이 오면 물러남
+var retreat_dist: float = 0.0  # skirmish: 공격 후 물러나는 거리
+var desc: String = ""
 
 
 static func from_data(unit_id: String, data: Dictionary, ally: bool, unit_slot: int = 1):
@@ -45,6 +49,10 @@ static func from_data(unit_id: String, data: Dictionary, ally: bool, unit_slot: 
 	u.move_speed = float(data.get("move_speed", 4.0))
 	u.move_dist = float(data.get("move", 3.0))
 	u.facing = Vector2.RIGHT if ally else Vector2.LEFT
+	u.ai = data.get("ai", "melee")
+	u.keep_away = float(data.get("keep_away", 0))
+	u.retreat_dist = float(data.get("retreat", 0))
+	u.desc = data.get("desc", "")
 	var c: Array = data.get("color", [0.5, 0.5, 0.5])
 	u.color = Color(c[0], c[1], c[2])
 	return u

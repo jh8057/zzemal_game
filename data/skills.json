@@ -1,19 +1,33 @@
 {
-  "slash": { "name": "베기", "power": 1.0, "range": 1.8, "cooldown": 0, "windup_ms": 280, "recover_ms": 250, "target": "enemy" },
-  "heavy_strike": { "name": "처형", "power": 2.2, "range": 1.8, "cooldown": 3, "windup_ms": 550, "recover_ms": 350, "target": "enemy" },
-  "dash": { "name": "돌진 베기", "power": 0.9, "dash": 3.5, "width": 0.9, "cooldown": 2, "windup_ms": 120, "recover_ms": 250, "target": "enemy", "extra": true, "desc": "바라보는 방향으로 돌진하며 경로의 적을 벤다. 공격과 별개로 한 번 더 쓸 수 있다." },
-  "bash": { "name": "방패 치기", "power": 0.8, "range": 1.7, "cooldown": 0, "windup_ms": 280, "recover_ms": 250, "target": "enemy" },
+  "slash": { "name": "베기", "power": 1.0, "range": 1.8, "cooldown": 0, "windup_ms": 280, "recover_ms": 250, "target": "enemy", "desc": "기본 근접 공격." },
+  "heavy_strike": { "name": "처형", "power": 2.2, "range": 1.8, "cooldown": 3, "windup_ms": 550, "recover_ms": 350, "target": "enemy", "desc": "느리지만 강한 한 방." },
+  "whirlwind": { "name": "회전 베기", "power": 0.8, "area": 2.3, "cooldown": 3, "windup_ms": 420, "recover_ms": 300, "target": "enemy", "desc": "주변 2.3m 안의 적 전부를 벤다." },
+  "dash": { "name": "돌진 베기", "power": 0.9, "dash": 3.5, "width": 0.9, "cooldown": 2, "windup_ms": 120, "recover_ms": 250, "target": "enemy", "extra": true, "desc": "바라보는 방향으로 돌진하며 경로의 적을 벤다. 공격과 별개로 쓴다." },
+  "haste": { "name": "질풍 걸음", "time_bonus_ms": 1500, "cooldown": 3, "windup_ms": 100, "recover_ms": 100, "target": "self", "effect": "haste", "extra": true, "desc": "이번 차례 시간 +1.5초. 공격과 별개로 쓴다." },
+
+  "bash": { "name": "방패 치기", "power": 0.8, "range": 1.7, "cooldown": 0, "windup_ms": 280, "recover_ms": 250, "target": "enemy", "stagger_on_crit": true, "desc": "약점에 맞히면 적을 비틀거리게 한다(그 적의 다음 차례까지 약점이 계속 열림)." },
   "taunt": { "name": "도발", "radius": 4.0, "pull": 1.5, "cooldown": 3, "windup_ms": 250, "recover_ms": 200, "target": "self", "effect": "taunt", "desc": "주변 적을 끌어당기고, 적의 다음 공격을 자신에게 돌린다." },
-  "shot": { "name": "사격", "power": 1.0, "range": 7.0, "cooldown": 0, "windup_ms": 350, "recover_ms": 250, "target": "enemy" },
-  "volley": { "name": "화살비", "power": 0.7, "range": 7.0, "cooldown": 3, "windup_ms": 600, "recover_ms": 300, "target": "enemy", "aoe": true },
-  "smite": { "name": "징벌", "power": 0.9, "range": 4.5, "cooldown": 0, "windup_ms": 300, "recover_ms": 250, "target": "enemy" },
+  "barrier": { "name": "방벽", "area": 3.0, "cooldown": 3, "windup_ms": 300, "recover_ms": 200, "target": "ally", "effect": "status", "status": "barrier", "desc": "주변 3m 아군(자신 포함)이 받는 피해 40% 감소. 각자 다음 차례까지." },
+  "charge": { "name": "방패 돌격", "power": 0.6, "dash": 3.0, "width": 1.0, "cooldown": 3, "windup_ms": 150, "recover_ms": 300, "target": "enemy", "extra": true, "stagger": true, "desc": "돌진하며 경로의 적을 비틀거리게 한다. 공격과 별개로 쓴다." },
+
+  "shot": { "name": "사격", "power": 1.0, "range": 7.0, "cooldown": 0, "windup_ms": 350, "recover_ms": 250, "target": "enemy", "mark": true, "desc": "맞은 적에게 표식. 다른 아군의 다음 공격 피해 +30%." },
+  "volley": { "name": "화살비", "power": 0.7, "range": 7.0, "cooldown": 3, "windup_ms": 600, "recover_ms": 300, "target": "enemy", "aoe": true, "desc": "사거리 안 적 전부." },
+  "snipe": { "name": "저격", "power": 2.0, "range": 9.0, "cooldown": 2, "windup_ms": 750, "recover_ms": 300, "target": "enemy", "desc": "먼 적에게 강한 한 발. 예비 동작이 길다." },
+  "retreat": { "name": "도약 후퇴", "retreat": 2.8, "cooldown": 2, "windup_ms": 80, "recover_ms": 150, "target": "self", "effect": "retreat", "extra": true, "desc": "가장 가까운 적에게서 뒤로 뛴다. 공격과 별개로 쓴다." },
+
+  "smite": { "name": "징벌", "power": 0.9, "range": 4.5, "cooldown": 0, "windup_ms": 300, "recover_ms": 250, "target": "enemy", "desc": "기본 원거리 공격." },
   "heal": { "name": "치유", "power": 3.0, "range": 6.5, "cooldown": 0, "windup_ms": 400, "recover_ms": 250, "target": "ally", "effect": "heal", "desc": "사거리 안에서 HP 비율이 가장 낮은 아군(자신 포함)을 회복." },
-  "bless": { "name": "축복", "range": 6.5, "cooldown": 2, "windup_ms": 300, "recover_ms": 200, "target": "ally", "effect": "bless", "desc": "사거리 안 다른 아군(공격력 높은 순)의 다음 공격이 반드시 치명타가 된다." },
+  "radiance": { "name": "정화의 빛", "power": 1.6, "area": 3.5, "cooldown": 2, "windup_ms": 450, "recover_ms": 250, "target": "ally", "effect": "heal", "desc": "주변 3.5m 아군 전부를 조금씩 회복." },
+  "bless": { "name": "축복", "range": 6.5, "cooldown": 2, "windup_ms": 300, "recover_ms": 200, "target": "ally", "effect": "bless", "desc": "다른 아군 1명(공격력 높은 순)의 다음 공격이 반드시 치명타." },
+  "root": { "name": "속박", "range": 6.0, "cooldown": 3, "windup_ms": 350, "recover_ms": 200, "target": "enemy", "effect": "status", "status": "rooted", "desc": "적 1명이 다음 차례에 움직이지 못한다." },
 
   "claw": { "name": "할퀴기", "power": 1.0, "range": 1.7, "cooldown": 0, "target": "enemy" },
   "bone_arrow": { "name": "뼈 화살", "power": 0.9, "range": 6.0, "cooldown": 0, "target": "enemy" },
   "dark_bolt": { "name": "저주탄", "power": 1.1, "range": 5.0, "cooldown": 0, "target": "enemy" },
   "rend": { "name": "찢기", "power": 1.3, "range": 1.8, "cooldown": 0, "target": "enemy" },
   "sweep": { "name": "휩쓸기", "power": 0.7, "range": 2.4, "cooldown": 2, "target": "enemy", "aoe": true },
-  "crush": { "name": "분쇄", "power": 1.6, "range": 2.0, "cooldown": 2, "target": "enemy" }
+  "crush": { "name": "분쇄", "power": 1.6, "range": 2.0, "cooldown": 2, "target": "enemy" },
+  "dark_nova": { "name": "암흑 파동", "power": 1.1, "area": 3.2, "cooldown": 3, "target": "enemy" },
+  "summon": { "name": "망자 소환", "cooldown": 4, "target": "self", "effect": "summon", "summon": "ghoul", "max_enemies": 4 },
+  "summon_bones": { "name": "해골 소환", "cooldown": 4, "target": "self", "effect": "summon", "summon": "skeleton", "max_enemies": 4 }
 }

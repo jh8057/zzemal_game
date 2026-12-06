@@ -19,19 +19,27 @@ func _ready() -> void:
 	_ambient.stream = _streams["ambient"]
 	_ambient.volume_db = -14
 	add_child(_ambient)
-	_ambient.play()
+	if enabled():
+		_ambient.play()
 	EventBus.ui_moved.connect(play.bind("tick", -10))
 	EventBus.ui_confirmed.connect(play.bind("confirm", -6))
 	EventBus.action_started.connect(func(a, _s, _t, _w, _c): play("telegraph" if not a.is_ally else "tick", -8))
 	EventBus.action_cancelled.connect(func(_a, _r): play("whiff", -6))
 	EventBus.action_denied.connect(func(_a, _r): play("whiff", -12))
+	EventBus.dodge_result.connect(func(_t, r): play("parry" if r == "success" else "whiff", -6))
+	EventBus.unit_spawned.connect(func(_u): play("telegraph", -6))
 	EventBus.unit_died.connect(func(_u): play("death", -4))
 	EventBus.action_resolved.connect(_on_resolved)
 	EventBus.battle_ended.connect(func(v): play("victory" if v else "death", -2))
 
 
+## config.json의 audio.enabled가 false면 효과음·배경음을 모두 끈다.
+func enabled() -> bool:
+	return bool(DataDB.config().get("audio", {}).get("enabled", true))
+
+
 func play(name: String, db: float = 0.0) -> void:
-	if not _streams.has(name):
+	if not _streams.has(name) or not enabled():
 		return
 	for p in _players:
 		if not p.playing:
@@ -46,7 +54,9 @@ func _on_resolved(_actor, _skill_id: String, results: Array) -> void:
 	var kinds := {}
 	for r in results:
 		kinds[r["kind"]] = true
-	if kinds.has("heal") or kinds.has("bless"):
+	if kinds.has("dodge"):
+		play("whiff", -4)
+	if kinds.has("heal") or kinds.has("blessed") or kinds.has("barrier") or kinds.has("haste"):
 		play("heal", -4)
 	if kinds.has("taunt"):
 		play("clang_low", -4)

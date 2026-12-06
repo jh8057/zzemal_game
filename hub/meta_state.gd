@@ -34,6 +34,12 @@ func add_member(class_id: String, member_name: String) -> String:
 	return uid
 
 
+func set_skill(uid: String, key: String, skill_id: String) -> void:
+	if not members[uid].has("loadout") or typeof(members[uid]["loadout"]) != TYPE_DICTIONARY:
+		members[uid]["loadout"] = {}
+	members[uid]["loadout"][key] = skill_id
+
+
 func companions() -> Array:
 	return members.keys().filter(func(uid): return uid != HERO_UID)
 

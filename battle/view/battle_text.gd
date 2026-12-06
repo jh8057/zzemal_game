@@ -1,5 +1,5 @@
 extends Control
-## 화면 글자 연출: 치명타 알림, 행동 불가 사유, 시간 초과, 대기, 승리/전멸 배너. 시그널만 받는다.
+## 화면 글자 연출: 약점 포착·배후, 행동 불가 사유, 시간 초과·추가, 회피 판정, 대기, 승리/전멸 배너. 시그널만 받는다.
 ## locate: Callable(unit) -> Vector2 (유닛 머리 위 화면 좌표).
 
 const ThemeSetup = preload("res://ui/theme_setup.gd")
@@ -21,6 +21,22 @@ func _ready() -> void:
 	EventBus.action_cancelled.connect(func(a, reason): _float(a, reason, Color(0.95, 0.4, 0.3), 24))
 	EventBus.enemy_waited.connect(func(a): _float(a, "대기", Color(0.7, 0.7, 0.7), 18))
 	EventBus.battle_ended.connect(_on_battle_ended)
+	EventBus.action_resolved.connect(_on_resolved)
+	EventBus.dodge_result.connect(_on_dodge)
+	EventBus.turn_time_added.connect(func(ms): _float(null, "+%.1f초" % (ms / 1000.0), Color(1, 0.85, 0.4), 22))
+	EventBus.unit_spawned.connect(func(u): _float(u, "소환됨", Color(0.8, 0.5, 1), 18))
+
+
+func _on_resolved(_actor, _skill_id: String, results: Array) -> void:
+	for r in results:
+		if r.get("back", false):
+			_float(r["unit"], "배후!", Color(1, 0.6, 0.3), 20)
+			return
+
+
+func _on_dodge(targets: Array, result: String) -> void:
+	if result == "early":
+		_float(targets[0] if not targets.is_empty() else null, "너무 이름", Color(0.7, 0.7, 0.7), 18)
 
 
 func _on_action_started(actor, skill_id: String, targets: Array, _windup: float, crits: Dictionary) -> void:
@@ -46,7 +62,7 @@ func _float(unit, text: String, color: Color, font_size: int) -> void:
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.size = Vector2(320, 40)
-	var p: Vector2 = locate.call(unit) if unit != null and locate.is_valid() else Vector2(size.x / 2, size.y * 0.3)
+	var p: Vector2 = locate.call(unit) if unit != null and locate.is_valid() else Vector2(size.x / 2, size.y - 150)
 	l.position = p + Vector2(-160, -58)
 	add_child(l)
 	var tw := l.create_tween()

@@ -13,6 +13,7 @@ const ACTIONS := {
 	"skill_1": {"keys": [KEY_Q], "joy": [JOY_BUTTON_X]},
 	"skill_2": {"keys": [KEY_E], "joy": [JOY_BUTTON_Y]},
 	"end_turn": {"keys": [KEY_TAB, KEY_R], "joy": [JOY_BUTTON_RIGHT_SHOULDER]},
+	"dodge": {"keys": [KEY_SHIFT, KEY_F], "joy": [JOY_BUTTON_LEFT_SHOULDER]},
 }
 
 

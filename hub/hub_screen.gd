@@ -76,6 +76,7 @@ func refresh() -> void:
 		{"id": "hire", "label": "고용", "desc": "동료를 고용한다. (임시: 허브 기능 확정 전)"},
 		{"id": "shop", "label": "장비 상점"},
 		{"id": "equip", "label": "장비 장착"},
+		{"id": "skills", "label": "스킬 편성", "desc": "직업마다 Q·E 스킬을 후보 중에서 고른다."},
 		{"id": "graveyard", "label": "묘지 · 기록"},
 		{"id": "help", "label": "조작법", "desc": "키 설명과 전투 진행 방법."},
 		{"id": "new_game", "label": "처음부터 다시"},

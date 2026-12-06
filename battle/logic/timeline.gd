@@ -27,6 +27,16 @@ func peek_next():
 	return best
 
 
+## 전투 중 합류한 유닛(소환 등). 지금 가장 이른 시각 뒤에 첫 행동을 예약한다.
+func add(unit) -> void:
+	var now := INF
+	for u in _units:
+		if u.is_alive():
+			now = minf(now, u.next_time)
+	unit.next_time = (0.0 if now == INF else now) + action_cost / unit.speed
+	_units.append(unit)
+
+
 ## 행동이 끝난 유닛의 다음 시간을 예약한다.
 func advance(unit) -> void:
 	unit.next_time += action_cost / unit.speed

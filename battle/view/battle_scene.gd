@@ -6,6 +6,8 @@ const BattleFlow = preload("res://battle/battle_flow.gd")
 const UnitView = preload("res://battle/view/unit_view.gd")
 const RangeView = preload("res://battle/view/range_view.gd")
 const BattleText = preload("res://battle/view/battle_text.gd")
+const AttackFx = preload("res://battle/view/attack_fx.gd")
+const UnitTooltip = preload("res://ui/unit_tooltip.gd")
 const DungeonSet = preload("res://fx/dungeon_set.gd")
 const TimelineBar = preload("res://ui/timeline_bar.gd")
 const OverheadBars = preload("res://ui/overhead_bars.gd")
@@ -32,22 +34,29 @@ func _ready() -> void:
 	add_child(_flow)
 	_flow.setup(state)
 	for u in state.all_units():
-		var v = UnitView.new()
-		add_child(v)
-		v.weak_query = _flow.weak_visible
-		v.setup(u)
-		_views[u] = v
+		_add_view(u)
+	EventBus.unit_spawned.connect(_add_view)
 	var ranges = RangeView.new()
 	add_child(ranges)
 	ranges.setup(_flow)
+	var fx = AttackFx.new()
+	add_child(fx)
+	fx.setup(state)
 	_build_hud(state)
 	_connect_hints()
 	_flow.start.call_deferred()
 
 
+func _add_view(u) -> void:
+	var v = UnitView.new()
+	add_child(v)
+	v.weak_query = _flow.weak_state
+	v.setup(u)
+	_views[u] = v
+
+
 func _threat_on_actor(e) -> bool:
-	var a = _flow.actor
-	return a != null and a.is_ally and _flow.phase in [_flow.Phase.MOVE, _flow.Phase.WINDUP, _flow.Phase.RECOVER] and _flow.threatens(e, a)
+	return _flow.my_turn() and _flow.threatens(e, _flow.actor)
 
 
 ## 유닛 머리 위 화면 좌표.
@@ -69,7 +78,7 @@ func _build_hud(state) -> void:
 
 	var bars = OverheadBars.new()
 	bars.locate = screen_pos
-	bars.units = state.all_units()
+	bars.state = state
 	bars.threat_query = _threat_on_actor
 	root.add_child(bars)
 
@@ -100,9 +109,17 @@ func _build_hud(state) -> void:
 	text.locate = screen_pos
 	root.add_child(text)
 
+	var tip = UnitTooltip.new()
+	tip.locate = screen_pos
+	tip.state = state
+	root.add_child(tip)
+
 
 ## 아래쪽 키 안내 줄.
 func _connect_hints() -> void:
-	EventBus.player_turn_started.connect(func(_a, _t): EventBus.key_hint_changed.emit("WASD 이동 (움직이면 시간 시작)   반짝이는 적에게 공격하면 치명타   {end_turn} 턴 넘기기"))
+	EventBus.player_turn_started.connect(func(_a, _t): EventBus.key_hint_changed.emit("WASD 이동 (움직이면 시간 시작)   반짝이는 적에게 공격하면 치명타   등 뒤는 배후 공격   {end_turn} 턴 넘기기"))
 	EventBus.turn_started.connect(func(a, _p): EventBus.key_hint_changed.emit("" if a.is_ally else "적의 차례"))
+	EventBus.action_started.connect(func(a, _s, t, _w, _c):
+		if not a.is_ally and t.any(func(u): return u.is_ally):
+			EventBus.key_hint_changed.emit("붉은 원이 가득 차기 직전에 {dodge} 회피!"))
 	EventBus.battle_ended.connect(func(_v): EventBus.key_hint_changed.emit(""))

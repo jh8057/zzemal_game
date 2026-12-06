@@ -74,6 +74,17 @@ func _run() -> void:
 	var text: String = gs.apply_event({"hp": -12, "gold": 5})
 	check(int(gs.run.hp["hero"]) == maxi(1, hp_before - 12) and text.contains("골드"), "이벤트 효과 적용")
 
+	# 새 이벤트: 저주, 동료 합류
+	gs.apply_event({"curse": 1})
+	var b2: Dictionary = gs.build_battle("battle")
+	check(gs.run.curse == 1 and float(b2["mods"]["enemy_atk_mult"]) >= 1.15, "저주 → 적 공격력 증가")
+	var party_before: int = gs.run.party.size()
+	var join_text: String = gs.apply_event({"join": 1})
+	if party_before < 3:
+		check(gs.run.party.size() == party_before + 1 and meta.members.has(gs.run.party.back()), "빈자리 → 동료 합류")
+	else:
+		check(join_text.contains("골드"), "자리 없음 → 골드")
+
 	# 저장 파일 반영
 	var saved: Dictionary = load("res://hub/save_system.gd").load_meta(gs.save_path)
 	check(int(saved.get("clears", 0)) == 1, "저장 파일에 정복 기록")

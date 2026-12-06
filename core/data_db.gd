@@ -1,7 +1,7 @@
 extends Node
 ## res://data/*.json 로더. 수치는 전부 여기서 읽는다.
 
-const FILES := ["units", "enemies", "skills", "relics", "items", "encounters", "events", "config"]
+const FILES := ["units", "enemies", "skills", "relics", "items", "encounters", "events", "config", "story"]
 
 var _data := {}
 

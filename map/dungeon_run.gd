@@ -10,6 +10,7 @@ var max_hp: Dictionary = {}  # uid → 최대 HP
 var gold_earned := 0
 var relics_gained: Array = []
 var fallen: Array = []       # 이번 런에서 쓰러진 동료 uid
+var curse := 0               # 이벤트 저주 횟수(적 공격력 증가)
 
 
 func _init(dungeon_map: Dictionary, party_uids: Array, max_hps: Dictionary) -> void:
@@ -18,6 +19,13 @@ func _init(dungeon_map: Dictionary, party_uids: Array, max_hps: Dictionary) -> v
 	max_hp = max_hps.duplicate()
 	for uid in party:
 		hp[uid] = int(max_hp.get(uid, 1))
+
+
+## 런 도중 합류한 동료.
+func add_member(uid: String, member_max_hp: int) -> void:
+	party.append(uid)
+	hp[uid] = member_max_hp
+	max_hp[uid] = member_max_hp
 
 
 func node(id: String) -> Dictionary:
