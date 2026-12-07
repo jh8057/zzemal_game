@@ -150,7 +150,7 @@
     ]
   },
   "audio": {
-    "enabled": false
+    "enabled": true
   },
   "combo": {
     "chain_mult": 1.25
