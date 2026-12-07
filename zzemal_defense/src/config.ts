@@ -304,8 +304,8 @@ export type Theme = 'forest' | 'snow' | 'autumn' | 'twilight' | 'meadow' | 'sea'
 export interface Chapter {
   id: number;
   theme: Theme;
-  /** 그림 버전(그림 방향 6차에서 고해상도로 확정): 2 황혼빛 고해상도(노을), 나머지는 고해상도. 없으면 임시 도형 */
-  art?: 'gothic' | 'hires' | 'dusk';
+  /** 그림 버전(그림 방향 6차에서 고해상도로 확정): 2 황혼빛 고해상도(노을), 나머지는 고해상도 */
+  art: 'hires' | 'dusk';
   /** 픽셀 맵 색 테마(forest·swamp·snow·autumn·starlight·meadow·sea·ruins·volcano·sky). 하늘 색도 이것으로 고른다. 없으면 forest */
   artTheme?: string;
   title: string;

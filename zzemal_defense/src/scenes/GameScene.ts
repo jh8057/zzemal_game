@@ -36,7 +36,6 @@ import {
   TOWERS,
   WIDTH,
   type EnemyKind,
-  type Theme,
   type TowerKind,
 } from '../config';
 import type { Point, Terrain } from '../logic/grid';
@@ -119,180 +118,8 @@ const GLASS: Record<TowerKind, number> = {
   poison: 0x5aa83a,
 };
 
-// 동화풍 파스텔 색
-const C = {
-  bg: 0xfdf6e3,
-  voidA: 0xcfe0d6,
-  voidB: 0xc4d8cd,
-  cliff: 0x9b7b58,
-  cliffDark: 0x7d6046,
-  grass: [0xa8d98a, 0xa3d585, 0xaedc90],
-  grassDark: 0x8cc472,
-  hill: 0xc8e6a2,
-  hillEdge: 0x7fb562,
-  hillShade: 0x93c477,
-  water: 0x8fd0ec,
-  shore: 0xd6efc0,
-  waterLine: 0xc9ecfa,
-  swamp: 0x8f9e63,
-  swampEdge: 0xa7b77a,
-  swampDot: 0x6f7d48,
-  rock: 0xb9b2a5,
-  rockLight: 0xd6d0c4,
-  tree: 0x6fae5a,
-  treeLight: 0x86c46c,
-  trunk: 0x8a6a4a,
-  road: 0xeed6a3,
-  roadEdge: 0xd9bb80,
-  mud: 0xbfae7c,
-  mudEdge: 0xa3925f,
-  plank: 0xd2ab78,
-  plankEdge: 0xb08a5a,
-  tent: 0xf4a261,
-  tentDark: 0xe07a5f,
-  panel: 0xfff8ea,
-  panelLine: 0xe8d9b5,
-  button: 0xffffff,
-  buttonOn: 0xffe8b0,
-  buttonOff: 0xf1ece0,
-  ok: 0x6cc26c,
-  bad: 0xe76f51,
-  ink: '#4a3f35',
-  inkSoft: '#8a7b6a',
-  inkOff: '#bcae99',
-};
-
-interface Palette {
-  grass: number[];
-  grassDark: number;
-  hill: number;
-  hillEdge: number;
-  hillShade: number;
-  voidA: number;
-  voidB: number;
-  tree: number;
-  treeLight: number;
-  snowCap: boolean;
-  stars?: boolean;
-}
-const PALETTES: Record<Theme, Palette> = {
-  forest: {
-    grass: C.grass,
-    grassDark: C.grassDark,
-    hill: C.hill,
-    hillEdge: C.hillEdge,
-    hillShade: C.hillShade,
-    voidA: C.voidA,
-    voidB: C.voidB,
-    tree: C.tree,
-    treeLight: C.treeLight,
-    snowCap: false,
-  },
-  snow: {
-    grass: [0xeef3f7, 0xe3ebf1, 0xf7fafc],
-    grassDark: 0xb8c8d4,
-    hill: 0xffffff,
-    hillEdge: 0x8ea5b8,
-    hillShade: 0xaabdcc,
-    voidA: 0xc9d6e2,
-    voidB: 0xbfcddb,
-    tree: 0x4f8a6b,
-    treeLight: 0xffffff,
-    snowCap: true,
-  },
-  autumn: {
-    grass: [0xe6d39a, 0xdfca8c, 0xeddca8],
-    grassDark: 0xc2a25e,
-    hill: 0xf1e1b0,
-    hillEdge: 0xb89252,
-    hillShade: 0xcfb172,
-    voidA: 0xe8cfb4,
-    voidB: 0xe0c4a6,
-    tree: 0xe07a3f,
-    treeLight: 0xf4b05e,
-    snowCap: false,
-  },
-  twilight: {
-    grass: [0xb9c3e6, 0xb0bbe0, 0xc4cdee],
-    grassDark: 0x8d98c8,
-    hill: 0xd9def6,
-    hillEdge: 0x7f8bc0,
-    hillShade: 0x98a3d4,
-    voidA: 0x2e3459,
-    voidB: 0x283052,
-    tree: 0x5e6db0,
-    treeLight: 0x9aa7ec,
-    snowCap: false,
-    stars: true,
-  },
-  meadow: {
-    grass: [0x9fdc84, 0x96d67b, 0xa9e28f],
-    grassDark: 0x7cbf63,
-    hill: 0xc4ec9e,
-    hillEdge: 0x72b356,
-    hillShade: 0x8cc66e,
-    voidA: 0xd4ecf7,
-    voidB: 0xc8e4f2,
-    tree: 0x5fa94c,
-    treeLight: 0x80c56a,
-    snowCap: false,
-  },
-  sea: {
-    grass: [0xe9dfb4, 0xe2d6a6, 0xefe6c2],
-    grassDark: 0xc7b77e,
-    hill: 0xf3ecc8,
-    hillEdge: 0xb9a66a,
-    hillShade: 0xd2c38c,
-    voidA: 0x7fc4dc,
-    voidB: 0x74bad4,
-    tree: 0x4caf7d,
-    treeLight: 0x7dd3a3,
-    snowCap: false,
-  },
-  ruins: {
-    grass: [0xb6c79a, 0xadbf90, 0xc0d0a6],
-    grassDark: 0x8fa374,
-    hill: 0xd3dcbf,
-    hillEdge: 0x87986c,
-    hillShade: 0xa0b083,
-    voidA: 0xbfc4c9,
-    voidB: 0xb5babf,
-    tree: 0x6b8f52,
-    treeLight: 0x8fb06f,
-    snowCap: false,
-  },
-  volcano: {
-    grass: [0xb9a189, 0xb09780, 0xc2ab94],
-    grassDark: 0x8f7660,
-    hill: 0xd2bca5,
-    hillEdge: 0x86705b,
-    hillShade: 0xa48d76,
-    voidA: 0x4a3a3a,
-    voidB: 0x433434,
-    tree: 0x7a6a4f,
-    treeLight: 0x9c8a66,
-    snowCap: false,
-    stars: true,
-  },
-  sky: {
-    grass: [0xd8f0d0, 0xcfeac6, 0xe1f5da],
-    grassDark: 0xa9d29c,
-    hill: 0xeef9e8,
-    hillEdge: 0x9cc98e,
-    hillShade: 0xbadfae,
-    voidA: 0xbfe3fa,
-    voidB: 0xb3dcf7,
-    tree: 0x79c27a,
-    treeLight: 0xa9e0a6,
-    snowCap: false,
-  },
-};
-
-/** 칸마다 고정된 0~1 값(장식 배치용). 무작위가 아니라 좌표로 정해진다 */
-const hash = (x: number, y: number, s = 0) => {
-  const n = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453;
-  return n - Math.floor(n);
-};
+/** 타워 놓을 칸 미리보기 색 */
+const PLACE = { ok: 0x6cc26c, bad: 0xe76f51 };
 
 const TERRAIN_INFO: Partial<Record<Terrain, string>> = {
   grass: '풀밭: 타워를 지을 수 있다.',
@@ -323,8 +150,6 @@ export class GameScene extends Phaser.Scene {
   private speed = 1;
   private paused = false;
   private menuOpen = false;
-  private mapDirty = true;
-  private pal: Palette = PALETTES.forest;
   // 픽셀 아트 챕터용
   private mapImage: Phaser.GameObjects.Image | null = null;
   private towerSprites = new Map<number, { body: Phaser.GameObjects.Image; raft: Phaser.GameObjects.Image | null }>();
@@ -337,7 +162,6 @@ export class GameScene extends Phaser.Scene {
   private codex: 'enemy' | 'tower' | null = null;
   private codexSel = 0;
 
-  private mapG!: Phaser.GameObjects.Graphics;
   private entG!: Phaser.GameObjects.Graphics;
   private shadowG!: Phaser.GameObjects.Graphics;
   private uiG!: Phaser.GameObjects.Graphics;
@@ -375,7 +199,6 @@ export class GameScene extends Phaser.Scene {
     for (const style of Object.keys(STYLES) as PixelStyle[])
       for (const [key, cv] of buildStyleSprites(style)) if (!this.textures.exists(key)) this.textures.addCanvas(key, cv);
     // 맵에 속한 그림은 맵 왼쪽 끝(MAP_X)만큼 옮겨 그린다
-    this.mapG = this.add.graphics().setDepth(0).setPosition(MAP_X, 0);
     this.entG = this.add.graphics().setDepth(1.95).setPosition(MAP_X, 0);
     this.shadowG = this.add.graphics().setDepth(0.9).setPosition(MAP_X, 0);
     this.uiG = this.add.graphics().setDepth(2);
@@ -463,7 +286,6 @@ export class GameScene extends Phaser.Scene {
     this.effects = [];
     this.floaters.forEach((f) => f.text.destroy());
     this.floaters = [];
-    this.mapDirty = true;
     this.codex = null;
     this.setupPixelArt();
     const ch = this.world.chapter;
@@ -633,10 +455,6 @@ export class GameScene extends Phaser.Scene {
     }
     this.consumeEvents();
 
-    if (this.mapDirty) {
-      this.mapDirty = false;
-      this.drawMap();
-    }
     this.drawEntities(realDt);
     this.drawUi(realDt);
   }
@@ -685,57 +503,19 @@ export class GameScene extends Phaser.Scene {
     w.events = [];
   }
 
-  // ---------- 지형 그리기 ----------
-
-  private terrain(x: number, y: number): Terrain | null {
-    if (x < 0 || y < 0 || x >= COLS || y >= ROWS) return null;
-    return this.world.map.terrain[y][x];
-  }
-
-  /** 같은 무리로 이어 그릴 지형인지(맵 밖은 이어진 것으로 본다) */
-  private same(x: number, y: number, kinds: Terrain[]): boolean {
-    const t = this.terrain(x, y);
-    return t === null || kinds.includes(t);
-  }
-
-  /** 칸 덩어리를 둥글게 그린다: 칸마다 둥근 사각형 + 이웃 쪽으로 이어 붙이기 */
-  private blob(g: Phaser.GameObjects.Graphics, x: number, y: number, kinds: Terrain[], inset: number, color: number, radius: number): void {
-    const px = x * TILE;
-    const py = TOP + y * TILE;
-    g.fillStyle(color, 1);
-    g.fillRoundedRect(px + inset, py + inset, TILE - inset * 2, TILE - inset * 2, radius);
-    const L = this.same(x - 1, y, kinds);
-    const R = this.same(x + 1, y, kinds);
-    const U = this.same(x, y - 1, kinds);
-    const D = this.same(x, y + 1, kinds);
-    if (L) g.fillRect(px, py + inset, TILE / 2, TILE - inset * 2);
-    if (R) g.fillRect(px + TILE / 2, py + inset, TILE / 2, TILE - inset * 2);
-    if (U) g.fillRect(px + inset, py, TILE - inset * 2, TILE / 2);
-    if (D) g.fillRect(px + inset, py + TILE / 2, TILE - inset * 2, TILE / 2);
-    // 안쪽 모서리 메우기
-    if (L && U && this.same(x - 1, y - 1, kinds)) g.fillRect(px, py, TILE / 2, TILE / 2);
-    if (R && U && this.same(x + 1, y - 1, kinds)) g.fillRect(px + TILE / 2, py, TILE / 2, TILE / 2);
-    if (L && D && this.same(x - 1, y + 1, kinds)) g.fillRect(px, py + TILE / 2, TILE / 2, TILE / 2);
-    if (R && D && this.same(x + 1, y + 1, kinds)) g.fillRect(px + TILE / 2, py + TILE / 2, TILE / 2, TILE / 2);
-  }
-
-  /** 이 챕터를 픽셀 그림으로 그리는지(그림 버전이 있으면) */
-  private get pixel(): boolean {
-    return this.world.chapter.art !== undefined;
-  }
-
-  private get art(): PixelStyle | undefined {
+  /** 이 챕터의 그림 버전 */
+  private get art(): PixelStyle {
     return this.world.chapter.art;
   }
 
   /** 이 버전의 텍스처 이름 앞머리 */
   private get prefix(): string {
-    return STYLES[this.art ?? 'gothic'].prefix;
+    return STYLES[this.art].prefix;
   }
 
   /** 픽셀 한 개를 화면에서 몇 배로 키우는지(12px 4배, 16px 3배, 24px 2배) */
   private get pxScale(): number {
-    return 3 / STYLES[this.art ?? 'gothic'].unit;
+    return 3 / STYLES[this.art].unit;
   }
 
   private towerKey(kind: TowerKind, lv: number): string {
@@ -744,7 +524,7 @@ export class GameScene extends Phaser.Scene {
 
   /** 카드·초상의 타워 그림 크기(16px 기준 2배 = 화면 32px 폭) */
   private towerIconScale(): number {
-    return 2 / STYLES[this.art ?? 'gothic'].unit;
+    return 2 / STYLES[this.art].unit;
   }
 
   private enemyKey(kind: EnemyKind, frame: number): string {
@@ -757,7 +537,7 @@ export class GameScene extends Phaser.Scene {
     this.intro = null;
     const w = this.world;
     const path = w.map.paths[0];
-    if (!this.art || !path?.length) {
+    if (!path?.length) {
       this.banner = banner;
       return;
     }
@@ -874,7 +654,6 @@ export class GameScene extends Phaser.Scene {
     this.previewSprite = null;
     this.mapImage?.destroy();
     this.mapImage = null;
-    if (!this.art) return;
     const key = 'px-map';
     if (this.textures.exists(key)) this.textures.remove(key);
     this.textures.addCanvas(key, renderPixelMap(this.world, this.art, this.world.chapter.artTheme ?? 'forest'));
@@ -979,529 +758,14 @@ export class GameScene extends Phaser.Scene {
     return s ? s.img.y - s.img.displayHeight * s.img.originY : TOP + e.y * TILE - ENEMIES[e.kind].radius * TILE;
   }
 
-  private drawMap(): void {
-    const g = this.mapG;
-    if (this.pixel) {
-      g.clear();
-      return;
-    }
-    const P = this.pal;
-    const w = this.world;
-    g.clear();
-    g.fillStyle(UI.bg, 1);
-    g.fillRect(0, TOP, MAP_W, MAP_H);
-
-    const LAND: Terrain[] = ['grass', 'flower', 'hill', 'water', 'swamp', 'ice', 'crystal', 'tunnel', 'spring', 'pedestal', 'lava', 'scorch', 'tree', 'rock', 'camp', 'nest'];
-
-    // 1. 절벽 아래(맵 밖) 바탕
-    for (let y = 0; y < ROWS; y++) {
-      for (let x = 0; x < COLS; x++) {
-        g.fillStyle((x * 3 + y * 5) % 4 === 0 ? P.voidB : P.voidA, 1);
-        g.fillRect(x * TILE, TOP + y * TILE, TILE, TILE);
-        if (P.stars && hash(x, y, 50) < 0.6) {
-          g.fillStyle(0xfff6c8, 0.5 + hash(x, y, 51) * 0.5);
-          g.fillCircle(x * TILE + hash(x, y, 52) * TILE, TOP + y * TILE + hash(x, y, 53) * TILE, 1 + hash(x, y, 54) * 1.5);
-        }
-      }
-    }
-    // 2. 땅: 둥근 덩어리 + 아래쪽 절벽 면
-    for (let y = 0; y < ROWS; y++) {
-      for (let x = 0; x < COLS; x++) {
-        if (!LAND.includes(w.map.terrain[y][x])) continue;
-        if (this.terrain(x, y + 1) === 'void') {
-          // 땅 아래가 절벽이면 흙 벽을 보여 준다
-          g.fillStyle(C.cliffDark, 1);
-          g.fillRoundedRect(x * TILE + 1, TOP + y * TILE + 20, TILE - 2, TILE - 8, 10);
-          g.fillStyle(C.cliff, 1);
-          g.fillRoundedRect(x * TILE + 1, TOP + y * TILE + 18, TILE - 2, TILE - 14, 10);
-        }
-      }
-    }
-    for (let y = 0; y < ROWS; y++) {
-      for (let x = 0; x < COLS; x++) {
-        if (!LAND.includes(w.map.terrain[y][x])) continue;
-        this.blob(g, x, y, LAND, 0, P.grass[0], 14);
-      }
-    }
-    // 칸 경계가 보이지 않도록 칸에 묶이지 않은 둥근 얼룩으로 풀색 변화를 준다
-    for (let y = 0; y < ROWS; y++) {
-      for (let x = 0; x < COLS; x++) {
-        if (!LAND.includes(w.map.terrain[y][x]) || hash(x, y, 30) < 0.55) continue;
-        const neighborsLand = [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => {
-          const t = this.terrain(x + dx, y + dy);
-          return t === null || t !== 'void';
-        });
-        if (!neighborsLand) continue;
-        g.fillStyle(hash(x, y, 31) < 0.5 ? P.grass[1] : P.grass[2], 1);
-        g.fillEllipse(x * TILE + TILE / 2 + (hash(x, y, 32) - 0.5) * 24, TOP + y * TILE + TILE / 2 + (hash(x, y, 33) - 0.5) * 24, 40 + hash(x, y, 34) * 30, 26 + hash(x, y, 35) * 18);
-      }
-    }
-    // 풀 결과 꽃
-    for (let y = 0; y < ROWS; y++) {
-      for (let x = 0; x < COLS; x++) {
-        const t = w.map.terrain[y][x];
-        const px = x * TILE;
-        const py = TOP + y * TILE;
-        if ((t === 'grass' || t === 'hill') && !w.isPath({ x, y }) && hash(x, y, 1) < 0.5) {
-          g.lineStyle(2, P.grassDark, 0.9);
-          const gx = px + 8 + hash(x, y, 2) * 28;
-          const gy = py + 12 + hash(x, y, 3) * 26;
-          g.lineBetween(gx, gy, gx - 3, gy - 6);
-          g.lineBetween(gx, gy, gx + 3, gy - 6);
-        }
-        if (t === 'flower') {
-          const colors = [0xffffff, 0xffd6e0, 0xfff1a8, 0xd9c6ff];
-          for (let k = 0; k < 5; k++) {
-            const fx = px + 6 + hash(x, y, 10 + k) * 36;
-            const fy = py + 6 + hash(x, y, 20 + k) * 36;
-            g.fillStyle(colors[k % colors.length], 1);
-            g.fillCircle(fx, fy, 3);
-            g.fillStyle(0xf4c542, 1);
-            g.fillCircle(fx, fy, 1.2);
-          }
-        }
-      }
-    }
-    // 3. 언덕: 그림자 → 둔덕 → 윗면
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < COLS; x++) {
-        if (w.map.terrain[y][x] !== 'hill') continue;
-        const px = x * TILE;
-        const py = TOP + y * TILE;
-        // 남쪽 비탈(언덕이 솟아 보이게 아래쪽에 짙은 면)
-        g.fillStyle(0x000000, 0.1);
-        g.fillRoundedRect(px + 1, py + 10, TILE - 2, TILE - 4, 16);
-        g.fillStyle(P.hillShade, 1);
-        g.fillRoundedRect(px + 2, py + 6, TILE - 4, TILE - 2, 16);
-      }
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < COLS; x++) if (w.map.terrain[y][x] === 'hill') this.blob(g, x, y, ['hill'], 2, P.hillEdge, 16);
-    // 윗면은 조금 위로 올려 그려 높이감을 준다
-    g.translateCanvas(0, -4);
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < COLS; x++) if (w.map.terrain[y][x] === 'hill') this.blob(g, x, y, ['hill'], 5, P.hill, 14);
-    g.translateCanvas(0, 4);
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < COLS; x++) {
-        if (w.map.terrain[y][x] !== 'hill') continue;
-        const px = x * TILE;
-        const py = TOP + y * TILE;
-        g.fillStyle(0xffffff, 0.35);
-        g.fillEllipse(px + 18, py + 16, 14, 6);
-      }
-    // 4. 물·늪
-    const WATER: Terrain[] = ['water'];
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < COLS; x++) if (w.map.terrain[y][x] === 'water') this.blob(g, x, y, WATER, 1, C.shore, 16);
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < COLS; x++) if (w.map.terrain[y][x] === 'water') this.blob(g, x, y, WATER, 5, C.water, 14);
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < COLS; x++) {
-        if (w.map.terrain[y][x] !== 'water' || w.isPath({ x, y })) continue;
-        const px = x * TILE;
-        const py = TOP + y * TILE;
-        g.lineStyle(2, C.waterLine, 1);
-        const o = hash(x, y, 4) * 10;
-        g.lineBetween(px + 8 + o, py + 16, px + 20 + o, py + 16);
-        g.lineBetween(px + 18 - o / 2, py + 32, px + 32 - o / 2, py + 32);
-      }
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < COLS; x++) if (w.map.terrain[y][x] === 'swamp') this.blob(g, x, y, ['swamp'], 2, C.swampEdge, 16);
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < COLS; x++) if (w.map.terrain[y][x] === 'swamp') this.blob(g, x, y, ['swamp'], 6, C.swamp, 14);
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < COLS; x++) {
-        if (w.map.terrain[y][x] !== 'swamp' || w.isPath({ x, y })) continue;
-        const px = x * TILE;
-        const py = TOP + y * TILE;
-        g.fillStyle(C.swampDot, 1);
-        g.fillCircle(px + 12 + hash(x, y, 5) * 10, py + 14 + hash(x, y, 6) * 8, 3);
-        g.fillCircle(px + 28 + hash(x, y, 7) * 8, py + 30 + hash(x, y, 8) * 6, 2.5);
-        g.fillStyle(0x5e8a3a, 1);
-        g.fillEllipse(px + 34, py + 14, 12, 7); // 연잎
-      }
-
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < COLS; x++) if (w.map.terrain[y][x] === 'ice') this.blob(g, x, y, ['ice'], 2, 0xb5dcef, 16);
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < COLS; x++) if (w.map.terrain[y][x] === 'ice') this.blob(g, x, y, ['ice'], 5, 0xdff1fa, 14);
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < COLS; x++) {
-        if (w.map.terrain[y][x] !== 'ice' || w.isPath({ x, y })) continue;
-        const px = x * TILE;
-        const py = TOP + y * TILE;
-        g.lineStyle(2, 0xffffff, 0.9);
-        const o = hash(x, y, 40) * 12;
-        g.lineBetween(px + 8 + o, py + 30, px + 20 + o, py + 18);
-        g.lineBetween(px + 22 - o / 3, py + 38, px + 30 - o / 3, py + 30);
-      }
-
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < COLS; x++) {
-        if (w.map.terrain[y][x] !== 'crystal') continue;
-        const px = x * TILE;
-        const py = TOP + y * TILE;
-        g.fillStyle(0xe6fbff, 0.75);
-        g.fillCircle(px + TILE / 2, py + TILE / 2, 22);
-        g.lineStyle(2, 0x9fe8f7, 0.9);
-        g.strokeCircle(px + TILE / 2, py + TILE / 2, 22);
-        const shard = (cx: number, cy: number, h: number, c: number) => {
-          g.fillStyle(c, 1);
-          g.fillTriangle(cx - 4, cy, cx, cy - h, cx + 4, cy);
-          g.fillStyle(0xffffff, 0.7);
-          g.fillTriangle(cx - 1, cy - 2, cx, cy - h + 3, cx + 1.5, cy - 2);
-        };
-        shard(px + 9, py + 20, 15, 0x4fd0ec);
-        shard(px + 39, py + 22, 17, 0xb57cf0);
-        shard(px + 11, py + 45, 16, 0xb57cf0);
-        shard(px + 38, py + 46, 14, 0x4fd0ec);
-      }
-
-    // 용암
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < COLS; x++) if (w.map.terrain[y][x] === 'lava') this.blob(g, x, y, ['lava'], 1, 0x5a2a20, 16);
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < COLS; x++) if (w.map.terrain[y][x] === 'lava') this.blob(g, x, y, ['lava'], 5, 0xe8572f, 14);
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < COLS; x++) {
-        if (w.map.terrain[y][x] !== 'lava') continue;
-        const px = x * TILE;
-        const py = TOP + y * TILE;
-        g.fillStyle(0xffb347, 1);
-        g.fillCircle(px + 12 + hash(x, y, 70) * 24, py + 12 + hash(x, y, 71) * 24, 4);
-        g.fillStyle(0x7a3322, 1);
-        g.fillEllipse(px + 30 - hash(x, y, 72) * 14, py + 32, 14, 6);
-      }
-    // 샘: 맑은 웅덩이와 반짝이 고리
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < COLS; x++) {
-        if (w.map.terrain[y][x] !== 'spring') continue;
-        const px = x * TILE;
-        const py = TOP + y * TILE;
-        g.lineStyle(2, 0x7fd3f0, 0.5);
-        g.strokeCircle(px + TILE / 2, py + TILE / 2, TILE * 0.95);
-        g.fillStyle(0xb7a07a, 1);
-        g.fillCircle(px + TILE / 2, py + TILE / 2, 18);
-        g.fillStyle(0x6fc9ee, 1);
-        g.fillCircle(px + TILE / 2, py + TILE / 2, 14);
-        g.fillStyle(0xffffff, 0.85);
-        g.fillCircle(px + TILE / 2 - 4, py + TILE / 2 - 4, 4);
-        g.fillCircle(px + TILE / 2 + 5, py + TILE / 2 + 3, 2);
-      }
-    // 받침돌: 둥근 돌 단
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < COLS; x++) {
-        if (w.map.terrain[y][x] !== 'pedestal') continue;
-        const px = x * TILE;
-        const py = TOP + y * TILE;
-        g.fillStyle(0x7d7468, 1);
-        g.fillEllipse(px + TILE / 2, py + TILE / 2 + 6, 44, 30);
-        g.fillStyle(0xcfc6b6, 1);
-        g.fillEllipse(px + TILE / 2, py + TILE / 2 + 2, 44, 30);
-        g.lineStyle(2, 0xa89f92, 1);
-        g.strokeEllipse(px + TILE / 2, py + TILE / 2 + 2, 32, 20);
-        g.fillStyle(0xffd166, 1);
-        g.fillCircle(px + TILE / 2, py + TILE / 2 - 10, 2.5);
-      }
-
-    // 5. 길
-    this.drawRoads(g);
-
-    // 6. 바위 능선: 이웃한 바위는 하나로 이어진 바위벽으로 그린다
-    const ridge = (x: number, y: number) =>
-      w.map.terrain[y][x] === 'rock' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => this.terrain(x + dx, y + dy) === 'rock');
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < COLS; x++) {
-        if (!ridge(x, y)) continue;
-        g.fillStyle(0x000000, 0.12);
-        g.fillRoundedRect(x * TILE + 2, TOP + y * TILE + 8, TILE - 4, TILE - 4, 14);
-      }
-    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (ridge(x, y)) this.blob(g, x, y, ['rock'], 3, 0x8f877b, 14);
-    g.translateCanvas(0, -5);
-    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (ridge(x, y)) this.blob(g, x, y, ['rock'], 5, C.rock, 12);
-    g.translateCanvas(0, 5);
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < COLS; x++) {
-        if (!ridge(x, y)) continue;
-        const px = x * TILE;
-        const py = TOP + y * TILE - 5;
-        g.fillStyle(C.rockLight, 1);
-        g.fillRoundedRect(px + 8 + hash(x, y, 60) * 16, py + 10 + hash(x, y, 61) * 8, 12 + hash(x, y, 62) * 8, 6, 3);
-        g.lineStyle(2, 0x8f877b, 0.8);
-        const cx = px + 14 + hash(x, y, 63) * 20;
-        g.lineBetween(cx, py + 22, cx + 6, py + 32);
-      }
-
-    // 7. 나무·바위
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < COLS; x++) {
-        const t = w.map.terrain[y][x];
-        const px = x * TILE;
-        const py = TOP + y * TILE;
-        if (t === 'rock' && !ridge(x, y)) {
-          g.fillStyle(0x000000, 0.12);
-          g.fillEllipse(px + TILE / 2, py + 38, 36, 10);
-          g.fillStyle(C.rock, 1);
-          g.fillRoundedRect(px + 7, py + 12, TILE - 14, TILE - 18, 12);
-          g.fillStyle(C.rockLight, 1);
-          g.fillRoundedRect(px + 12, py + 15, 14, 8, 4);
-          if (hash(x, y, 9) < 0.5) {
-            g.fillStyle(C.rock, 1);
-            g.fillCircle(px + 38, py + 36, 6);
-          }
-        } else if (t === 'tree') {
-          const big = hash(x, y, 11) < 0.5;
-          g.fillStyle(0x000000, 0.12);
-          g.fillEllipse(px + TILE / 2, py + 40, 34, 10);
-          g.fillStyle(C.trunk, 1);
-          g.fillRect(px + TILE / 2 - 3, py + 28, 6, 12);
-          if (P.snowCap) {
-            const h = big ? 0 : 4;
-            g.fillStyle(P.tree, 1);
-            g.fillTriangle(px + 8, py + 32, px + TILE / 2, py + 10 + h, px + 40, py + 32);
-            g.fillTriangle(px + 12, py + 22, px + TILE / 2, py + 2 + h, px + 36, py + 22);
-            g.fillStyle(P.treeLight, 1);
-            g.fillTriangle(px + 18, py + 12 + h, px + TILE / 2, py + 2 + h, px + 30, py + 12 + h);
-            g.fillTriangle(px + 13, py + 30, px + 18, py + 26, px + 23, py + 30);
-          } else {
-            g.fillStyle(P.tree, 1);
-            g.fillCircle(px + TILE / 2, py + 20, big ? 17 : 14);
-            g.fillCircle(px + TILE / 2 - 10, py + 26, big ? 10 : 8);
-            g.fillCircle(px + TILE / 2 + 10, py + 25, big ? 11 : 8);
-            g.fillStyle(P.treeLight, 1);
-            g.fillCircle(px + TILE / 2 - 5, py + 14, 6);
-          }
-        }
-      }
-
-    // 7. 야영지·둥지
-    const camp = w.map.camp;
-    {
-      const px = camp.x * TILE;
-      const py = TOP + camp.y * TILE;
-      g.fillStyle(C.tentDark, 1);
-      g.fillTriangle(px + 4, py + 42, px + TILE / 2, py + 6, px + TILE - 4, py + 42);
-      g.fillStyle(C.tent, 1);
-      g.fillTriangle(px + 10, py + 42, px + TILE / 2, py + 12, px + TILE - 10, py + 42);
-      g.fillStyle(0x7a5230, 1);
-      g.fillTriangle(px + 19, py + 42, px + TILE / 2, py + 28, px + 29, py + 42);
-    }
-    for (const nest of w.map.nests) {
-      const px = nest.x * TILE;
-      const py = TOP + nest.y * TILE;
-      g.fillStyle(0x5e4b6e, 1);
-      g.fillEllipse(px + TILE / 2, py + TILE / 2 + 4, 40, 30);
-      g.fillStyle(0x2d2238, 1);
-      g.fillEllipse(px + TILE / 2, py + TILE / 2 + 8, 26, 16);
-    }
-  }
-
-  private drawRoads(g: Phaser.GameObjects.Graphics): void {
-    const w = this.world;
-    const center = (p: Point) => ({ x: p.x * TILE + TILE / 2, y: TOP + p.y * TILE + TILE / 2 });
-    const seqs = w.map.paths.map((path, i) => [w.map.nests[i], ...path, w.map.camp]);
-    // 둥근 이음매가 있는 굵은 선: 테두리 → 안쪽 순서로 두 번 그린다
-    const stroke = (width: number, color: number, pick: (p: Point) => boolean) => {
-      for (const seq of seqs) {
-        for (let i = 1; i < seq.length; i++) {
-          const a = seq[i - 1];
-          const b = seq[i];
-          if (!pick(a) || !pick(b)) continue;
-          const ca = center(a);
-          const cb = center(b);
-          g.lineStyle(width, color, 1);
-          g.lineBetween(ca.x, ca.y, cb.x, cb.y);
-        }
-        for (let i = 1; i < seq.length - 1; i++) {
-          if (!pick(seq[i])) continue;
-          const c = center(seq[i]);
-          g.fillStyle(color, 1);
-          g.fillCircle(c.x, c.y, width / 2);
-        }
-      }
-    };
-    const terr = (p: Point) => w.map.terrain[p.y][p.x];
-    const any = () => true;
-    stroke(36, C.roadEdge, any);
-    stroke(28, C.road, any);
-    // 늪길: 진흙 색으로 덧칠
-    const swampy = (p: Point) => w.isPath(p) && terr(p) === 'swamp';
-    stroke(36, C.mudEdge, swampy);
-    stroke(28, C.mud, swampy);
-    // 불탄 길: 잿빛 길에 불씨
-    const scorched = (p: Point) => w.isPath(p) && terr(p) === 'scorch';
-    stroke(36, 0x4a3530, scorched);
-    stroke(28, 0x7a5a4a, scorched);
-    // 얼음길: 하늘색 얼음
-    const icy = (p: Point) => w.isPath(p) && terr(p) === 'ice';
-    stroke(36, 0x9ccfe8, icy);
-    stroke(28, 0xd4eefa, icy);
-    // 다리: 물 위 칸은 나무판
-    for (const p of w.map.pathTiles) {
-      const px = p.x * TILE;
-      const py = TOP + p.y * TILE;
-      if (terr(p) === 'water') {
-        const horiz = w.isPath({ x: p.x - 1, y: p.y }) || w.isPath({ x: p.x + 1, y: p.y });
-        g.fillStyle(C.plankEdge, 1);
-        if (horiz) g.fillRect(px, py + 5, TILE, TILE - 10);
-        else g.fillRect(px + 5, py, TILE - 10, TILE);
-        g.fillStyle(C.plank, 1);
-        if (horiz) g.fillRect(px, py + 9, TILE, TILE - 18);
-        else g.fillRect(px + 9, py, TILE - 18, TILE);
-        g.lineStyle(2, C.plankEdge, 1);
-        for (let k = 1; k < 4; k++) {
-          if (horiz) g.lineBetween(px + k * 12, py + 9, px + k * 12, py + TILE - 9);
-          else g.lineBetween(px + 9, py + k * 12, px + TILE - 9, py + k * 12);
-        }
-      } else if (terr(p) === 'scorch') {
-        g.fillStyle(0xff8c42, 1);
-        g.fillCircle(px + 14 + hash(p.x, p.y, 80) * 8, py + 18, 2.5);
-        g.fillCircle(px + 30, py + 30 - hash(p.x, p.y, 81) * 8, 2);
-      } else if (terr(p) === 'ice') {
-        g.lineStyle(2, 0xffffff, 1);
-        g.lineBetween(px + 12, py + 30, px + 22, py + 20);
-        g.lineBetween(px + 26, py + 32, px + 34, py + 24);
-      } else if (terr(p) === 'swamp') {
-        g.fillStyle(C.swampDot, 0.8);
-        g.fillCircle(px + 16, py + 20, 3);
-        g.fillCircle(px + 30, py + 30, 2.5);
-      }
-    }
-    // 동굴: 길 위를 바위 지붕으로 덮고 양 끝에 입구를 그린다
-    for (const p of w.map.pathTiles) {
-      if (terr(p) !== 'tunnel') continue;
-      const px = p.x * TILE;
-      const py = TOP + p.y * TILE;
-      const horiz = w.isPath({ x: p.x - 1, y: p.y }) || w.isPath({ x: p.x + 1, y: p.y });
-      g.fillStyle(0x7d7468, 1);
-      if (horiz) g.fillRect(px, py + 2, TILE, TILE - 4);
-      else g.fillRect(px + 2, py, TILE - 4, TILE);
-      g.fillStyle(0x968c7f, 1);
-      if (horiz) g.fillRect(px, py + 6, TILE, 10);
-      else g.fillRect(px + 6, py, 10, TILE);
-      g.fillStyle(0xa89f92, 1);
-      g.fillCircle(px + 14, py + 30, 5);
-      g.fillCircle(px + 34, py + 34, 4);
-      for (const [dx, dy] of horiz ? [[-1, 0], [1, 0]] : [[0, -1], [0, 1]]) {
-        const n = { x: p.x + dx, y: p.y + dy };
-        if (w.isPath(n) && terr(n) !== 'tunnel') {
-          // 입구: 어두운 굴 아치
-          const ex = horiz ? (dx < 0 ? px + 6 : px + TILE - 6) : px + TILE / 2;
-          const ey = horiz ? py + TILE / 2 + 4 : dy < 0 ? py + 8 : py + TILE - 6;
-          g.fillStyle(0x2b2520, 1);
-          g.fillEllipse(ex, ey, horiz ? 14 : 30, horiz ? 30 : 14);
-        }
-      }
-    }
-
-    // 적이 오는 방향
-    for (const seq of seqs) {
-      g.lineStyle(3, 0xffffff, 0.45);
-      for (let i = 1; i < seq.length; i++) {
-        const a = center(seq[i - 1]);
-        const b = center(seq[i]);
-        g.lineBetween(a.x, a.y, b.x, b.y);
-      }
-    }
-  }
-
   // ---------- 타워·적 그리기 ----------
-
-  private drawTower(g: Phaser.GameObjects.Graphics, tw: Pick<Tower, 'kind' | 'level' | 'x' | 'y'>, alpha = 1): void {
-    const px = tw.x * TILE;
-    const py = TOP + tw.y * TILE;
-    const lv = tw.level;
-    if (this.world.terrainAt(tw) === 'water') {
-      // 뗏목
-      g.fillStyle(C.plankEdge, alpha);
-      g.fillRoundedRect(px + 4, py + 30, TILE - 8, 14, 4);
-      g.fillStyle(C.plank, alpha);
-      g.fillRoundedRect(px + 6, py + 31, TILE - 12, 10, 3);
-    }
-    if (tw.kind === 'arrow') {
-      g.fillStyle(lv >= 3 ? 0x7a4f2a : 0x9c6b3f, alpha);
-      g.fillRect(px + 12, py + 16, 24, 26);
-      g.fillStyle(lv === 1 ? 0xd96c4a : lv === 2 ? 0x2a9d8f : 0x3d5a80, alpha);
-      g.fillTriangle(px + 8, py + 18, px + TILE / 2, py + 4, px + 40, py + 18);
-      if (lv >= 2) {
-        g.fillStyle(0xffd166, alpha);
-        g.fillRect(px + TILE / 2 - 1, py - 2, 2, 8);
-        g.fillTriangle(px + TILE / 2 + 1, py - 2, px + TILE / 2 + 9, py + 1, px + TILE / 2 + 1, py + 4);
-      }
-    } else if (tw.kind === 'frost') {
-      g.fillStyle(0xe8f4ff, alpha);
-      g.fillRect(px + 17, py + 18, 14, 24);
-      g.fillStyle(lv === 1 ? 0x7cc6f2 : lv === 2 ? 0x4aa8e8 : 0x8a7cf2, alpha);
-      g.fillCircle(px + TILE / 2, py + 15, 9 + lv);
-      g.fillStyle(0xffffff, 0.9 * alpha);
-      g.fillCircle(px + TILE / 2 - 3, py + 12, 3);
-    } else if (tw.kind === 'vine') {
-      // 길 위의 가시 덩굴 고리
-      const cx = px + TILE / 2;
-      const cy = py + TILE / 2;
-      g.lineStyle(5, lv >= 3 ? 0x2e6b35 : 0x4f8f3a, alpha);
-      g.strokeCircle(cx, cy, 13 + lv);
-      g.fillStyle(0x6b3e26, alpha);
-      for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * Math.PI * 2;
-        const r = 13 + lv;
-        g.fillTriangle(
-          cx + Math.cos(a - 0.15) * r,
-          cy + Math.sin(a - 0.15) * r,
-          cx + Math.cos(a) * (r + 7),
-          cy + Math.sin(a) * (r + 7),
-          cx + Math.cos(a + 0.15) * r,
-          cy + Math.sin(a + 0.15) * r,
-        );
-      }
-      g.fillStyle(0xe76f8f, alpha);
-      g.fillCircle(cx + 9, cy - 9, 3 + lv * 0.5);
-    } else if (tw.kind === 'catapult') {
-      g.fillStyle(0x7a5230, alpha);
-      g.fillRect(px + 8, py + 34, 32, 7);
-      g.fillStyle(0x4e342e, alpha);
-      g.fillCircle(px + 12, py + 42, 4);
-      g.fillCircle(px + 36, py + 42, 4);
-      g.fillStyle(0x9c6b3f, alpha);
-      g.fillTriangle(px + 18, py + 34, px + 24, py + 18, px + 30, py + 34);
-      g.lineStyle(4, lv >= 2 ? 0x6d4c41 : 0x8d6e63, alpha);
-      g.lineBetween(px + 24, py + 22, px + 40, py + 6);
-      g.fillStyle(lv === 3 ? 0xb39ddb : 0x9e9e9e, alpha);
-      g.fillCircle(px + 40, py + 7, 5);
-    } else if (tw.kind === 'drum') {
-      g.fillStyle(0x8d5a3b, alpha);
-      g.fillRoundedRect(px + 11, py + 18, 26, 22, 6);
-      g.fillStyle(lv === 1 ? 0xe9c46a : lv === 2 ? 0xf4a261 : 0xe76f51, alpha);
-      g.fillEllipse(px + TILE / 2, py + 18, 26, 10);
-      g.lineStyle(2, 0xfff3d6, alpha);
-      g.lineBetween(px + 13, py + 22, px + 35, py + 36);
-      g.lineBetween(px + 35, py + 22, px + 13, py + 36);
-      g.lineStyle(2, 0x5d4037, alpha);
-      g.lineBetween(px + 30, py + 6, px + 36, py + 15);
-    } else {
-      g.fillStyle(lv === 1 ? 0xc7643c : lv === 2 ? 0xa94f2e : 0x8c3b22, alpha);
-      g.fillRoundedRect(px + 8, py + 16, 32, 26, 8);
-      g.fillStyle(0xffb347, alpha);
-      g.fillCircle(px + TILE / 2, py + 30, 6 + lv);
-      g.fillStyle(0x6d4c41, alpha);
-      g.fillRect(px + 30, py + 6, 6, 12);
-    }
-    // 단계 표시(작은 별 점)
-    for (let k = 0; k < lv; k++) {
-      g.fillStyle(0xffd166, alpha);
-      g.fillCircle(px + TILE / 2 - (lv - 1) * 5 + k * 10, py + TILE - 3, 3.5);
-      g.lineStyle(1, 0xb7791f, alpha);
-      g.strokeCircle(px + TILE / 2 - (lv - 1) * 5 + k * 10, py + TILE - 3, 3.5);
-    }
-  }
 
   private drawEntities(realDt: number): void {
     const g = this.entG;
     const w = this.world;
     g.clear();
     const t = this.time.now / 1000;
-    const pixel = this.pixel;
-    if (pixel) this.syncPixelSprites();
+    this.syncPixelSprites();
     // 황혼빛: 해가 오른쪽 위에 있어 그림자가 왼쪽 아래로 길게
     this.shadowG.clear();
     if (this.art === 'dusk') {
@@ -1518,7 +782,6 @@ export class GameScene extends Phaser.Scene {
         g.lineStyle(2, 0xffc94d, 0.55 + 0.25 * Math.sin(t * 4));
         g.strokeEllipse(tw.x * TILE + TILE / 2, TOP + tw.y * TILE + TILE - 6, 38, 12);
       }
-      if (!pixel) this.drawTower(g, tw);
       if (tw.id === this.selectedTower) {
         const px = tw.x * TILE;
         const py = TOP + tw.y * TILE;
@@ -1553,62 +816,35 @@ export class GameScene extends Phaser.Scene {
         continue;
       }
       if (!w.targetable(e)) continue; // 동굴 안
-      if (!pixel) this.drawEnemy(g, e.kind, e.x * TILE, TOP + e.y * TILE, t + e.id);
       const def = ENEMIES[e.kind];
       const r = def.radius * TILE;
       const bw = Math.max(24, r * 2);
-      if (pixel) {
-        // 픽셀 체력 막대: 3픽셀 단위, 검은 테두리
-        const bx = Math.round((e.x * TILE - bw / 2) / 3) * 3;
-        const by = Math.round((this.enemyTop(e) - 9) / 3) * 3;
-        const fill = Math.round(((bw - 6) * Math.max(0, e.hp)) / e.maxHp / 3) * 3;
-        g.fillStyle(0x2a1d17, 1);
-        g.fillRect(bx, by, bw, 9);
-        g.fillStyle(0x5a2a2a, 1);
-        g.fillRect(bx + 3, by + 3, bw - 6, 3);
-        g.fillStyle(def.boss ? 0xff6b4a : 0x7ee05a, 1);
-        g.fillRect(bx + 3, by + 3, fill, 3);
-        continue;
-      }
-      g.fillStyle(0x000000, 0.2);
-      g.fillRect(e.x * TILE - bw / 2, TOP + e.y * TILE - r - 9, bw, 4);
-      g.fillStyle(def.boss ? 0xe76f51 : 0x6cc26c, 1);
-      g.fillRect(e.x * TILE - bw / 2, TOP + e.y * TILE - r - 9, (bw * Math.max(0, e.hp)) / e.maxHp, 4);
-      if (e.slowUntil > w.time) {
-        g.lineStyle(2, 0x7cc6f2, 0.9);
-        g.strokeCircle(e.x * TILE, TOP + e.y * TILE, r + 3);
-      }
+      // 픽셀 체력 막대: 3픽셀 단위, 검은 테두리
+      const bx = Math.round((e.x * TILE - bw / 2) / 3) * 3;
+      const by = Math.round((this.enemyTop(e) - 9) / 3) * 3;
+      const fill = Math.round(((bw - 6) * Math.max(0, e.hp)) / e.maxHp / 3) * 3;
+      g.fillStyle(0x2a1d17, 1);
+      g.fillRect(bx, by, bw, 9);
+      g.fillStyle(0x5a2a2a, 1);
+      g.fillRect(bx + 3, by + 3, bw - 6, 3);
+      g.fillStyle(def.boss ? 0xff6b4a : 0x7ee05a, 1);
+      g.fillRect(bx + 3, by + 3, fill, 3);
     }
 
     for (const p of w.projectiles) {
-      if (pixel) {
-        // 픽셀 투사체: 3픽셀 격자에 맞춘 사각형
-        const px = Math.round((p.x * TILE) / 3) * 3;
-        const py = Math.round((TOP + p.y * TILE) / 3) * 3;
-        if (p.kind === 'arrow') {
-          g.fillStyle(0x2a1d17, 1);
-          g.fillRect(px - 3, py - 3, 9, 6);
-          g.fillStyle(0xe8d3a8, 1);
-          g.fillRect(px - 3, py, 6, 3);
-        } else {
-          g.fillStyle(0x2a1d17, 1);
-          g.fillRect(px - 6, py - 6, 12, 12);
-          g.fillStyle(0xff8c42, 1);
-          g.fillRect(px - 3, py - 3, 6, 6);
-        }
-        continue;
-      }
+      // 픽셀 투사체: 3픽셀 격자에 맞춘 사각형
+      const px = Math.round((p.x * TILE) / 3) * 3;
+      const py = Math.round((TOP + p.y * TILE) / 3) * 3;
       if (p.kind === 'arrow') {
-        g.fillStyle(0x5d4037, 1);
-        g.fillCircle(p.x * TILE, TOP + p.y * TILE, 3);
-      } else if (p.kind === 'stone') {
-        g.fillStyle(0x8d8d8d, 1);
-        g.fillCircle(p.x * TILE, TOP + p.y * TILE, 7);
-        g.fillStyle(0xbdbdbd, 1);
-        g.fillCircle(p.x * TILE - 2, TOP + p.y * TILE - 2, 3);
+        g.fillStyle(0x2a1d17, 1);
+        g.fillRect(px - 3, py - 3, 9, 6);
+        g.fillStyle(0xe8d3a8, 1);
+        g.fillRect(px - 3, py, 6, 3);
       } else {
+        g.fillStyle(0x2a1d17, 1);
+        g.fillRect(px - 6, py - 6, 12, 12);
         g.fillStyle(0xff8c42, 1);
-        g.fillCircle(p.x * TILE, TOP + p.y * TILE, 6);
+        g.fillRect(px - 3, py - 3, 6, 6);
       }
     }
 
@@ -1702,10 +938,9 @@ export class GameScene extends Phaser.Scene {
       const py = TOP + h.y * TILE;
       const kind = this.mode.tower;
       const ok = w.checkTower(kind, h).ok;
-      g.fillStyle(ok ? C.ok : C.bad, 0.3);
+      g.fillStyle(ok ? PLACE.ok : PLACE.bad, 0.3);
       g.fillRoundedRect(px, py, TILE, TILE, 8);
-      if (ok && !pixel) this.drawTower(g, { kind, level: 1, x: h.x, y: h.y }, 0.55);
-      if (pixel && this.previewSprite) {
+      if (this.previewSprite) {
         this.previewSprite
           .setTexture(this.towerKey(kind, 1))
           .setPosition(MAP_X + px + TILE / 2, py + TILE)
@@ -1733,269 +968,6 @@ export class GameScene extends Phaser.Scene {
       const onPath = w.isPath(q);
       g.fillStyle(color, alpha * (onPath ? 1.6 : 0.7)).fillRect(q.x * TILE + 2, TOP + q.y * TILE + 2, TILE - 4, TILE - 4);
       g.lineStyle(1, color, Math.min(1, alpha * 3)).strokeRect(q.x * TILE + 2, TOP + q.y * TILE + 2, TILE - 4, TILE - 4);
-    }
-  }
-
-  private drawEnemy(g: Phaser.GameObjects.Graphics, kind: EnemyKind, x: number, y: number, t: number): void {
-    const def = ENEMIES[kind];
-    const r = def.radius * TILE;
-    const bob = Math.sin(t * 8) * 1.5;
-    const look = def.look ?? kind;
-    if (def.healAura) {
-      g.lineStyle(2, 0x9be7a0, 0.35 + 0.2 * Math.sin(t * 3));
-      g.strokeCircle(x, y, def.healAura.radius * TILE);
-    }
-    switch (look) {
-      case 'blob': {
-        const c = def.color ?? 0x9e9e9e;
-        g.fillStyle(c, 0.3);
-        g.fillCircle(x, y + bob, r * 1.3);
-        g.fillStyle(c, 1);
-        g.fillEllipse(x, y + bob, r * 2, r * 1.8);
-        g.fillStyle(0xffffff, 0.35);
-        g.fillEllipse(x - r * 0.35, y - r * 0.45 + bob, r * 0.7, r * 0.35);
-        g.fillStyle(0xffffff, 1);
-        g.fillCircle(x - r * 0.35, y - r * 0.1 + bob, r * 0.2);
-        g.fillCircle(x + r * 0.35, y - r * 0.1 + bob, r * 0.2);
-        g.fillStyle(0x263238, 1);
-        g.fillCircle(x - r * 0.3, y - r * 0.08 + bob, r * 0.09);
-        g.fillCircle(x + r * 0.4, y - r * 0.08 + bob, r * 0.09);
-        break;
-      }
-      case 'hedgehog':
-        g.fillStyle(0x6d4c41, 1);
-        for (let k = 0; k < 9; k++) {
-          const a = Math.PI + (k / 8) * Math.PI;
-          g.fillTriangle(x + Math.cos(a - 0.2) * r * 0.8, y + Math.sin(a - 0.2) * r * 0.8 + bob, x + Math.cos(a) * r * 1.35, y + Math.sin(a) * r * 1.35 + bob, x + Math.cos(a + 0.2) * r * 0.8, y + Math.sin(a + 0.2) * r * 0.8 + bob);
-        }
-        g.fillStyle(0x8d6e63, 1);
-        g.fillEllipse(x, y + bob, r * 2, r * 1.5);
-        g.fillStyle(0xf3d9c0, 1);
-        g.fillCircle(x + r * 0.75, y + r * 0.1 + bob, r * 0.4);
-        g.fillStyle(0x3e2723, 1);
-        g.fillCircle(x + r * 1.05, y + r * 0.1 + bob, r * 0.1);
-        g.fillCircle(x + r * 0.7, y - r * 0.05 + bob, r * 0.08);
-        break;
-      case 'jelly':
-      case 'jellet': {
-        const wob = Math.sin(t * 6) * r * 0.08;
-        g.fillStyle(0x7ed6c8, 0.85);
-        g.fillEllipse(x, y + r * 0.1 + bob, r * 2 + wob, r * 1.7 - wob);
-        g.fillStyle(0xffffff, 0.6);
-        g.fillEllipse(x - r * 0.35, y - r * 0.3 + bob, r * 0.6, r * 0.3);
-        g.fillStyle(0x24534d, 1);
-        g.fillCircle(x - r * 0.3, y + bob, r * 0.12);
-        g.fillCircle(x + r * 0.3, y + bob, r * 0.12);
-        break;
-      }
-      case 'digger':
-        g.fillStyle(0x5d4037, 1);
-        g.fillEllipse(x, y + bob, r * 2, r * 1.6);
-        g.fillStyle(0xf8bbd0, 1);
-        g.fillCircle(x + r * 0.85, y + bob, r * 0.22);
-        g.fillStyle(0xd7ccc8, 1);
-        g.fillEllipse(x + r * 0.55, y + r * 0.55 + bob, r * 0.6, r * 0.3);
-        g.fillStyle(0x212121, 1);
-        g.fillCircle(x + r * 0.45, y - r * 0.3 + bob, r * 0.1);
-        break;
-      case 'fairy': {
-        const flap = Math.abs(Math.sin(t * 14));
-        g.fillStyle(0xe1f5fe, 0.9);
-        g.fillEllipse(x - r * 0.75, y - r * 0.4 + bob, r * 1.1, r * (0.5 + 0.6 * flap));
-        g.fillEllipse(x + r * 0.75, y - r * 0.4 + bob, r * 1.1, r * (0.5 + 0.6 * flap));
-        g.fillStyle(0xa5d6a7, 1);
-        g.fillCircle(x, y + bob, r * 0.7);
-        g.fillStyle(0xfff59d, 1);
-        g.fillCircle(x, y - r * 0.85 + bob, r * 0.25);
-        break;
-      }
-      case 'bat': {
-        const flap = Math.sin(t * 16);
-        g.fillStyle(0x4a3f6b, 1);
-        g.fillTriangle(x, y + bob, x - r * 1.6, y - r * (0.4 + 0.6 * flap) + bob, x - r * 0.6, y + r * 0.5 + bob);
-        g.fillTriangle(x, y + bob, x + r * 1.6, y - r * (0.4 + 0.6 * flap) + bob, x + r * 0.6, y + r * 0.5 + bob);
-        g.fillStyle(0x5e5287, 1);
-        g.fillCircle(x, y + bob, r * 0.7);
-        g.fillStyle(0xff5252, 1);
-        g.fillCircle(x - r * 0.25, y - r * 0.1 + bob, r * 0.12);
-        g.fillCircle(x + r * 0.25, y - r * 0.1 + bob, r * 0.12);
-        break;
-      }
-      case 'mushroom':
-        g.fillStyle(0xfff3e0, 1);
-        g.fillRect(x - r * 0.45, y - r * 0.1 + bob, r * 0.9, r * 0.9);
-        g.fillStyle(0xe63946, 1);
-        g.fillEllipse(x, y - r * 0.25 + bob, r * 2, r * 1.3);
-        g.fillStyle(0xffffff, 1);
-        g.fillCircle(x - r * 0.4, y - r * 0.4 + bob, r * 0.2);
-        g.fillCircle(x + r * 0.35, y - r * 0.3 + bob, r * 0.16);
-        break;
-      case 'squirrel':
-        g.fillStyle(0xd9822b, 1);
-        g.fillCircle(x - r * 0.9, y - r * 0.5 + bob, r * 0.7);
-        g.fillStyle(0xf4a259, 1);
-        g.fillCircle(x, y + bob, r);
-        g.fillStyle(0x3d2b1f, 1);
-        g.fillCircle(x + r * 0.35, y - r * 0.2 + bob, r * 0.15);
-        break;
-      case 'turtle':
-        g.fillStyle(0x8bc34a, 1);
-        g.fillCircle(x + r * 0.9, y + bob, r * 0.35);
-        g.fillStyle(0x5f8d3a, 1);
-        g.fillEllipse(x, y + bob, r * 2, r * 1.5);
-        g.fillStyle(0x7fae55, 1);
-        g.fillCircle(x, y + bob, r * 0.45);
-        break;
-      case 'giant':
-        g.fillStyle(0x9e9e9e, 1);
-        g.fillRoundedRect(x - r, y - r + bob, r * 2, r * 2, r * 0.5);
-        g.fillStyle(0x7cb342, 1);
-        g.fillEllipse(x, y - r * 0.9 + bob, r * 1.4, r * 0.5);
-        g.fillStyle(0x424242, 1);
-        g.fillCircle(x - r * 0.35, y - r * 0.2 + bob, r * 0.15);
-        g.fillCircle(x + r * 0.35, y - r * 0.2 + bob, r * 0.15);
-        break;
-      case 'shadow':
-        g.fillStyle(0x9575cd, 0.35);
-        g.fillCircle(x, y + bob, r * 1.4);
-        g.fillStyle(0x7e57c2, 1);
-        g.fillCircle(x, y + bob, r);
-        g.fillStyle(0xfff59d, 1);
-        g.fillCircle(x - r * 0.35, y - r * 0.15 + bob, r * 0.2);
-        g.fillCircle(x + r * 0.35, y - r * 0.15 + bob, r * 0.2);
-        break;
-      case 'toad':
-        g.fillStyle(0x6b8e23, 1);
-        g.fillEllipse(x, y + r * 0.2 + bob, r * 2.1, r * 1.5);
-        g.fillStyle(0x9acd32, 1);
-        g.fillCircle(x - r * 0.5, y - r * 0.45 + bob, r * 0.38);
-        g.fillCircle(x + r * 0.5, y - r * 0.45 + bob, r * 0.38);
-        g.fillStyle(0x2f3b12, 1);
-        g.fillCircle(x - r * 0.5, y - r * 0.45 + bob, r * 0.16);
-        g.fillCircle(x + r * 0.5, y - r * 0.45 + bob, r * 0.16);
-        g.fillStyle(0xffd166, 1);
-        g.fillTriangle(x - r * 0.4, y - r * 0.75 + bob, x, y - r * 1.15 + bob, x + r * 0.4, y - r * 0.75 + bob);
-        break;
-      case 'wolf':
-        g.fillStyle(0xb0bec5, 1);
-        g.fillEllipse(x, y + bob, r * 2.1, r * 1.3);
-        g.fillStyle(0xeceff1, 1);
-        g.fillCircle(x + r * 0.85, y - r * 0.3 + bob, r * 0.55);
-        g.fillStyle(0x90a4ae, 1);
-        g.fillTriangle(x + r * 0.6, y - r * 0.7 + bob, x + r * 0.75, y - r * 1.2 + bob, x + r * 0.95, y - r * 0.75 + bob);
-        g.fillTriangle(x + r * 0.95, y - r * 0.7 + bob, x + r * 1.15, y - r * 1.15 + bob, x + r * 1.25, y - r * 0.6 + bob);
-        g.fillStyle(0x4fc3f7, 1);
-        g.fillCircle(x + r * 0.95, y - r * 0.35 + bob, r * 0.12);
-        g.fillStyle(0xeceff1, 1);
-        g.fillEllipse(x - r * 1.05, y - r * 0.2 + bob, r * 0.8, r * 0.4);
-        break;
-      case 'snowking':
-        g.fillStyle(0xffffff, 1);
-        g.fillCircle(x, y + r * 0.35 + bob, r * 0.9);
-        g.fillCircle(x, y - r * 0.55 + bob, r * 0.6);
-        g.lineStyle(2, 0xb0c4d4, 1);
-        g.strokeCircle(x, y + r * 0.35 + bob, r * 0.9);
-        g.strokeCircle(x, y - r * 0.55 + bob, r * 0.6);
-        g.fillStyle(0xffd166, 1);
-        g.fillTriangle(x - r * 0.45, y - r * 1.05 + bob, x - r * 0.3, y - r * 1.45 + bob, x - r * 0.1, y - r * 1.05 + bob);
-        g.fillTriangle(x - r * 0.15, y - r * 1.05 + bob, x, y - r * 1.55 + bob, x + r * 0.15, y - r * 1.05 + bob);
-        g.fillTriangle(x + r * 0.1, y - r * 1.05 + bob, x + r * 0.3, y - r * 1.45 + bob, x + r * 0.45, y - r * 1.05 + bob);
-        g.fillStyle(0x37474f, 1);
-        g.fillCircle(x - r * 0.2, y - r * 0.6 + bob, r * 0.08);
-        g.fillCircle(x + r * 0.2, y - r * 0.6 + bob, r * 0.08);
-        g.fillStyle(0xff8a65, 1);
-        g.fillTriangle(x, y - r * 0.5 + bob, x + r * 0.35, y - r * 0.42 + bob, x, y - r * 0.38 + bob);
-        break;
-      case 'mole':
-        g.fillStyle(0x6d4c41, 1);
-        g.fillEllipse(x, y + bob, r * 2, r * 1.6);
-        g.fillStyle(0xf8bbd0, 1);
-        g.fillCircle(x + r * 0.85, y + bob, r * 0.22);
-        g.fillStyle(0x212121, 1);
-        g.fillCircle(x + r * 0.45, y - r * 0.3 + bob, r * 0.09);
-        g.fillStyle(0xffd54f, 1);
-        g.fillRect(x - r * 0.5, y - r * 0.95 + bob, r * 0.9, r * 0.25);
-        g.fillStyle(0xfff59d, 1);
-        g.fillCircle(x - r * 0.05, y - r * 0.82 + bob, r * 0.14);
-        break;
-      case 'bear':
-        g.fillStyle(0x8d5a3b, 1);
-        g.fillCircle(x - r * 0.65, y - r * 0.7 + bob, r * 0.3);
-        g.fillCircle(x + r * 0.65, y - r * 0.7 + bob, r * 0.3);
-        g.fillCircle(x, y + bob, r);
-        g.fillStyle(0xd7b48a, 1);
-        g.fillEllipse(x, y + r * 0.3 + bob, r * 0.9, r * 0.6);
-        g.fillStyle(0x3e2723, 1);
-        g.fillCircle(x - r * 0.35, y - r * 0.2 + bob, r * 0.1);
-        g.fillCircle(x + r * 0.35, y - r * 0.2 + bob, r * 0.1);
-        g.fillCircle(x, y + r * 0.2 + bob, r * 0.12);
-        g.fillStyle(0xe07a3f, 1);
-        g.fillEllipse(x + r * 0.5, y - r * 0.85 + bob, r * 0.45, r * 0.25);
-        break;
-      case 'golem':
-        g.fillStyle(0x7e8bbf, 1);
-        g.fillRoundedRect(x - r, y - r * 0.8 + bob, r * 2, r * 1.8, r * 0.4);
-        g.fillStyle(0x7fe3f5, 1);
-        g.fillTriangle(x - r * 0.6, y - r * 0.8 + bob, x - r * 0.35, y - r * 1.4 + bob, x - r * 0.1, y - r * 0.8 + bob);
-        g.fillStyle(0xd59cf5, 1);
-        g.fillTriangle(x + r * 0.1, y - r * 0.8 + bob, x + r * 0.4, y - r * 1.5 + bob, x + r * 0.7, y - r * 0.8 + bob);
-        g.fillStyle(0xfff59d, 1);
-        g.fillCircle(x - r * 0.35, y - r * 0.1 + bob, r * 0.14);
-        g.fillCircle(x + r * 0.35, y - r * 0.1 + bob, r * 0.14);
-        break;
-      case 'gatekeeper':
-        g.fillStyle(0xfff3b0, 0.3);
-        g.fillCircle(x, y + bob, r * 1.5);
-        g.fillStyle(0x3949ab, 1);
-        g.fillRoundedRect(x - r * 0.9, y - r + bob, r * 1.8, r * 2, { tl: r * 0.9, tr: r * 0.9, bl: r * 0.2, br: r * 0.2 });
-        g.fillStyle(0xffd166, 1);
-        g.fillCircle(x, y - r * 0.2 + bob, r * 0.45);
-        g.fillStyle(0x3949ab, 1);
-        g.fillCircle(x, y - r * 0.2 + bob, r * 0.2);
-        g.fillStyle(0xfff59d, 1);
-        g.fillTriangle(x - r * 0.12, y - r * 1.25 + bob, x, y - r * 1.6 + bob, x + r * 0.12, y - r * 1.25 + bob);
-        break;
-      case 'queen':
-        g.fillStyle(0x2e7d32, 0.35);
-        g.fillCircle(x, y + bob, r * 1.45);
-        g.fillStyle(0x4e342e, 1);
-        for (let k = 0; k < 8; k++) {
-          const a = (k / 8) * Math.PI * 2 + t * 0.5;
-          g.fillTriangle(
-            x + Math.cos(a) * r * 0.8,
-            y + Math.sin(a) * r * 0.8 + bob,
-            x + Math.cos(a + 0.25) * r * 1.25,
-            y + Math.sin(a + 0.25) * r * 1.25 + bob,
-            x + Math.cos(a + 0.5) * r * 0.8,
-            y + Math.sin(a + 0.5) * r * 0.8 + bob,
-          );
-        }
-        g.fillStyle(0x66bb6a, 1);
-        g.fillCircle(x, y + bob, r * 0.85);
-        g.fillStyle(0xf48fb1, 1);
-        g.fillCircle(x, y - r * 0.7 + bob, r * 0.28);
-        g.fillStyle(0xfff59d, 1);
-        g.fillCircle(x - r * 0.3, y - r * 0.05 + bob, r * 0.14);
-        g.fillCircle(x + r * 0.3, y - r * 0.05 + bob, r * 0.14);
-        break;
-    }
-    // 다른 모양을 빌린 보스는 왕관으로 구분한다
-    if (def.boss && def.look) {
-      const cy = y - r * 1.05 + bob;
-      g.fillStyle(0xffd166, 1);
-      g.fillRect(x - r * 0.4, cy, r * 0.8, r * 0.22);
-      g.fillTriangle(x - r * 0.4, cy, x - r * 0.3, cy - r * 0.3, x - r * 0.15, cy);
-      g.fillTriangle(x - r * 0.12, cy, x, cy - r * 0.38, x + r * 0.12, cy);
-      g.fillTriangle(x + r * 0.15, cy, x + r * 0.3, cy - r * 0.3, x + r * 0.4, cy);
-      g.fillStyle(0xe76f51, 1);
-      g.fillCircle(x, cy + r * 0.1, r * 0.06);
-    }
-    if (def.armor) {
-      // 방어하는 적: 작은 방패 표시
-      g.fillStyle(0xb0bec5, 1);
-      g.fillRoundedRect(x - r - 4, y - r * 0.2 + bob, 8, 10, 3);
-      g.lineStyle(1, 0x607d8b, 1);
-      g.strokeRoundedRect(x - r - 4, y - r * 0.2 + bob, 8, 10, 3);
     }
   }
 
@@ -2162,7 +1134,7 @@ export class GameScene extends Phaser.Scene {
     const rows: { name: string; sub: string; icon: string; ok: boolean }[] = [{ name: '나 (견습 종지기)', sub: '아처 타워', icon: this.towerKey('arrow', 1), ok: true }];
     for (const c of w.chapter.companions) {
       const ok = w.has(c.id);
-      const icon = 'tower' in c.unlock ? this.towerKey(c.unlock.tower, 1) : 'px-raft';
+      const icon = 'tower' in c.unlock ? this.towerKey(c.unlock.tower, 1) : `${this.prefix}-raft`;
       rows.push({ name: ok ? c.name : '???', sub: ok ? c.short : `${c.afterRound}라운드 뒤 합류`, icon, ok });
     }
     // 일행이 많으면(최대 8명) 줄 간격을 줄여 '이번 목표' 칸과 겹치지 않게 한다
@@ -2232,9 +1204,8 @@ export class GameScene extends Phaser.Scene {
       const def = ENEMIES[kind];
       g.fillStyle(UI.frameDark, 1).fillRect(x0 + 12, y, 30, 30);
       g.fillStyle(def.boss ? UI.blood : UI.inset, 1).fillRect(x0 + 13, y + 1, 28, 28);
-      const ek = this.textures.exists(this.enemyKey(kind, 0)) ? this.enemyKey(kind, 0) : `px-${kind}-0`;
-      const unit = this.textures.exists(this.enemyKey(kind, 0)) ? STYLES[this.art ?? 'gothic'].unit : 1;
-      if (this.textures.exists(ek)) this.icon(x0 + 27, y + 15, ek, { scale: (def.boss ? 1 : 1.5) / unit });
+      const ek = this.enemyKey(kind, 0);
+      if (this.textures.exists(ek)) this.icon(x0 + 27, y + 15, ek, { scale: (def.boss ? 1 : 1.5) / STYLES[this.art].unit });
       else this.icon(x0 + 27, y + 15, 'icon-skull', { scale: 2, tint: def.boss ? 0xff8a7a : 0xcfc4ad });
       this.label(x0 + 48, y + 2, def.name, { color: def.boss ? UI.red : UI.bone, wrap: cw - 64 });
       const traits = enemyTraits(def);

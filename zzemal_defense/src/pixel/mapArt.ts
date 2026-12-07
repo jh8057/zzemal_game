@@ -325,7 +325,7 @@ const SKIES: Record<string, { bands: string[]; stars?: boolean }> = {
   sky: { bands: ['#f6c46a', '#f8d488', '#fae2a8', '#fcecc8', '#fff6e4'] }, // 금빛 새벽
 };
 
-export function renderPixelMap(w: World, style: PixelStyle = 'gothic', theme = 'forest'): HTMLCanvasElement {
+export function renderPixelMap(w: World, style: PixelStyle, theme = 'forest'): HTMLCanvasElement {
   const unit = STYLES[style].unit;
   const T = Math.round(16 * unit);
   const s = (n: number) => n * unit; // 16픽셀 기준 길이를 이 버전의 픽셀로

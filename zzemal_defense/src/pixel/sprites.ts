@@ -1039,9 +1039,8 @@ export const ENEMY_MOTION: Record<string, { fps: number; style: 'hop' | 'scurry'
 // ---------- 그림 버전(픽셀 스타일) ----------
 
 /** 그림 버전 비교 시험(그림 방향 4차): 같은 그림을 해상도·색 규칙만 바꿔 뽑는다 */
-export type PixelStyle = 'gothic' | 'hires' | 'dusk';
+export type PixelStyle = 'hires' | 'dusk';
 export const STYLES: Record<PixelStyle, { prefix: string; unit: number; label: string }> = {
-  gothic: { prefix: 'px', unit: 1, label: '밝은 고딕 픽셀(16px)' },
   hires: { prefix: 'hr', unit: 1.5, label: '고해상도 픽셀(24px, 자동 음영)' },
   dusk: { prefix: 'dk', unit: 1.5, label: '황혼빛 고해상도(24px, 색 테두리·따뜻한 빛·긴 그림자)' },
 };
