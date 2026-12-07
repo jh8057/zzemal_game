@@ -106,8 +106,8 @@ func _formation_tag(u) -> String:
 
 
 ## 살아 있는 모든 적에게서 방패병 뒤에 가려져 있는가(방패 막기 구역).
-func _covered_from_all(healer) -> bool:
+func _covered_from_all(ally) -> bool:
 	for e in state.enemies:
-		if e.is_alive() and not EnemyAI.is_covered(e, healer, state):
+		if e.is_alive() and not EnemyAI.is_covered(e, ally, state):
 			return false
 	return true

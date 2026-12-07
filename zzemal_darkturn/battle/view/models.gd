@@ -19,7 +19,6 @@ static func build(model_id: String, color: Color) -> Node3D:
 		"knight": _knight(body, color)
 		"shield": _shieldbearer(body, color)
 		"archer": _archer(body, color)
-		"priest": _priest(body, color)
 		"ghoul": _ghoul(body, color)
 		"skeleton": _skeleton(body, color, false)
 		"bone_knight": _skeleton(body, color, true)
@@ -71,22 +70,6 @@ static func _archer(b: Node3D, c: Color) -> void:
 	var bow := L.part(b, L.torus(0.55, 0.6, 12), Color(0.35, 0.22, 0.1), h["left"] + Vector3(-0.05, 0.45, -0.2), Vector3(0, 0, 90))
 	bow.scale = Vector3(1, 1, 0.35)
 	L.part(b, L.cyl(0.08, 0.08, 0.55), Color(0.3, 0.2, 0.12), Vector3(0.12, 1.25, 0.22), Vector3(-15, 0, 10))
-
-
-static func _priest(b: Node3D, c: Color) -> void:
-	L.part(b, L.cyl(0.22, 0.48, 1.3, 7), c, Vector3(0, 0.65, 0))
-	L.part(b, L.cyl(0.26, 0.24, 0.4, 7), c.darkened(0.1), Vector3(0, 1.45, 0))
-	L.part(b, L.ball(0.18, 6, 4), SKIN, Vector3(0, 1.78, 0))
-	L.part(b, L.cyl(0.05, 0.28, 0.5, 6), c.darkened(0.25), Vector3(0, 1.88, 0.03))
-	L.part(b, L.box(0.12, 0.7, 0.14), c.darkened(0.15), Vector3(0.36, 1.2, 0), Vector3(0, 0, 12))
-	L.part(b, L.cyl(0.035, 0.035, 1.9), Color(0.35, 0.25, 0.15), Vector3(0.48, 0.95, -0.1))
-	L.part(b, L.ball(0.1, 6, 4), Color(1, 0.85, 0.5), Vector3(0.48, 1.95, -0.1), Vector3.ZERO, 0.0, Color(1, 0.75, 0.35))
-	var glow := OmniLight3D.new()
-	glow.light_color = Color(1, 0.8, 0.5)
-	glow.light_energy = 0.8
-	glow.omni_range = 2.5
-	glow.position = Vector3(0.48, 1.95, -0.1)
-	b.add_child(glow)
 
 
 static func _eyes(b: Node3D, y: float, z: float, spread: float, col: Color = RED_EYE) -> void:

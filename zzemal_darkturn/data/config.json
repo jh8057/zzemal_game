@@ -159,7 +159,6 @@
     "guard_mult": 0.5,
     "back_safe_dist": 3.5,
     "back_dmg_mult": 1.25,
-    "back_heal_mult": 1.3,
     "flank_dist": 2.0,
     "flank_mult": 1.2
   }

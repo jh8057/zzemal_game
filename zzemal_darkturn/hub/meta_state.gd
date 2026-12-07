@@ -51,14 +51,19 @@ func hire(class_id: String, member_name: String, cost: int) -> String:
 	return add_member(class_id, member_name)
 
 
-## 고용·합류 가능한 직업(주인공·숨긴 직업 제외).
+## 고용·합류 가능한 직업(주인공 제외).
 static func hireable(units: Dictionary) -> Array:
-	return units.keys().filter(func(k): return k != "hero" and not units[k].get("hidden", false))
+	return units.keys().filter(func(k): return k != "hero")
 
 
-## 숨긴 직업 동료는 출정에서 빼고, 인원을 max_party로 자른다(예전 저장 파일 대응).
+## 예전 저장 파일 대응: 없어진 직업(예: 사제) 동료는 장비를 창고에 두고 떠난다. 파티는 max_party로 자른다.
 func sanitize_party(units: Dictionary, max_party: int) -> void:
-	party = party.filter(func(uid): return members.has(uid) and not units.get(members[uid]["class_id"], {}).get("hidden", false))
+	for uid in companions():
+		if not units.has(members[uid]["class_id"]):
+			for slot_name in EQUIP_SLOTS:
+				unequip(uid, slot_name)
+			members.erase(uid)
+	party = party.filter(func(uid): return members.has(uid))
 	if not HERO_UID in party:
 		party.push_front(HERO_UID)
 	party = party.slice(0, max_party)

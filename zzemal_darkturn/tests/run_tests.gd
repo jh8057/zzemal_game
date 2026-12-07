@@ -48,7 +48,7 @@ func _init() -> void:
 	test_combos()
 	test_terrain_and_dodge()
 	test_summon_and_loadout()
-	test_healer_targeting()
+	test_enemy_targeting()
 	test_map()
 	test_sight()
 	test_combo()
@@ -140,13 +140,11 @@ func test_movement() -> void:
 func test_targeting_and_skills() -> void:
 	var hero = _unit("hero", "units", true, Vector2.ZERO)
 	var archer = _unit("archer", "units", true, Vector2.ZERO)
-	var priest = _unit("priest", "units", true, Vector2.ZERO)
 	var g1 = _unit("ghoul", "enemies", false, Vector2.ZERO)
 	var g2 = _unit("ghoul", "enemies", false, Vector2.ZERO)
-	var st = _state([hero, archer, priest], [g1, g2])
+	var st = _state([hero, archer], [g1, g2])
 	hero.pos = Vector2(0, 0)
 	archer.pos = Vector2(-5, 0)
-	priest.pos = Vector2(-1, 2)
 	g1.pos = Vector2(1.5, 0)
 	g2.pos = Vector2(4, 0)
 	check(st.targets_for(hero, "slash") == [g1], "근접: 사거리 안 가장 가까운 적")
@@ -165,15 +163,7 @@ func test_targeting_and_skills() -> void:
 	check(int(hero.cooldowns.get("heavy_strike", 0)) == 3, "처형 쿨다운 3")
 	st.begin_turn(hero)
 	check(int(hero.cooldowns["heavy_strike"]) == 2 and st.use_block_reason(hero, "heavy_strike").contains("2턴"), "자기 턴마다 쿨다운 감소")
-	hero.hp = 40
-	archer.hp = 70
-	st.begin_turn(priest)
-	check(st.targets_for(priest, "heal") == [hero], "치유: HP 비율 낮은 아군 (사거리 안)")
-	st.resolve(priest, "heal", [hero])
-	check(hero.hp == 72, "치유 8*4=32 (실제 %d)" % hero.hp)
-	check(st.targets_for(priest, "bless") == [hero], "축복: 자신 제외, 공격력 높은 아군")
-	st.resolve(priest, "bless", [hero])
-	check(hero.statuses.get("blessed", false), "축복 상태")
+	hero.statuses["blessed"] = true  # 잿빛 망토(회피 후 축복) 유물이 거는 상태
 	var hp0: int = g2.hp
 	g2.pos = Vector2(1.2, 1.0)
 	st.begin_turn(hero)
@@ -304,10 +294,7 @@ func test_combos() -> void:
 	check(shield.statuses.has("barrier") and hero.statuses.has("barrier"), "방벽: 주변 아군")
 	var dmg: Array = st.resolve(g, "claw", [hero])
 	check(int(dmg[0]["amount"]) == roundi((15 - 4) * 0.6), "방벽: 받는 피해 40% 감소")
-	var priest = _unit("priest", "units", true, Vector2(-3, -2))
-	st.allies.append(priest)
-	priest.pos = Vector2(-3, -2)
-	st.resolve(priest, "root", [g])
+	g.statuses["rooted"] = true
 	g.pos = Vector2(0.5, 0)
 	st.move(g, Vector2(-1, 0))
 	check(g.pos == Vector2(0.5, 0), "속박: 움직이지 못함")
@@ -376,29 +363,21 @@ func test_summon_and_loadout() -> void:
 	check(UnitFactory.loadout_skills(member, D["units"]["hero"])[2] == "dash", "잘못된 편성은 기본값")
 
 
-func test_healer_targeting() -> void:
+func test_enemy_targeting() -> void:
 	var hero = _unit("hero", "units", true, Vector2.ZERO)
 	var shield = _unit("shieldbearer", "units", true, Vector2.ZERO)
-	var priest = _unit("priest", "units", true, Vector2.ZERO)
+	var archer = _unit("archer", "units", true, Vector2.ZERO)
 	var g = _unit("ghoul", "enemies", false, Vector2.ZERO)
-	var st = _state([hero, shield, priest], [g])
+	var st = _state([hero, shield, archer], [g])
 	g.pos = Vector2(4, 0)
 	hero.pos = Vector2(2, 2)
-	priest.pos = Vector2(-3, -2)
+	archer.pos = Vector2(-3, -2)
 	shield.pos = Vector2(-2, 2.5)
-	check(EnemyAI.plan(g, st, _rng())["target"] == hero, "사제 우선 없음: 가장 가까운 아군을 노림")
+	check(EnemyAI.plan(g, st, _rng())["target"] == hero, "가장 가까운 아군을 노림")
 	shield.pos = Vector2(0.5, -0.9)
-	check(EnemyAI.is_covered(g, priest, st), "적-사제 일직선 위 방패병 = 엄호")
+	check(EnemyAI.is_covered(g, archer, st), "적-궁수 일직선 위 방패병 = 엄호")
 	shield.statuses["taunt"] = true
 	check(EnemyAI.plan(g, st, _rng())["target"] == shield, "도발이 가장 우선")
-	shield.statuses.erase("taunt")
-	hero.hp = 50
-	shield.hp = 60
-	priest.pos = Vector2(-1, 0)
-	var t: Array = st.targets_for(priest, "radiance")
-	check(hero in t and shield in t and priest in t, "정화의 빛: 주변 5m 아군 전부")
-	st.resolve(priest, "radiance", t)
-	check(hero.hp == 50 + roundi(8 * 2.2), "정화의 빛 회복 8*2.2=18 (실제 %d)" % (hero.hp - 50))
 
 
 func test_map() -> void:
@@ -479,38 +458,30 @@ func test_combo() -> void:
 	st.begin_turn(hero)
 	check(st.combo == 0 and st.can_use(hero, "slash"), "차례가 바뀌면 연타 초기화")
 	var shield = _runit("shieldbearer", "units", true, Vector2(0, -1))
-	var priest = _runit("priest", "units", true, Vector2(-1, 0))
 	var g = _runit("ghoul", "enemies", false, Vector2(1.0, -1))
-	var st2 = _rstate([shield, priest], [g])
+	var st2 = _rstate([shield], [g])
 	for i in 3:
 		st2.resolve(shield, "bash", [g])
 	check(g.statuses.has("staggered"), "방패 치기 마무리 → 비틀거림")
-	priest.hp = 50
-	priest.pos = Vector2(-3, 1)
-	for i in 3:
-		st2.resolve(priest, "smite", [g])
-	check(priest.hp > 50, "징벌 마무리 → 가장 다친 아군 회복")
 
 
 func test_formation() -> void:
 	var shield = _runit("shieldbearer", "units", true, Vector2(-1, 0))
-	var priest = _runit("priest", "units", true, Vector2(-4, 0))
-	var archer = _runit("archer", "units", true, Vector2(-4, 3))
+	var archer = _runit("archer", "units", true, Vector2(-4, 0))
 	var hero = _runit("hero", "units", true, Vector2(2, 1))
 	var g = _runit("ghoul", "enemies", false, Vector2(2, 0))
-	var st = _rstate([shield, priest, archer, hero], [g])
-	check(Formation.guard_for(st, g, priest) == shield, "방패병이 적-사제 일직선 위 → 대신 막음")
+	var st = _rstate([shield, archer, hero], [g])
+	check(Formation.guard_for(st, g, archer) == shield, "방패병이 적-궁수 일직선 위 → 대신 막음")
+	archer.pos = Vector2(-4, 3)
 	check(Formation.guard_for(st, g, archer) == null, "일직선 밖 아군은 못 막음")
+	archer.pos = Vector2(-4, 0)
 	st.guard_hits = {shield: true}
 	var r: Array = st.resolve(g, "claw", [shield])
 	check(r[0]["guard"] and int(r[0]["amount"]) == roundi((15 - 7) * 0.5), "방패 막기: 피해 절반 (실제 %d)" % int(r[0]["amount"]))
 	st.guard_hits = {}
-	check(Formation.backline_safe(st, priest) and not Formation.backline_safe(st, shield), "후열: 적이 멀면 사제 안전, 방패병은 전열")
-	priest.hp = 50
-	st.resolve(priest, "heal", [priest])
-	check(priest.hp == 50 + roundi(8 * 4.0 * 1.3), "후열 사제: 회복 +30%% (실제 %d)" % (priest.hp - 50))
+	check(Formation.backline_safe(st, archer) and not Formation.backline_safe(st, shield), "후열: 적이 멀면 궁수 안전, 방패병은 전열")
 	g.pos = Vector2(-3, 0.5)
-	check(not Formation.backline_safe(st, priest), "적이 붙으면 후열 효과 없음")
+	check(not Formation.backline_safe(st, archer), "적이 붙으면 후열 효과 없음")
 	g.pos = Vector2(3, 0)
 	g.facing = Vector2.LEFT
 	hero.pos = Vector2(1.6, 0)
@@ -539,13 +510,16 @@ func test_run() -> void:
 func test_meta_and_save() -> void:
 	var meta = MetaState.new_game(D["config"]["hub"], D["units"], _rng())
 	check(meta.party.size() == 2 and meta.party[0] == "hero", "시작 파티 2명")
-	check(not "priest" in MetaState.hireable(D["units"]) and "archer" in MetaState.hireable(D["units"]), "사제는 고용 후보에서 빠짐")
+	check(not "priest" in MetaState.hireable(D["units"]) and "archer" in MetaState.hireable(D["units"]), "사제는 고용 후보에 없음")
 	var old = MetaState.new_game(D["config"]["hub"], D["units"], _rng())
 	var p_uid: String = old.add_member("priest", "옛 사제")
 	var a_uid: String = old.add_member("archer", "궁수")
+	old.inventory.append("padded_coat")
+	old.equip(p_uid, "padded_coat", D["items"])
 	old.party = ["hero", p_uid, a_uid]
 	old.sanitize_party(D["units"], 2)
-	check(old.party == ["hero", a_uid], "예전 저장: 사제 제외·2명으로 자름 (%s)" % [old.party])
+	check(old.party == ["hero", a_uid] and not old.members.has(p_uid), "예전 저장: 없어진 사제는 명단에서 빠짐 (%s)" % [old.party])
+	check("padded_coat" in old.inventory, "예전 저장: 사제 장비는 창고로")
 	check(meta.buy("rusty_blade", 30) and meta.gold == 90, "구매")
 	check(meta.equip("hero", "rusty_blade", D["items"]) and meta.inventory.is_empty(), "장착")
 	var uid: String = meta.party[1]

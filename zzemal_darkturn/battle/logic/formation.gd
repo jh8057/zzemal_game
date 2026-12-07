@@ -1,7 +1,7 @@
 extends RefCounted
 ## 진형(자리 배치) 효과. 순수 함수. 수치는 config.formation.
 ## - 방패 막기: 적의 단일 공격 대상과 적 사이 일직선(폭 COVER_WIDTH)에 방패병이 서 있으면 방패병이 대신 막는다(피해 guard_mult배).
-## - 후열: 후열 직업(궁수·사제, line = "back")은 back_safe_dist 안에 적이 없으면 피해 back_dmg_mult배, 회복 back_heal_mult배.
+## - 후열: 후열 직업(궁수, line = "back")은 back_safe_dist 안에 적이 없으면 피해 back_dmg_mult배.
 ## - 협공: 전열 직업(line = "front")이 칠 때 다른 아군이 대상 flank_dist 안에 붙어 있으면 피해 flank_mult배.
 
 const EnemyAI = preload("res://battle/logic/enemy_ai.gd")

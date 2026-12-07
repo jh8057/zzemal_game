@@ -86,37 +86,5 @@
     ],
     "hire_cost": 70,
     "line": "back"
-  },
-  "priest": {
-    "name": "사제",
-    "class": "사제",
-    "hp": 100,
-    "atk": 8,
-    "def": 3,
-    "speed": 9,
-    "move_speed": 3.8,
-    "role": "healer",
-    "skills": [
-      "smite"
-    ],
-    "skill_pool": {
-      "q": [
-        "heal",
-        "bless"
-      ],
-      "e": [
-        "radiance",
-        "root"
-      ]
-    },
-    "model": "priest",
-    "color": [
-      0.7,
-      0.66,
-      0.55
-    ],
-    "hire_cost": 80,
-    "line": "back",
-    "hidden": true
   }
 }

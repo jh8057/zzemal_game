@@ -106,7 +106,7 @@ func _sub_text(skill_id: String) -> String:
 	if s.has("combo"):
 		var n: int = s["combo"].size()
 		var done: int = flow.state.combo
-		var fin: String = {"sweep": "휩쓸기", "stagger": "비틀거림", "mark": "표식", "heal_ally": "회복"}.get(s.get("finisher", {}).keys()[0] if not s.get("finisher", {}).is_empty() else "", "")
+		var fin: String = {"sweep": "휩쓸기", "stagger": "비틀거림", "mark": "표식"}.get(s.get("finisher", {}).keys()[0] if not s.get("finisher", {}).is_empty() else "", "")
 		return "%s%s  %d타 마무리:%s" % ["●".repeat(done), "○".repeat(n - done), n, fin]
 	if flow.state.combo_done(flow.actor) and s.get("effect", "damage") == "damage" and not s.get("extra", false):
 		return "연계 피해 +%d%%" % roundi((float(flow.state.config.get("combo", {}).get("chain_mult", 1.25)) - 1.0) * 100)

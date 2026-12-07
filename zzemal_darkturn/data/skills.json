@@ -4,8 +4,8 @@
     "power": 1.0,
     "range": 1.8,
     "cooldown": 0,
-    "windup_ms": 300,
-    "recover_ms": 350,
+    "windup_ms": 280,
+    "recover_ms": 200,
     "target": "enemy",
     "desc": "평타. 한 차례에 3연타까지. 3타째 마무리는 사거리 안 적 전부를 벤다.",
     "combo": [
@@ -65,8 +65,8 @@
     "power": 0.8,
     "range": 1.7,
     "cooldown": 0,
-    "windup_ms": 320,
-    "recover_ms": 370,
+    "windup_ms": 300,
+    "recover_ms": 210,
     "target": "enemy",
     "stagger_on_crit": true,
     "desc": "평타. 3연타까지. 3타째 마무리는 적을 비틀거리게 한다(약점이 계속 열림). 약점에 맞혀도 비틀거림.",
@@ -119,8 +119,8 @@
     "power": 1.0,
     "range": 7.0,
     "cooldown": 0,
-    "windup_ms": 360,
-    "recover_ms": 360,
+    "windup_ms": 330,
+    "recover_ms": 210,
     "target": "enemy",
     "desc": "평타. 3연타까지. 3타째 마무리는 표식(다른 아군의 다음 공격 +30%).",
     "combo": [
@@ -163,67 +163,6 @@
     "effect": "retreat",
     "extra": true,
     "desc": "가장 가까운 적에게서 뒤로 뛴다. 공격과 별개로 쓴다."
-  },
-  "smite": {
-    "name": "징벌",
-    "power": 0.9,
-    "range": 4.5,
-    "cooldown": 0,
-    "windup_ms": 340,
-    "recover_ms": 360,
-    "target": "enemy",
-    "desc": "평타. 3연타까지. 3타째 마무리는 가장 다친 아군을 회복한다.",
-    "combo": [
-      0.6,
-      0.7,
-      1.0
-    ],
-    "finisher": {
-      "heal_ally": 1.6
-    }
-  },
-  "heal": {
-    "name": "치유",
-    "power": 4.0,
-    "range": 6.5,
-    "cooldown": 0,
-    "windup_ms": 400,
-    "recover_ms": 250,
-    "target": "ally",
-    "effect": "heal",
-    "desc": "사거리 안에서 HP 비율이 가장 낮은 아군(자신 포함)을 회복."
-  },
-  "radiance": {
-    "name": "정화의 빛",
-    "power": 2.2,
-    "area": 5.0,
-    "cooldown": 2,
-    "windup_ms": 450,
-    "recover_ms": 250,
-    "target": "ally",
-    "effect": "heal",
-    "desc": "주변 5m 아군 전부(자신 포함)를 회복."
-  },
-  "bless": {
-    "name": "축복",
-    "range": 6.5,
-    "cooldown": 2,
-    "windup_ms": 300,
-    "recover_ms": 200,
-    "target": "ally",
-    "effect": "bless",
-    "desc": "다른 아군 1명(공격력 높은 순)의 다음 공격이 반드시 치명타."
-  },
-  "root": {
-    "name": "속박",
-    "range": 6.0,
-    "cooldown": 3,
-    "windup_ms": 350,
-    "recover_ms": 200,
-    "target": "enemy",
-    "effect": "status",
-    "status": "rooted",
-    "desc": "적 1명이 다음 차례에 움직이지 못한다."
   },
   "claw": {
     "name": "할퀴기",
