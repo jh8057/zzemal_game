@@ -30,7 +30,7 @@ var ai: String = "melee"       # 적 행동 방식: melee / kite / skirmish
 var keep_away: float = 0.0     # kite: 이 거리 안으로 아군이 오면 물러남
 var retreat_dist: float = 0.0  # skirmish: 공격 후 물러나는 거리
 var desc: String = ""
-var role: String = ""          # 아군 역할: tank / healer (적 표적 규칙용)
+var role: String = ""          # 아군 역할: tank (방패 막기·진형용)
 var line: String = ""          # 진형: front(전열: 협공) / back(후열: 안전하면 강화)
 
 

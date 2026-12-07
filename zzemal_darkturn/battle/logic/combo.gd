@@ -1,6 +1,6 @@
 extends RefCounted
 ## 평타 연타. 기본 공격 스킬에 "combo": [배율…]이 있으면 한 차례에 그 횟수만큼 칠 수 있다(행동권과 별개).
-## 마지막 타는 마무리: "finisher"의 효과를 더한다(sweep = 사거리 안 적 전부, stagger, mark, heal_ally = 가장 다친 아군 회복 배율).
+## 마지막 타는 마무리: "finisher"의 효과를 더한다(sweep = 사거리 안 적 전부, stagger, mark).
 ## 연타를 끝까지 친 뒤 같은 차례에 쓰는 공격 스킬은 연계 피해(config.combo.chain_mult).
 
 

@@ -175,10 +175,6 @@ func targets_for(actor, skill_id: String) -> Array:
 	var sweep: bool = actor.is_ally and Combo.next_is_finisher(self, s) and s.get("finisher", {}).get("sweep", false)
 	if out.is_empty() or s.get("aoe", false) or s.has("area") or sweep:
 		return out
-	if s.get("effect", "") == "bless":
-		out = out.filter(func(u): return u != actor)
-		out.sort_custom(func(a, b): return a.atk > b.atk)
-		return [] if out.is_empty() else [out[0]]
 	if kind == "ally":
 		out.sort_custom(func(a, b): return float(a.hp) / a.max_hp < float(b.hp) / b.max_hp)
 		return [out[0]]
@@ -191,7 +187,7 @@ func targets_for(actor, skill_id: String) -> Array:
 
 ## 스킬 실행. crits: {unit: true} 치명타 대상. dodged: 적 공격을 회피했으면 피해 0.
 ## 반환: [{unit, amount, kind, crit, back}]
-## kind = damage/heal/blessed/taunt/barrier/rooted/haste/summon/retreat/dodge/reflect
+## kind = damage/blessed/taunt/barrier/rooted/haste/summon/retreat/dodge/reflect
 func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}, dodged: bool = false) -> Array:
 	var prep := Combo.prepare(self, actor, skill(skill_id))
 	var s: Dictionary = prep["skill"]
@@ -219,14 +215,8 @@ func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}, do
 			for t in targets:
 				if t.is_alive():
 					results.append_array(FX.hit(self, actor, t, s, crits.get(t, false)))
-			if s.has("heal_ally"):
-				results.append_array(FX.heal_lowest(self, actor, float(s["heal_ally"]), float(s.get("range", 6.5))))
 			for r in results:
 				r.merge(prep["tags"])
-		"heal":
-			results = FX.heal(self, actor, targets, s)
-		"bless":
-			results = FX.add_status_all(self, targets, "blessed", true)
 		"status":
 			results = FX.add_status_all(self, targets, String(s.get("status", "")), true)
 		"taunt":
