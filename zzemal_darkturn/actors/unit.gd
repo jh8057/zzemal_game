@@ -23,6 +23,7 @@ var facing := Vector2.RIGHT    # 바라보는 방향 (x, z), 길이 1
 var move_speed: float = 4.0    # 아군: 초당 이동 거리
 var move_dist: float = 3.0     # 적: 한 턴 이동 거리
 var cooldowns: Dictionary = {} # skill_id → 남은 자기 턴 수
+var intent: Dictionary = {}    # 적: 다음 차례에 할 행동 {skill, target} (아군 차례에 미리 보여 줌)
 var weak_period: float = 2000.0
 var weak_phase: float = 0.0
 var ai: String = "melee"       # 적 행동 방식: melee / kite / skirmish

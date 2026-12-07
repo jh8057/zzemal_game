@@ -247,6 +247,28 @@ func test_enemy_ai() -> void:
 	var p3 := EnemyAI.plan(g, st, _rng())
 	st.move(g, p3["dest"] - g.pos)
 	check(st.can_use(g, p3["skill"]), "근접 적: 붙어 있으면 바로 공격 가능")
+	# 의도: 아군 차례에 미리 정한 대상·스킬을 적 차례에 그대로 쓴다
+	g.pos = Vector2(4, 0)
+	g.intent = {}
+	EnemyAI.refresh_intent(g, st, _rng())
+	check(g.intent["target"] == a and g.intent["skill"] != "", "의도: 가장 가까운 아군을 미리 정함")
+	b.pos = Vector2(3, 0)
+	EnemyAI.refresh_intent(g, st, _rng())
+	check(g.intent["target"] == a, "의도: 다른 아군이 다가와도 정한 대상 유지")
+	check(EnemyAI.plan(g, st, _rng())["target"] == a, "의도: 적 차례에 정한 대상을 노림")
+	b.statuses["taunt"] = true
+	EnemyAI.refresh_intent(g, st, _rng())
+	check(g.intent["target"] == b and EnemyAI.plan(g, st, _rng())["target"] == b, "의도: 도발은 대상을 덮어씀")
+	b.statuses.erase("taunt")
+	a.hp = 0
+	EnemyAI.refresh_intent(g, st, _rng())
+	check(g.intent["target"] == b, "의도: 대상이 죽으면 다시 고름")
+	a.hp = a.max_hp
+	g.intent = {"skill": g.skills[0], "target": a}
+	g.cooldowns[g.skills[0]] = 1
+	EnemyAI.refresh_intent(g, st, _rng())
+	check(g.intent["skill"] == g.skills[0], "의도: 다음 차례 시작에 대기가 끝나는 스킬은 유지")
+	g.cooldowns.erase(g.skills[0])
 
 
 func test_combos() -> void:
