@@ -39,6 +39,7 @@ import {
   type TowerKind,
 } from '../config';
 import type { Point, Terrain } from '../logic/grid';
+import { Sfx } from '../audio/sfx';
 import { buildWave } from '../logic/waves';
 import { loadProgress, recordClear, starsFor, type Progress } from '../logic/progress';
 import { World, type Enemy } from '../logic/world';
@@ -143,6 +144,9 @@ export class GameScene extends Phaser.Scene {
   // 클리어한 챕터의 최고 별점(챕터 id → 1~3)과, 이번 판 기록을 이미 남겼는지
   private progress: Progress = loadProgress();
   private clearRecorded = false;
+  // 효과음(N으로 끄고 켬)과, 승패 소리를 한 번만 내려고 기억하는 직전 단계
+  private sfx = new Sfx();
+  private lastPhase = '';
   private mode: Mode = { kind: 'none' };
   private selectedTower: number | null = null;
   private hover: Point | null = null;
@@ -277,6 +281,7 @@ export class GameScene extends Phaser.Scene {
     this.chapterIndex = index;
     this.world = new World(CHAPTERS[index]);
     this.clearRecorded = false;
+    this.lastPhase = 'build';
     this.mode = { kind: 'none' };
     this.selectedTower = null;
     this.menuOpen = false;
@@ -326,7 +331,11 @@ export class GameScene extends Phaser.Scene {
     const m = this.mode;
     if (m.kind === 'tower') {
       const res = w.placeTower(m.tower, tile);
-      if (!res.ok && res.reason) this.pushMessage(res.reason, 'warn');
+      if (res.ok) this.sfx.play('build');
+      else if (res.reason) {
+        this.sfx.play('warn');
+        this.pushMessage(res.reason, 'warn');
+      }
     } else {
       const t = w.towerAt(tile);
       this.selectedTower = t ? t.id : null;
@@ -352,15 +361,21 @@ export class GameScene extends Phaser.Scene {
     if (this.selectedTower === null) return;
     const res = this.world.upgradeTower(this.selectedTower);
     const t = this.world.towers.find((x) => x.id === this.selectedTower);
+    if (res.ok) this.sfx.play('upgrade');
     if (res.ok && t && t.level < HERO_LEVEL) this.pushMessage(`${TOWERS[t.kind].name} ${t.level}단계`, 'good');
-    else if (res.reason) this.pushMessage(res.reason, 'warn');
+    else if (res.reason) {
+      this.sfx.play('warn');
+      this.pushMessage(res.reason, 'warn');
+    }
   }
 
   private sellSelected(): void {
     if (this.selectedTower === null) return;
     const res = this.world.sellTower(this.selectedTower);
-    if (res.ok) this.selectedTower = null;
-    else if (res.reason) this.pushMessage(res.reason, 'warn');
+    if (res.ok) {
+      this.selectedTower = null;
+      this.sfx.play('sell');
+    } else if (res.reason) this.pushMessage(res.reason, 'warn');
   }
 
   private startRound(): void {
@@ -370,6 +385,7 @@ export class GameScene extends Phaser.Scene {
     const res = w.startRound();
     if (!res.ok) return;
     const boss = w.chapter.bosses.some((b) => b.round === w.round);
+    this.sfx.play(boss ? 'boss' : 'round');
     const tag = w.round === w.finalRound ? ' — 마지막 라운드' : boss ? ' — 무언가 큰 것이 다가온다' : '';
     this.pushMessage(`${w.round}라운드 시작${tag}`, boss ? 'warn' : 'info');
   }
@@ -424,7 +440,15 @@ export class GameScene extends Phaser.Scene {
       case 'KeyS':
         this.sellSelected();
         break;
+      case 'KeyN':
+        this.toggleSound();
+        break;
     }
+  }
+
+  private toggleSound(): void {
+    const muted = this.sfx.toggleMute();
+    this.pushMessage(muted ? '소리 끔 (N으로 다시 켜기)' : '소리 켬');
   }
 
   private cycleSpeed(): void {
@@ -451,6 +475,11 @@ export class GameScene extends Phaser.Scene {
     if (w.phase === 'won' && !this.clearRecorded) {
       this.clearRecorded = true;
       this.progress = recordClear(w.chapter.id, starsFor(w.campHp));
+    }
+    if (w.phase !== this.lastPhase) {
+      if (w.phase === 'won') this.sfx.play('win');
+      else if (w.phase === 'lost') this.sfx.play('lose');
+      this.lastPhase = w.phase;
     }
     this.consumeEvents();
 
@@ -485,6 +514,7 @@ export class GameScene extends Phaser.Scene {
             const sp = 60 + Math.random() * 70;
             return { vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, size: 3 + Math.round(Math.random()) * 3 };
           });
+          this.sfx.play('kill');
           this.effects.push({ kind: 'poof', x: ev.x, y: ev.y, radius: 0, life: 0.45, max: 0.45, bits, color: ENEMY_COLOR[ev.kind] ?? 0xf6eedb });
           if (ev.gold <= 0) break;
           const t = this.add
@@ -495,6 +525,7 @@ export class GameScene extends Phaser.Scene {
           break;
         }
         case 'leak':
+          this.sfx.play('leak');
           this.cameras.main.shake(140, 0.005);
           break;
       }
@@ -1120,6 +1151,7 @@ export class GameScene extends Phaser.Scene {
 
     // 오른쪽: 배속 · 정지 · 메뉴
     const by = 6;
+    this.button(g, WIDTH - 352, by, 80, 26, this.sfx.muted ? '소리 꺼짐' : '소리', () => this.toggleSound(), { state: this.sfx.muted ? 'on' : 'normal' });
     this.button(g, WIDTH - 266, by, 80, 26, `배속 x${this.speed}`, () => this.cycleSpeed(), { state: this.speed > 1 ? 'on' : 'normal' });
     this.button(g, WIDTH - 180, by, 80, 26, this.paused ? '계속' : '일시정지', () => (this.paused = !this.paused), { state: this.paused ? 'on' : 'normal' });
     this.button(g, WIDTH - 94, by, 80, 26, '메뉴', () => (this.menuOpen = true));
@@ -1302,7 +1334,7 @@ export class GameScene extends Phaser.Scene {
     g.fillStyle(UI.panel, 1).fillRect(0, y0 + 3, WIDTH, HEIGHT - y0 - 3);
 
     // 왼쪽: 조작 안내
-    this.label(16, y0 + 14, 'U 강화 · S 판매\nF 배속 · P 정지\nEsc 취소 · M 메뉴', { color: UI.faint });
+    this.label(16, y0 + 14, 'U 강화 · S 판매\nF 배속 · P 정지 · N 소리\nEsc 취소 · M 메뉴', { color: UI.faint });
 
     // 가운데: 타워 카드
     const kinds = w.chapterTowers();

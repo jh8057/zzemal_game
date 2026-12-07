@@ -1,0 +1,109 @@
+// 효과음: 파일 없이 WebAudio로 짧은 소리를 만들어 낸다(그림처럼 코드로 만드는 방식).
+// 소리 끄기 상태는 localStorage에 남는다. 처치처럼 자주 나는 소리는 너무 겹치지 않게 간격을 둔다.
+
+export type SfxName = 'build' | 'upgrade' | 'sell' | 'kill' | 'leak' | 'round' | 'boss' | 'win' | 'lose' | 'warn';
+
+type Note = { freq: number; to?: number; at: number; dur: number; wave?: OscillatorType; vol?: number };
+
+// 소리마다 음 몇 개(시작 시각·길이·주파수, to가 있으면 그 주파수로 미끄러짐)
+export const SOUNDS: Record<SfxName, Note[]> = {
+  build: [
+    { freq: 330, at: 0, dur: 0.07, wave: 'square', vol: 0.12 },
+    { freq: 494, at: 0.06, dur: 0.1, wave: 'square', vol: 0.12 },
+  ],
+  upgrade: [
+    { freq: 523, at: 0, dur: 0.08, wave: 'triangle' },
+    { freq: 659, at: 0.07, dur: 0.08, wave: 'triangle' },
+    { freq: 784, at: 0.14, dur: 0.16, wave: 'triangle' },
+  ],
+  sell: [{ freq: 880, to: 660, at: 0, dur: 0.12, wave: 'triangle' }],
+  kill: [{ freq: 520, to: 180, at: 0, dur: 0.08, wave: 'square', vol: 0.06 }],
+  leak: [{ freq: 160, to: 70, at: 0, dur: 0.25, wave: 'sawtooth', vol: 0.14 }],
+  round: [
+    { freq: 392, at: 0, dur: 0.12, wave: 'square', vol: 0.1 },
+    { freq: 523, at: 0.12, dur: 0.2, wave: 'square', vol: 0.1 },
+  ],
+  boss: [
+    { freq: 110, at: 0, dur: 0.3, wave: 'sawtooth', vol: 0.14 },
+    { freq: 104, at: 0.32, dur: 0.45, wave: 'sawtooth', vol: 0.14 },
+  ],
+  win: [
+    { freq: 523, at: 0, dur: 0.12, wave: 'triangle' },
+    { freq: 659, at: 0.12, dur: 0.12, wave: 'triangle' },
+    { freq: 784, at: 0.24, dur: 0.12, wave: 'triangle' },
+    { freq: 1047, at: 0.36, dur: 0.4, wave: 'triangle' },
+  ],
+  lose: [
+    { freq: 392, at: 0, dur: 0.2, wave: 'triangle' },
+    { freq: 330, at: 0.2, dur: 0.2, wave: 'triangle' },
+    { freq: 262, at: 0.4, dur: 0.5, wave: 'triangle' },
+  ],
+  warn: [{ freq: 200, at: 0, dur: 0.1, wave: 'square', vol: 0.07 }],
+};
+
+// 같은 소리를 다시 낼 수 있는 최소 간격(초). 없으면 매번 낸다.
+const MIN_GAP: Partial<Record<SfxName, number>> = { kill: 0.06, leak: 0.15, warn: 0.15 };
+
+const KEY = 'zzemal-defense:muted:v1';
+const MASTER = 0.5;
+
+type Storage2 = Pick<Storage, 'getItem' | 'setItem'>;
+
+export class Sfx {
+  muted: boolean;
+  private ctx: AudioContext | null = null;
+  private last = new Map<SfxName, number>();
+
+  constructor(
+    private storage: Storage2 | undefined = globalThis.localStorage,
+    private makeContext: () => AudioContext | null = () =>
+      typeof AudioContext === 'undefined' ? null : new AudioContext(),
+  ) {
+    let m = false;
+    try {
+      m = storage?.getItem(KEY) === '1';
+    } catch {
+      // 저장소를 못 쓰면 켜진 채로 시작
+    }
+    this.muted = m;
+  }
+
+  toggleMute(): boolean {
+    this.muted = !this.muted;
+    try {
+      this.storage?.setItem(KEY, this.muted ? '1' : '0');
+    } catch {
+      // 이번 판에서만 기억한다
+    }
+    return this.muted;
+  }
+
+  /** 소리를 낸다. 실제로 냈으면 true(꺼져 있거나 간격이 짧아 건너뛰면 false). now는 테스트용. */
+  play(name: SfxName, now?: number): boolean {
+    if (this.muted) return false;
+    if (!this.ctx) this.ctx = this.makeContext();
+    const ctx = this.ctx;
+    if (!ctx) return false;
+    if (ctx.state === 'suspended') void ctx.resume();
+    const t = now ?? ctx.currentTime;
+    const gap = MIN_GAP[name];
+    const prev = this.last.get(name);
+    if (gap !== undefined && prev !== undefined && t - prev < gap) return false;
+    this.last.set(name, t);
+    for (const n of SOUNDS[name]) {
+      const start = ctx.currentTime + n.at;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = n.wave ?? 'sine';
+      osc.frequency.setValueAtTime(n.freq, start);
+      if (n.to) osc.frequency.exponentialRampToValueAtTime(n.to, start + n.dur);
+      const vol = (n.vol ?? 0.1) * MASTER;
+      gain.gain.setValueAtTime(vol, start);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + n.dur);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + n.dur + 0.02);
+    }
+    return true;
+  }
+}
