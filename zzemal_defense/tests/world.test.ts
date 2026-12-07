@@ -3,6 +3,7 @@ import { BRIDGE_SLOW, HERO_LEVEL, WET_FROST_MUL, roundEvent, CHAPTERS, COLS, CRY
 import { key, parseMap } from '../src/logic/grid';
 import { buildWave, normalCount } from '../src/logic/waves';
 import { World } from '../src/logic/world';
+import { loadProgress, recordClear, starsFor } from '../src/logic/progress';
 
 const [CH1_REAL, CH2, CH3, CH4, CH5] = CHAPTERS;
 // 일반 규칙 테스트용 1챕터: 칸 모양 범위(23차 시험)를 끈 원형 사거리 방식
@@ -669,5 +670,39 @@ describe('공격 범위 모양(2026-11-29 컨셉 방향 23차, 1챕터 시험)',
 
   it('다른 챕터는 원형 사거리 그대로다', () => {
     expect(new World(CH2).usesShape('frost')).toBe(false);
+  });
+});
+
+describe('진행 저장과 별점', () => {
+  const memory = () => {
+    const m = new Map<string, string>();
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+  };
+
+  it('남은 체력으로 별 1~3개를 준다', () => {
+    expect(starsFor(20)).toBe(3);
+    expect(starsFor(16)).toBe(3);
+    expect(starsFor(15)).toBe(2);
+    expect(starsFor(8)).toBe(2);
+    expect(starsFor(7)).toBe(1);
+    expect(starsFor(1)).toBe(1);
+  });
+
+  it('클리어를 저장하고, 더 낮은 별점으로 덮어쓰지 않는다', () => {
+    const s = memory();
+    expect(loadProgress(s)).toEqual({});
+    recordClear(1, 2, s);
+    recordClear(1, 1, s);
+    recordClear(2, 3, s);
+    expect(loadProgress(s)).toEqual({ 1: 2, 2: 3 });
+    recordClear(1, 3, s);
+    expect(loadProgress(s)[1]).toBe(3);
+  });
+
+  it('깨진 저장 데이터는 무시한다', () => {
+    const s = memory();
+    s.setItem('zzemal-defense:progress:v1', '{oops');
+    expect(loadProgress(s)).toEqual({});
+    expect(loadProgress(undefined)).toEqual({});
   });
 });
