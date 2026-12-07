@@ -40,7 +40,8 @@ import {
 } from '../config';
 import type { Point, Terrain } from '../logic/grid';
 import { buildWave } from '../logic/waves';
-import { World, type Enemy } from '../logic/world';
+import { loadProgress, recordClear, starsFor, type Progress } from '../logic/progress';
+import { World, type Enemy, type Tower } from '../logic/world';
 import { renderPixelMap } from '../pixel/mapArt';
 import { HERALD_LINES } from '../pixel/heralds';
 import { ENEMY_COLOR, ENEMY_MOTION, ICON_SPRITES, STYLES, buildStyleSprites, type PixelStyle } from '../pixel/sprites';
@@ -139,6 +140,9 @@ const TERRAIN_INFO: Partial<Record<Terrain, string>> = {
 export class GameScene extends Phaser.Scene {
   private world!: World;
   private chapterIndex = 0;
+  // 클리어한 챕터의 최고 별점(챕터 id → 1~3)과, 이번 판 기록을 이미 남겼는지
+  private progress: Progress = loadProgress();
+  private clearRecorded = false;
   private mode: Mode = { kind: 'none' };
   private selectedTower: number | null = null;
   private hover: Point | null = null;
@@ -183,6 +187,11 @@ export class GameScene extends Phaser.Scene {
     this.speed = Number(params.get('speed')) || 1;
     const ch = Number(params.get('chapter'));
     if (ch >= 1 && ch <= CHAPTERS.length) this.chapterIndex = ch - 1;
+    else {
+      // 저장된 진행이 있으면 아직 깨지 않은 첫 챕터부터 이어 한다
+      const next = CHAPTERS.findIndex((c) => !this.progress[c.id]);
+      this.chapterIndex = next === -1 ? CHAPTERS.length - 1 : next;
+    }
 
     this.cameras.main.setBackgroundColor(UI.bg);
     // 픽셀 아트 스프라이트와 아이콘을 한 번만 만든다
@@ -267,6 +276,8 @@ export class GameScene extends Phaser.Scene {
   private newGame(index: number): void {
     this.chapterIndex = index;
     this.world = new World(CHAPTERS[index]);
+    this.clearRecorded = false;
+    this.pal = PALETTES[CHAPTERS[index].theme];
     this.mode = { kind: 'none' };
     this.selectedTower = null;
     this.menuOpen = false;
@@ -437,6 +448,10 @@ export class GameScene extends Phaser.Scene {
       const total = realDt * this.speed;
       const steps = Math.max(1, Math.ceil(total / (1 / 60)));
       for (let i = 0; i < steps; i++) w.step(total / steps);
+    }
+    if (w.phase === 'won' && !this.clearRecorded) {
+      this.clearRecorded = true;
+      this.progress = recordClear(w.chapter.id, starsFor(w.campHp));
     }
     this.consumeEvents();
 
@@ -1470,7 +1485,7 @@ export class GameScene extends Phaser.Scene {
     const next = CHAPTERS[this.chapterIndex + 1];
     g.fillStyle(0x000000, 0.6).fillRect(MAP_X, TOP, MAP_W, MAP_H);
     const pw = 600;
-    const ph = 250;
+    const ph = 270;
     const px = MAP_X + MAP_W / 2 - pw / 2;
     const py = TOP + MAP_H / 2 - ph / 2;
     this.frame(g, px, py, pw, ph, UI.panel, w.phase === 'won' ? UI.bronzeLight : UI.bloodLight);
@@ -1480,9 +1495,24 @@ export class GameScene extends Phaser.Scene {
     const body = won
       ? `${w.chapter.outro}\n\n${finalBoss ? `${ENEMIES[finalBoss.kind].name}이(가) 물러났다. ` : ''}남은 체력 ${w.campHp}/20${next ? '\n순례단은 다시 흩어져 앞길을 살피러 간다.' : ''}`
       : `${w.round}번째 무리를 막지 못하고 야영지가 무너졌다.\n종은 아직 멈춰 있다. 처음부터 다시 버텨 보자.`;
-    this.label(px + pw / 2, py + 108, body, { ox: 0.5, oy: 0.5, align: 'center', color: UI.bone, depth: 11, wrap: pw - 60 });
+    if (won) this.drawStars(g, px + pw / 2, py + 72, starsFor(w.campHp), 9);
+    this.label(px + pw / 2, py + 124, body, { ox: 0.5, oy: 0.5, align: 'center', color: UI.bone, depth: 11, wrap: pw - 60 });
     const label = won && next ? `${next.id}챕터로 (Space)` : '다시 하기 (Space)';
     this.button(g, px + pw / 2 - 110, py + ph - 56, 220, 36, label, () => this.afterEnd(), { state: won ? 'on' : 'danger', size: 14, depth: 11 });
+  }
+
+  /** 별점 3칸을 (cx, cy) 가운데에 그린다. 받은 별은 금색, 못 받은 별은 어둡게 */
+  private drawStars(g: Phaser.GameObjects.Graphics, cx: number, cy: number, count: number, r: number): void {
+    for (let i = 0; i < 3; i++) {
+      const x = cx + (i - 1) * r * 2.4;
+      const pts: Phaser.Math.Vector2[] = [];
+      for (let k = 0; k < 10; k++) {
+        const a = -Math.PI / 2 + (k * Math.PI) / 5;
+        const rr = k % 2 === 0 ? r : r * 0.45;
+        pts.push(new Phaser.Math.Vector2(Math.round(x + Math.cos(a) * rr), Math.round(cy + Math.sin(a) * rr)));
+      }
+      g.fillStyle(i < count ? UI.gold : UI.inset, 1).fillPoints(pts, true);
+    }
   }
 
   private drawMenu(): void {
@@ -1497,9 +1527,9 @@ export class GameScene extends Phaser.Scene {
     const px = WIDTH / 2 - pw / 2;
     const py = HEIGHT / 2 - ph / 2;
     this.frame(g, px, py, pw, ph, UI.panel, UI.bronzeLight);
-    this.label(px + 40, py + 250, '도감', { size: 14, color: UI.goldText, depth: 11 });
-    this.button(g, px + 40, py + 276, pw / 2 - 50, 34, '몬스터 도감', () => this.openCodex('enemy'), { size: 14, depth: 11 });
-    this.button(g, px + pw / 2 + 10, py + 276, pw / 2 - 50, 34, '타워 도감', () => this.openCodex('tower'), { size: 14, depth: 11 });
+    this.label(px + 40, py + 262, '도감', { size: 14, color: UI.goldText, depth: 11 });
+    this.button(g, px + 40, py + 288, pw / 2 - 50, 34, '몬스터 도감', () => this.openCodex('enemy'), { size: 14, depth: 11 });
+    this.button(g, px + pw / 2 + 10, py + 288, pw / 2 - 50, 34, '타워 도감', () => this.openCodex('tower'), { size: 14, depth: 11 });
     this.label(px + pw / 2, py + 32, '메뉴', { size: 22, ox: 0.5, oy: 0.5, color: UI.goldText, depth: 11 });
     this.button(g, px + 40, py + 62, pw / 2 - 50, 34, '계속하기', () => (this.menuOpen = false), { state: 'on', size: 14, depth: 11 });
     this.button(g, px + pw / 2 + 10, py + 62, pw / 2 - 50, 34, '이 챕터 처음부터', () => this.newGame(this.chapterIndex), { state: 'danger', size: 14, depth: 11 });
@@ -1507,8 +1537,9 @@ export class GameScene extends Phaser.Scene {
     const bw = 68;
     CHAPTERS.forEach((ch, i) => {
       const bx = px + 40 + (i % 5) * (bw + 8);
-      const by = py + 146 + Math.floor(i / 5) * 42;
+      const by = py + 146 + Math.floor(i / 5) * 54;
       this.button(g, bx, by, bw, 34, `${ch.id}`, () => this.newGame(i), { state: i === this.chapterIndex ? 'on' : 'normal', size: 14, depth: 11 });
+      this.drawStars(g, bx + bw / 2, by + 42, this.progress[ch.id] ?? 0, 5);
     });
     this.label(px + pw / 2, py + ph - 34, '다시 시작하거나 챕터를 바꾸면 지금 진행은 사라집니다.', { ox: 0.5, oy: 0.5, color: UI.faint, depth: 11 });
   }

@@ -1,6 +1,7 @@
 extends Node3D
 ## 바닥 표시: 현재 아군의 공격 사거리(금색 원)와 바라보는 방향, 지형(기둥·불씨 웅덩이),
 ## 나를 노릴 수 있는 적의 위협 범위(붉은 원), 적 공격 예고 범위(차오르는 붉은 원판 → 다 차면 명중),
+## 아군 차례에는 적 의도 선(적 → 다음 차례에 노릴 아군, 붉은 띠. 지금 조작 중인 아군을 노리면 더 진하게),
 ## 방패병 엄호 구역(가장 가까운 적 기준, 방패병 뒤 푸른 부채꼴: 이 안의 아군은 방패병이 대신 막는다).
 ## flow: battle_flow (조회만 한다).
 
@@ -19,6 +20,7 @@ var _tele_start := 0.0
 var _tele_ms := 1.0
 var _cover := MeshInstance3D.new()
 var _cover_mesh := ImmediateMesh.new()
+var _intent_meshes: Array = []   # [나를 노림(진함), 다른 아군을 노림(옅음)] ImmediateMesh
 
 
 func setup(battle_flow) -> void:
@@ -35,6 +37,14 @@ func setup(battle_flow) -> void:
 	m.albedo_color = Color(0.4, 0.7, 1.0, 0.16)
 	_cover.material_override = m
 	add_child(_cover)
+	for col in [Color(1, 0.22, 0.12, 0.75), Color(1, 0.4, 0.25, 0.45)]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = ImmediateMesh.new()
+		var im: StandardMaterial3D = m.duplicate()
+		im.albedo_color = col
+		mi.material_override = im
+		add_child(mi)
+		_intent_meshes.append(mi.mesh)
 	EventBus.action_started.connect(_on_action_started)
 	EventBus.action_resolved.connect(func(_a, _s, _r): _clear_tele())
 	EventBus.turn_started.connect(func(_a, _p): _clear_tele())
@@ -128,6 +138,7 @@ func _process(_delta: float) -> void:
 		_arrow.position = Vector3(a.pos.x + f.x * 0.95, 0.06, a.pos.y + f.y * 0.95)
 		_arrow.rotation.y = atan2(-f.x, -f.y)
 	_draw_cover(mine)
+	_draw_intents(mine)
 	for e in flow.state.enemies:
 		if not _threat.has(e):
 			_threat[e] = Vfx.ground_ring(self, Color(0.95, 0.2, 0.12, 0.35), 0.05)
@@ -166,3 +177,30 @@ func _draw_cover(show: bool) -> void:
 		for i in [0, 1, 2, 0, 2, 3]:
 			_cover_mesh.surface_add_vertex(Vector3(pts[i].x, 0.035, pts[i].y))
 		_cover_mesh.surface_end()
+
+
+## 적 → 의도한 대상 붉은 띠(폭 0.1). 지금 조작 중인 아군을 노리는 띠는 진하게.
+func _draw_intents(show: bool) -> void:
+	for mesh in _intent_meshes:
+		mesh.clear_surfaces()
+	if not show:
+		return
+	var open := [false, false]
+	for e in flow.state.enemies:
+		var t = e.intent.get("target") if e.is_alive() and e.intent.get("skill", "") != "" else null
+		if t == null or not t.is_alive():
+			continue
+		var k := 0 if t == flow.actor else 1
+		var mesh: ImmediateMesh = _intent_meshes[k]
+		if not open[k]:
+			mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+			open[k] = true
+		var a: Vector2 = e.pos
+		var b: Vector2 = t.pos
+		var side: Vector2 = (b - a).normalized().orthogonal() * 0.1
+		var pts := [a + side, a - side, b - side, b + side]
+		for i in [0, 1, 2, 0, 2, 3]:
+			mesh.surface_add_vertex(Vector3(pts[i].x, 0.045, pts[i].y))
+	for k in 2:
+		if open[k]:
+			_intent_meshes[k].surface_end()

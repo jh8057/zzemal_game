@@ -1,7 +1,7 @@
 extends Node
 ## 전투 진행 제어. 아군 차례: 제한 시간 안에 이동(move_*) + 평타 연타(confirm, 최대 3타) + 스킬 1회(skill_1) + 추가 행동(skill_2 등).
 ## 행동은 예비 동작 → 명중 → 회복 동작 순서이고, 그동안에도 시간이 흐른다.
-## 적 차례: 자동으로 다가와 예고 후 공격. 예고 끝 직전에 dodge를 누르면 회피.
+## 적 차례: 아군 차례 동안 보여 준 의도(스킬·대상)대로 다가와 예고 후 공격. 예고 끝 직전에 dodge를 누르면 회피.
 ## 화면 노드는 참조하지 않고 EventBus로만 알린다.
 
 const EnemyAI = preload("res://battle/logic/enemy_ai.gd")
@@ -98,6 +98,9 @@ func _next_turn() -> void:
 	actor = state.next_actor()
 	state.begin_turn(actor)
 	phase = Phase.IDLE
+	if actor.is_ally:
+		for e in state.enemies:
+			EnemyAI.refresh_intent(e, state, rng)
 	EventBus.turn_started.emit(actor, state.preview())
 	await get_tree().create_timer(_flow_s("turn_start_pause_ms")).timeout
 	if actor.is_ally:
@@ -225,6 +228,7 @@ func _after_action(now: float) -> void:
 func _enemy_turn() -> void:
 	phase = Phase.ENEMY
 	var plan := EnemyAI.plan(actor, state, rng)
+	actor.intent = {}
 	await _walk(plan["dest"])
 	var skill_id: String = plan["skill"]
 	if skill_id == "" or not state.can_use(actor, skill_id):
