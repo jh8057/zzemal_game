@@ -1,6 +1,6 @@
 # AGENTS.md — 작업·기록 규칙
 
-이 저장소(`~/Desktop/program/zzemal_darkturn`)를 다루는 모든 AI 세션에 적용한다.
+이 저장소(`~/Desktop/program/zzemal_game/zzemal_darkturn`, GitHub `jh8057/zzemal_game`의 하위 폴더)를 다루는 모든 AI 세션에 적용한다.
 프로젝트 기준(컨셉·확정 결정·개발 원칙·로드맵)은 `CLAUDE.md`, 행동 규칙과 기록 방식은 이 파일이 담당한다.
 
 ## 1. 작업 전에 읽을 것
