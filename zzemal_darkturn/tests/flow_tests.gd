@@ -1,0 +1,94 @@
+extends SceneTree
+## GameState 진행 규칙(전멸·보스 정복·이벤트·저장) 테스트. autoload 사용, 화면 없음.
+## 실행: godot --headless --path . -s res://tests/flow_tests.gd
+
+var _fails := 0
+var _count := 0
+var _screens: Array = []
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func check(cond: bool, msg: String) -> void:
+	_count += 1
+	if not cond:
+		_fails += 1
+		print("FAIL: ", msg)
+
+
+func _run() -> void:
+	var gs = root.get_node("/root/GameState")
+	var bus = root.get_node("/root/EventBus")
+	bus.screen_requested.connect(func(s, _p): _screens.append(s))
+	gs.save_path = "user://flow_test.json"
+	gs.new_game()
+
+	# 전멸: 유물 상실, 동료 묘지행, 장비·골드 유지, 주인공 생존
+	var meta = gs.meta
+	meta.relics = ["whetstone"]
+	meta.buy("rusty_blade", 30)
+	var companion: String = meta.party[1]
+	meta.equip(companion, "rusty_blade", root.get_node("/root/DataDB").table("items"))
+	var gold_before: int = meta.gold
+	gs.depart()
+	check(_screens.back() == "map", "출정 → 맵")
+	gs.choose_node(gs.run.next_choices()[0])
+	check(_screens.back() == "battle", "첫 노드는 전투")
+	var b: Dictionary = gs.build_battle("battle")
+	check(b["allies"].size() == 2, "아군 2명 생성")
+	for u in b["allies"]:
+		u.hp = 0
+	bus.battle_ended.emit(false)
+	await create_timer(2.0).timeout
+	check(gs.run == null, "전멸 후 런 종료")
+	check(meta.relics.is_empty(), "전멸 시 유물 상실")
+	check(meta.graveyard.size() == 1, "동료 1명 묘지행 (실제 %d)" % meta.graveyard.size())
+	check(meta.members.has("hero") and meta.party == ["hero"], "주인공만 남음")
+	check("rusty_blade" in meta.inventory and meta.gold == gold_before, "장비·골드 유지")
+	check(_screens.back() == "message", "전멸 메시지")
+
+	# 보스 정복: 유물 유지, 정복 수 증가
+	meta.hire("archer", "테스트", 0)
+	meta.relics = ["ember_heart"]
+	gs.depart()
+	gs.build_battle("boss")
+	bus.battle_ended.emit(true)
+	await create_timer(2.0).timeout
+	check(gs.run == null and meta.clears == 1, "보스 승리 → 정복")
+	check(meta.relics == ["ember_heart"], "정복 시 유물 유지")
+
+	# 일반 승리 → 보상 화면, 유물 선택
+	gs.depart()
+	gs.choose_node(gs.run.next_choices()[0])
+	gs.build_battle("battle")
+	bus.battle_ended.emit(true)
+	await create_timer(2.0).timeout
+	check(_screens.back() == "reward", "일반 승리 → 보상")
+	gs.take_relic("hawk_eye")
+	check("hawk_eye" in meta.relics and _screens.back() == "map", "유물 획득 후 맵")
+
+	# 이벤트 효과
+	var hp_before: int = gs.run.hp["hero"]
+	var text: String = gs.apply_event({"hp": -12, "gold": 5})
+	check(int(gs.run.hp["hero"]) == maxi(1, hp_before - 12) and text.contains("골드"), "이벤트 효과 적용")
+
+	# 새 이벤트: 저주, 동료 합류
+	gs.apply_event({"curse": 1})
+	var b2: Dictionary = gs.build_battle("battle")
+	check(gs.run.curse == 1 and float(b2["mods"]["enemy_atk_mult"]) >= 1.15, "저주 → 적 공격력 증가")
+	var party_before: int = gs.run.party.size()
+	var join_text: String = gs.apply_event({"join": 1})
+	if party_before < 3:
+		check(gs.run.party.size() == party_before + 1 and meta.members.has(gs.run.party.back()), "빈자리 → 동료 합류")
+	else:
+		check(join_text.contains("골드"), "자리 없음 → 골드")
+
+	# 저장 파일 반영
+	var saved: Dictionary = load("res://hub/save_system.gd").load_meta(gs.save_path)
+	check(int(saved.get("clears", 0)) == 1, "저장 파일에 정복 기록")
+	load("res://hub/save_system.gd").delete(gs.save_path)
+
+	print("\n%d checks, %d failed" % [_count, _fails])
+	quit(1 if _fails > 0 else 0)
