@@ -41,7 +41,7 @@ import {
 import type { Point, Terrain } from '../logic/grid';
 import { buildWave } from '../logic/waves';
 import { loadProgress, recordClear, starsFor, type Progress } from '../logic/progress';
-import { World, type Enemy, type Tower } from '../logic/world';
+import { World, type Enemy } from '../logic/world';
 import { renderPixelMap } from '../pixel/mapArt';
 import { HERALD_LINES } from '../pixel/heralds';
 import { ENEMY_COLOR, ENEMY_MOTION, ICON_SPRITES, STYLES, buildStyleSprites, type PixelStyle } from '../pixel/sprites';
@@ -277,7 +277,6 @@ export class GameScene extends Phaser.Scene {
     this.chapterIndex = index;
     this.world = new World(CHAPTERS[index]);
     this.clearRecorded = false;
-    this.pal = PALETTES[CHAPTERS[index].theme];
     this.mode = { kind: 'none' };
     this.selectedTower = null;
     this.menuOpen = false;
