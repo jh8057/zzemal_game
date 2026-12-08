@@ -1109,6 +1109,7 @@ export class GameScene extends Phaser.Scene {
     this.drawTopBar(g);
     this.drawParty(g);
     this.drawEnemyInfo(g);
+    this.drawBossBars(g);
     this.drawBottomBar(g);
     this.drawTowerPopup(g);
     this.drawToasts(g, dt);
@@ -1460,6 +1461,30 @@ export class GameScene extends Phaser.Scene {
       state: cost === null || heroFull || w.gold < cost ? 'off' : 'on',
     });
     this.button(g, px + 22 + half, by, half, 28, `판매 +${Math.floor(sel.invested * SELL_RATE)}G`, () => this.sellSelected());
+  }
+
+  /** 살아 있는 보스의 큰 체력 막대(맵 아래쪽 가운데). 여럿이면 위로 쌓는다 */
+  private drawBossBars(g: Phaser.GameObjects.Graphics): void {
+    const w = this.world;
+    if (w.phase !== 'wave') return;
+    const bosses = w.enemies.filter((e) => e.hp > 0 && ENEMIES[e.kind].boss);
+    const bw = 420;
+    const bh = 34;
+    const x = MAP_X + MAP_W / 2 - bw / 2;
+    bosses.forEach((e, i) => {
+      const y = MAP_BOTTOM - 12 - bh - i * (bh + 6);
+      const ratio = Math.max(0, Math.min(1, e.hp / e.maxHp));
+      g.fillStyle(UI.frameDark, 0.85).fillRect(x, y, bw, bh);
+      g.fillStyle(UI.bloodLight, 1).fillRect(x, y, 3, bh).fillRect(x + bw - 3, y, 3, bh);
+      // 체력 칸: 3픽셀 단위로 맞춰 다른 픽셀 막대와 결을 맞춘다
+      const inner = bw - 24;
+      const fill = Math.round((inner * ratio) / 3) * 3;
+      g.fillStyle(0x5a2a2a, 1).fillRect(x + 12, y + 22, inner, 6);
+      g.fillStyle(0xff6b4a, 1).fillRect(x + 12, y + 22, fill, 6);
+      g.fillStyle(0xffffff, 0.25).fillRect(x + 12, y + 22, fill, 2);
+      this.label(x + 12, y + 5, ENEMIES[e.kind].name, { color: UI.red, depth: 4 });
+      this.label(x + bw - 12, y + 5, `${Math.ceil(ratio * 100)}%`, { color: UI.bone, ox: 1, depth: 4 });
+    });
   }
 
   private drawToasts(g: Phaser.GameObjects.Graphics, dt: number): void {
