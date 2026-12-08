@@ -1,0 +1,94 @@
+// 화면에 띄우는 설명 글(타워·적·지형). Phaser 없이 글만 만들어 GameScene의 창·도감·오른쪽 정보가 함께 쓴다.
+import {
+  BRIDGE_SLOW,
+  CRYSTAL_DAMAGE_BONUS,
+  ENEMIES,
+  HILL_RANGE_BONUS,
+  ICE_FAST,
+  PEDESTAL_DAMAGE_BONUS,
+  PEDESTAL_RANGE_BONUS,
+  SCORCH_DPS,
+  SPRING_COOLDOWN,
+  SWAMP_SLOW,
+  WET_SECONDS,
+  towerLevel,
+  type EnemyKind,
+  type TowerKind,
+} from '../config';
+import type { Point, Terrain } from '../logic/grid';
+import type { World } from '../logic/world';
+
+const TERRAIN_INFO: Partial<Record<Terrain, string>> = {
+  grass: '풀밭: 타워를 지을 수 있다.',
+  flower: '꽃밭: 타워를 지을 수 있다.',
+  hill: `언덕: 여기 지은 타워는 사거리 +${HILL_RANGE_BONUS}.`,
+  water: '강: 지을 수 없다. 다리를 건넌 적은 젖어서 서리 타워에 더 느려진다.',
+  swamp: '늪: 지을 수 없다. 늪을 지나는 길에서는 적이 느려진다.',
+  ice: '빙판: 지을 수 없다. 얼음길에서는 적이 미끄러져 빨라진다.',
+  spring: `샘: 지을 수 없다. 바로 옆(대각선 포함) 타워는 ${Math.round((1 / SPRING_COOLDOWN - 1) * 100)}% 더 빨리 쏜다.`,
+  pedestal: `받침돌: 여기 지은 타워는 사거리 +${PEDESTAL_RANGE_BONUS}, 피해 +${Math.round(PEDESTAL_DAMAGE_BONUS * 100)}%.`,
+  lava: '용암: 지을 수 없다.',
+  crystal: `수정 밭: 여기 지은 타워는 피해 +${Math.round(CRYSTAL_DAMAGE_BONUS * 100)}%.`,
+  tree: '나무: 지을 수 없다.',
+  rock: '바위: 지을 수 없다.',
+  void: '절벽 아래: 지을 수 없다.',
+};
+
+/** 단계 수치 한 줄(창·도감 공용) */
+export function levelLine(kind: TowerKind, L: ReturnType<typeof towerLevel>): string {
+  if (kind === 'drum') return `옆 타워 피해 +${Math.round(L.buff! * 100)}% · 범위 ${L.range}`;
+  if (kind === 'poison') return `독 초당 ${L.dot} · ${L.dotTime}초 · 사거리 ${L.range}`;
+  const extra = [L.shots ? `화살 ${L.shots}대` : '', L.chain ? `${L.chain}번 튐` : '', L.splash ? `폭발 ${L.splash}` : '', L.slow ? `감속 ${Math.round((1 - L.slow) * 100)}%` : '']
+    .filter(Boolean)
+    .join(' · ');
+  return `피해 ${L.damage} · 사거리 ${L.range}${extra ? ` · ${extra}` : ''}`;
+}
+
+export function towerBlurb(kind: TowerKind): string {
+  switch (kind) {
+    case 'arrow':
+      return '한 적을 빠르게 쏜다. 날개 달린 적도 맞힌다. 한 방이 약해 단단한 적에겐 약하다.';
+    case 'frost':
+      return '주변 적을 모두 느리게 한다. 날개 달린 적도 느려진다.';
+    case 'oven':
+      return '느리지만 넓고 세게 터진다. 단단한 적에게 강하다. 날개 달린 적은 못 맞힌다.';
+    case 'drum':
+      return '쏘지 않는다. 바로 옆 타워의 피해를 올린다(단단한 적을 뚫는다).';
+    case 'vine':
+      return '길 위에 짓는다. 지나는 적을 찌르고 느리게 한다. 땅속에 숨은 적도 찌른다. 날개 달린 적은 못 막는다.';
+    case 'catapult':
+      return '아주 멀리 넓게 친다. 2칸 안은 못 맞힌다. 단단한 적에게 강하다. 날개 달린 적은 못 맞힌다.';
+    case 'storm':
+      return '번개가 가까운 적에게 튄다(튈 때마다 조금 약해짐). 적이 뭉치는 곳에 좋다. 날개 달린 적도 맞힌다.';
+    case 'poison':
+      return '사거리 안 적에게 독을 건다. 독은 단단함(방어)을 무시한다. 적이 오래 머무는 곳에 좋다. 날개 달린 적은 못 맞힌다.';
+  }
+}
+
+/** 적 특성과 잘 듣는 타워 설명 */
+export function enemyCounterInfo(kind: EnemyKind): string {
+  const def = ENEMIES[kind];
+  const lines: string[] = [];
+  if (def.flying) lines.push('날개: 아처·서리·번개 타워만 맞힌다.');
+  if (def.armor) lines.push(`단단함: 한 방마다 피해 ${def.armor} 감소. 화염·투석·북 타워로 뚫거나, 방어를 무시하는 독 타워를 쓴다.`);
+  if (def.burrow) lines.push('땅속: 숨은 동안 덩굴 타워만 찌른다.');
+  if (def.healAura) lines.push('치유: 주변 적을 회복시킨다. 한꺼번에 몰아쳐라.');
+  if (def.split) lines.push('분열: 쓰러지면 작게 나뉜다. 범위 공격이 좋다.');
+  if (!lines.length) lines.push('특별한 특성이 없다.');
+  return lines.join('\n');
+}
+
+export function terrainInfo(w: World, h: Point): string {
+  const ht = w.terrainAt(h);
+  if (w.isPath(h)) {
+    if (ht === 'swamp') return `늪길: 지나는 적이 ${Math.round((1 - SWAMP_SLOW) * 100)}% 느려진다.`;
+    if (ht === 'scorch') return `불탄 길: 지나는 적이 초마다 ${SCORCH_DPS} 화상 피해를 입는다.`;
+    if (ht === 'tunnel') return '동굴: 안을 지나는 적은 공격할 수 없다.';
+    if (ht === 'ice') return `얼음길: 지나는 적이 ${Math.round((ICE_FAST - 1) * 100)}% 빨라진다.`;
+    if (ht === 'water') return `다리: 좁아서 적이 ${Math.round((1 - BRIDGE_SLOW) * 100)}% 느려진다. 건넌 적은 ${WET_SECONDS}초 동안 젖어, 서리 타워에 더 꽁꽁 언다.`;
+    return '길: 적이 다니는 길이다.';
+  }
+  if (ht === 'camp') return '야영지: 우리가 지키는 곳.';
+  if (ht === 'nest') return '둥지: 적이 나오는 곳.';
+  return TERRAIN_INFO[ht] ?? '';
+}

@@ -9,8 +9,6 @@ import {
   roundEvent,
   CHAPTERS,
   PROLOGUE,
-  BRIDGE_SLOW,
-  WET_SECONDS,
   enemyAppearances,
   towerOrigin,
   COLS,
@@ -18,12 +16,9 @@ import {
   enemyTraits,
   HEIGHT,
   HILL_RANGE_BONUS,
-  ICE_FAST,
   CRYSTAL_DAMAGE_BONUS,
   PEDESTAL_DAMAGE_BONUS,
   PEDESTAL_RANGE_BONUS,
-  SCORCH_DPS,
-  SPRING_COOLDOWN,
   MAP_X,
   MAX_LEVEL,
   HERO_LEVEL,
@@ -32,7 +27,6 @@ import {
   josaIGa,
   ROWS,
   SELL_RATE,
-  SWAMP_SLOW,
   TILE,
   TOP,
   TOWERS,
@@ -40,8 +34,9 @@ import {
   type EnemyKind,
   type TowerKind,
 } from '../config';
-import type { Point, Terrain } from '../logic/grid';
+import type { Point } from '../logic/grid';
 import { Sfx } from '../audio/sfx';
+import { enemyCounterInfo, levelLine, terrainInfo, towerBlurb } from '../ui/infoText';
 import { buildWave } from '../logic/waves';
 import { loadProgress, recordClear, starsFor, type Progress } from '../logic/progress';
 import { World, type Enemy } from '../logic/world';
@@ -123,22 +118,6 @@ const GLASS: Record<TowerKind, number> = {
 
 /** 타워 놓을 칸 미리보기 색 */
 const PLACE = { ok: 0x6cc26c, bad: 0xe76f51 };
-
-const TERRAIN_INFO: Partial<Record<Terrain, string>> = {
-  grass: '풀밭: 타워를 지을 수 있다.',
-  flower: '꽃밭: 타워를 지을 수 있다.',
-  hill: `언덕: 여기 지은 타워는 사거리 +${HILL_RANGE_BONUS}.`,
-  water: '강: 지을 수 없다. 다리를 건넌 적은 젖어서 서리 타워에 더 느려진다.',
-  swamp: '늪: 지을 수 없다. 늪을 지나는 길에서는 적이 느려진다.',
-  ice: '빙판: 지을 수 없다. 얼음길에서는 적이 미끄러져 빨라진다.',
-  spring: `샘: 지을 수 없다. 바로 옆(대각선 포함) 타워는 ${Math.round((1 / SPRING_COOLDOWN - 1) * 100)}% 더 빨리 쏜다.`,
-  pedestal: `받침돌: 여기 지은 타워는 사거리 +${PEDESTAL_RANGE_BONUS}, 피해 +${Math.round(PEDESTAL_DAMAGE_BONUS * 100)}%.`,
-  lava: '용암: 지을 수 없다.',
-  crystal: `수정 밭: 여기 지은 타워는 피해 +${Math.round(CRYSTAL_DAMAGE_BONUS * 100)}%.`,
-  tree: '나무: 지을 수 없다.',
-  rock: '바위: 지을 수 없다.',
-  void: '절벽 아래: 지을 수 없다.',
-};
 
 export class GameScene extends Phaser.Scene {
   private world!: World;
@@ -1267,75 +1246,15 @@ export class GameScene extends Phaser.Scene {
       const def = TOWERS[card.tower];
       const s = def.levels[0];
       title = def.name;
-      body = this.towerBlurb(card.tower) + `\n피해 ${s.damage || '-'} · 사거리 ${s.range}`;
+      body = towerBlurb(card.tower) + `\n피해 ${s.damage || '-'} · 사거리 ${s.range}`;
     } else if (this.pointer.x >= x0 && rows.some((r) => this.pointer.y >= r.y && this.pointer.y < r.y + 34)) {
       // 적 목록에 마우스를 올리면 특성과 상성(어떤 타워가 잘 듣는지)
       const kind = rows.find((r) => this.pointer.y >= r.y && this.pointer.y < r.y + 34)!.kind;
       title = ENEMIES[kind].name;
-      body = this.enemyCounterInfo(kind);
-    } else if (this.hover) body = this.terrainInfo(this.hover);
+      body = enemyCounterInfo(kind);
+    } else if (this.hover) body = terrainInfo(this.world, this.hover);
     this.label(x0 + 14, infoY, title, { size: 14, color: UI.goldText });
     this.label(x0 + 14, infoY + 22, body, { color: UI.dim, wrap: cw - 30 });
-  }
-
-  /** 단계 수치 한 줄(창·도감 공용) */
-  private levelLine(kind: TowerKind, L: ReturnType<typeof towerLevel>): string {
-    if (kind === 'drum') return `옆 타워 피해 +${Math.round(L.buff! * 100)}% · 범위 ${L.range}`;
-    if (kind === 'poison') return `독 초당 ${L.dot} · ${L.dotTime}초 · 사거리 ${L.range}`;
-    const extra = [L.shots ? `화살 ${L.shots}대` : '', L.chain ? `${L.chain}번 튐` : '', L.splash ? `폭발 ${L.splash}` : '', L.slow ? `감속 ${Math.round((1 - L.slow) * 100)}%` : '']
-      .filter(Boolean)
-      .join(' · ');
-    return `피해 ${L.damage} · 사거리 ${L.range}${extra ? ` · ${extra}` : ''}`;
-  }
-
-  private towerBlurb(kind: TowerKind): string {
-    switch (kind) {
-      case 'arrow':
-        return '한 적을 빠르게 쏜다. 날개 달린 적도 맞힌다. 한 방이 약해 단단한 적에겐 약하다.';
-      case 'frost':
-        return '주변 적을 모두 느리게 한다. 날개 달린 적도 느려진다.';
-      case 'oven':
-        return '느리지만 넓고 세게 터진다. 단단한 적에게 강하다. 날개 달린 적은 못 맞힌다.';
-      case 'drum':
-        return '쏘지 않는다. 바로 옆 타워의 피해를 올린다(단단한 적을 뚫는다).';
-      case 'vine':
-        return '길 위에 짓는다. 지나는 적을 찌르고 느리게 한다. 땅속에 숨은 적도 찌른다. 날개 달린 적은 못 막는다.';
-      case 'catapult':
-        return '아주 멀리 넓게 친다. 2칸 안은 못 맞힌다. 단단한 적에게 강하다. 날개 달린 적은 못 맞힌다.';
-      case 'storm':
-        return '번개가 가까운 적에게 튄다(튈 때마다 조금 약해짐). 적이 뭉치는 곳에 좋다. 날개 달린 적도 맞힌다.';
-      case 'poison':
-        return '사거리 안 적에게 독을 건다. 독은 단단함(방어)을 무시한다. 적이 오래 머무는 곳에 좋다. 날개 달린 적은 못 맞힌다.';
-    }
-  }
-
-  /** 적 특성과 잘 듣는 타워 설명 */
-  private enemyCounterInfo(kind: EnemyKind): string {
-    const def = ENEMIES[kind];
-    const lines: string[] = [];
-    if (def.flying) lines.push('날개: 아처·서리·번개 타워만 맞힌다.');
-    if (def.armor) lines.push(`단단함: 한 방마다 피해 ${def.armor} 감소. 화염·투석·북 타워로 뚫거나, 방어를 무시하는 독 타워를 쓴다.`);
-    if (def.burrow) lines.push('땅속: 숨은 동안 덩굴 타워만 찌른다.');
-    if (def.healAura) lines.push('치유: 주변 적을 회복시킨다. 한꺼번에 몰아쳐라.');
-    if (def.split) lines.push('분열: 쓰러지면 작게 나뉜다. 범위 공격이 좋다.');
-    if (!lines.length) lines.push('특별한 특성이 없다.');
-    return lines.join('\n');
-  }
-
-  private terrainInfo(h: Point): string {
-    const w = this.world;
-    const ht = w.terrainAt(h);
-    if (w.isPath(h)) {
-      if (ht === 'swamp') return `늪길: 지나는 적이 ${Math.round((1 - SWAMP_SLOW) * 100)}% 느려진다.`;
-      if (ht === 'scorch') return `불탄 길: 지나는 적이 초마다 ${SCORCH_DPS} 화상 피해를 입는다.`;
-      if (ht === 'tunnel') return '동굴: 안을 지나는 적은 공격할 수 없다.';
-      if (ht === 'ice') return `얼음길: 지나는 적이 ${Math.round((ICE_FAST - 1) * 100)}% 빨라진다.`;
-      if (ht === 'water') return `다리: 좁아서 적이 ${Math.round((1 - BRIDGE_SLOW) * 100)}% 느려진다. 건넌 적은 ${WET_SECONDS}초 동안 젖어, 서리 타워에 더 꽁꽁 언다.`;
-      return '길: 적이 다니는 길이다.';
-    }
-    if (ht === 'camp') return '야영지: 우리가 지키는 곳.';
-    if (ht === 'nest') return '둥지: 적이 나오는 곳.';
-    return TERRAIN_INFO[ht] ?? '';
   }
 
   /** 아래 막대: 타워 카드 줄 + 전투 시작 */
@@ -1439,7 +1358,7 @@ export class GameScene extends Phaser.Scene {
     if (hero) lines.push(`영웅 소환 가능: ${w.heroLimit() - w.heroCount()}명 남음 (이 챕터 ${w.heroLimit()}명)`);
     if (cost !== null) {
       const n = towerLevel(sel.kind, sel.level + 1);
-      lines.push(`${hero ? towerName(sel.kind, HERO_LEVEL) : '다음 단계'}: ${this.levelLine(sel.kind, n)}`);
+      lines.push(`${hero ? towerName(sel.kind, HERO_LEVEL) : '다음 단계'}: ${levelLine(sel.kind, n)}`);
     }
 
     // 칸 모양 범위 타워: 사거리 숫자 대신 범위 칸 수
@@ -1672,7 +1591,7 @@ export class GameScene extends Phaser.Scene {
       this.label(tx, dy + 140, `나오는 곳: ${sel.chapters.map((c) => `${c}챕터`).join(', ')}`, { color: UI.dim, depth: 11, wrap: pw - (tx - px) - 30 });
       g.fillStyle(UI.bronze, 1).fillRect(dx, dy + 190, pw - (dx - px) - 30, 1);
       this.label(dx, dy + 206, '상대하는 법', { size: 14, color: UI.goldText, depth: 11 });
-      this.label(dx, dy + 232, this.enemyCounterInfo(sel.kind), { color: UI.bone, depth: 11, wrap: pw - (dx - px) - 40 });
+      this.label(dx, dy + 232, enemyCounterInfo(sel.kind), { color: UI.bone, depth: 11, wrap: pw - (dx - px) - 40 });
       if (def.lore) {
         this.label(dx, dy + 320, '사연', { size: 14, color: UI.goldText, depth: 11 });
         this.label(dx, dy + 346, def.lore, { color: UI.dim, depth: 11, wrap: pw - (dx - px) - 40 });
@@ -1707,7 +1626,7 @@ export class GameScene extends Phaser.Scene {
     const dy = py + 80;
     this.label(dx, dy, def.name, { size: 22, color: UI.goldText, depth: 11 });
     this.label(dx, dy + 32, origin.companion ? `${origin.chapter}챕터부터 · ${origin.companion}${josaIGa(origin.companion)} 합류하면 지을 수 있다` : '처음부터 지을 수 있는 기본 타워', { color: UI.dim, depth: 11 });
-    this.label(dx, dy + 56, this.towerBlurb(kind), { color: UI.bone, depth: 11, wrap: pw - (dx - px) - 40 });
+    this.label(dx, dy + 56, towerBlurb(kind), { color: UI.bone, depth: 11, wrap: pw - (dx - px) - 40 });
     // 단계별 그림과 수치
     const top = def.hero ? HERO_LEVEL : MAX_LEVEL;
     const cw = top === 4 ? 140 : 184;
@@ -1723,7 +1642,7 @@ export class GameScene extends Phaser.Scene {
       this.label(bx + cw / 2, by + 140, isHero ? '영웅' : `${lv}단계 ${'★'.repeat(lv)}`, { ox: 0.5, size: 14, color: UI.goldText, depth: 11 });
       const lines = [lv === 1 ? `건설 ${L.cost}G` : isHero ? `소환 ${L.cost}G` : `강화 ${L.cost}G`];
       if (isHero) lines.push(def.hero!.name);
-      lines.push(...this.levelLine(kind, L).split(' · '));
+      lines.push(...levelLine(kind, L).split(' · '));
       if (L.cooldown) lines.push(`재사용 ${L.cooldown}초`);
       if (L.minRange) lines.push(`${L.minRange}칸 안은 못 맞힘`);
       this.label(bx + 12, by + 168, lines.join('\n'), { color: UI.bone, depth: 11, wrap: cw - 20 });

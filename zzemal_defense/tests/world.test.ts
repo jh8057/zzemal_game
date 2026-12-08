@@ -4,6 +4,7 @@ import { key, parseMap } from '../src/logic/grid';
 import { buildWave, normalCount } from '../src/logic/waves';
 import { World } from '../src/logic/world';
 import { loadProgress, recordClear, starsFor } from '../src/logic/progress';
+import { enemyCounterInfo, levelLine, terrainInfo, towerBlurb } from '../src/ui/infoText';
 
 const [CH1_REAL, CH2, CH3, CH4, CH5] = CHAPTERS;
 // 일반 규칙 테스트용 1챕터: 칸 모양 범위(23차 시험)를 끈 원형 사거리 방식
@@ -553,6 +554,24 @@ describe('강(2026-11-29 컨셉 방향 17차)', () => {
     w.towers.push({ id: 999, kind: 'frost', x: spot!.x, y: spot!.y, level: 1, cooldown: 0, invested: 70 });
     w.step(1 / 30);
     expect(e.slowFactor).toBeCloseTo(TOWERS.frost.levels[0].slow! * WET_FROST_MUL, 5);
+  });
+});
+
+describe('설명 글(src/ui/infoText)', () => {
+  it('지형·길·적·타워 설명이 비어 있지 않다', () => {
+    const w = new World(CH1);
+    const path = w.map.paths[0];
+    expect(terrainInfo(w, path[3])).toContain('길');
+    for (let y = 0; y < ROWS; y++)
+      for (let x = 0; x < COLS; x++) {
+        const p = { x, y };
+        if (!w.isPath(p) && w.terrainAt(p) !== 'camp' && w.terrainAt(p) !== 'nest') expect(terrainInfo(w, p)).not.toBe('');
+      }
+    for (const kind of Object.keys(ENEMIES) as (keyof typeof ENEMIES)[]) expect(enemyCounterInfo(kind).length).toBeGreaterThan(0);
+    for (const kind of Object.keys(TOWERS) as (keyof typeof TOWERS)[]) {
+      expect(towerBlurb(kind).length).toBeGreaterThan(0);
+      expect(levelLine(kind, TOWERS[kind].levels[0])).toMatch(/사거리|범위/);
+    }
   });
 });
 
