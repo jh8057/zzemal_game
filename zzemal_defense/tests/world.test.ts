@@ -557,6 +557,24 @@ describe('강(2026-11-29 컨셉 방향 17차)', () => {
   });
 });
 
+describe('설명 글(src/ui/infoText)', () => {
+  it('지형·길·적·타워 설명이 비어 있지 않다', () => {
+    const w = new World(CH1);
+    const path = w.map.paths[0];
+    expect(terrainInfo(w, path[3])).toContain('길');
+    for (let y = 0; y < ROWS; y++)
+      for (let x = 0; x < COLS; x++) {
+        const p = { x, y };
+        if (!w.isPath(p) && w.terrainAt(p) !== 'camp' && w.terrainAt(p) !== 'nest') expect(terrainInfo(w, p)).not.toBe('');
+      }
+    for (const kind of Object.keys(ENEMIES) as (keyof typeof ENEMIES)[]) expect(enemyCounterInfo(kind).length).toBeGreaterThan(0);
+    for (const kind of Object.keys(TOWERS) as (keyof typeof TOWERS)[]) {
+      expect(towerBlurb(kind).length).toBeGreaterThan(0);
+      expect(levelLine(kind, TOWERS[kind].levels[0])).toMatch(/사거리|범위/);
+    }
+  });
+});
+
 describe('영웅(2026-11-29 컨셉 방향 18차)', () => {
   it('아처 타워를 4단계로 올리면 영웅 아처 타워가 되고, 1챕터에서는 하나만 부를 수 있다', () => {
     const w = new World(CH1);
@@ -705,23 +723,5 @@ describe('진행 저장과 별점', () => {
     s.setItem('zzemal-defense:progress:v1', '{oops');
     expect(loadProgress(s)).toEqual({});
     expect(loadProgress(undefined)).toEqual({});
-  });
-});
-
-describe('설명 글(src/ui/infoText)', () => {
-  it('지형·길·적·타워 설명이 비어 있지 않다', () => {
-    const w = new World(CH1);
-    const path = w.map.paths[0];
-    expect(terrainInfo(w, path[3])).toContain('길');
-    for (let y = 0; y < ROWS; y++)
-      for (let x = 0; x < COLS; x++) {
-        const p = { x, y };
-        if (!w.isPath(p) && w.terrainAt(p) !== 'camp' && w.terrainAt(p) !== 'nest') expect(terrainInfo(w, p)).not.toBe('');
-      }
-    for (const kind of Object.keys(ENEMIES) as (keyof typeof ENEMIES)[]) expect(enemyCounterInfo(kind).length).toBeGreaterThan(0);
-    for (const kind of Object.keys(TOWERS) as (keyof typeof TOWERS)[]) {
-      expect(towerBlurb(kind).length).toBeGreaterThan(0);
-      expect(levelLine(kind, TOWERS[kind].levels[0])).toMatch(/사거리|범위/);
-    }
   });
 });
