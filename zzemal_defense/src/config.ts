@@ -209,6 +209,13 @@ export interface EnemyDef {
   lore?: string;
 }
 /** 지상 공격만 하는 타워(날개 달린 적을 못 맞힌다) */
+/** 한 적을 골라 쏘는 타워의 노림(2026-12-09). T 또는 타워 창에서 바꾼다 */
+export type AimMode = 'first' | 'strong' | 'weak';
+export const AIM_MODES: AimMode[] = ['first', 'strong', 'weak'];
+export const AIM_NAMES: Record<AimMode, string> = { first: '앞쪽', strong: '튼튼한 적', weak: '약한 적' };
+/** 노림을 고를 수 있는 타워(나머지는 범위 안 적을 모두 맞히거나 쏘지 않는다) */
+export const AIMED: TowerKind[] = ['arrow', 'oven', 'catapult', 'storm'];
+
 export const GROUND_ONLY: TowerKind[] = ['oven', 'catapult', 'vine', 'poison'];
 
 /** 적 특성 짧은 표시(오른쪽 적 목록) */
