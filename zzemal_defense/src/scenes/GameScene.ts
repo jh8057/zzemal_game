@@ -3,6 +3,8 @@
 // UI는 매 프레임 새로 그리는 방식(즉시 모드)이다. 글자·아이콘은 재사용 풀에서 꺼내 쓴다.
 import Phaser from 'phaser';
 import {
+  AIMED,
+  AIM_NAMES,
   ROUND_EVENTS,
   roundEvent,
   CHAPTERS,
@@ -378,6 +380,14 @@ export class GameScene extends Phaser.Scene {
     } else if (res.reason) this.pushMessage(res.reason, 'warn');
   }
 
+  private cycleAimSelected(): void {
+    if (this.selectedTower === null) return;
+    const res = this.world.cycleAim(this.selectedTower);
+    const t = this.world.towers.find((x) => x.id === this.selectedTower);
+    if (res.ok && t) this.pushMessage(`${TOWERS[t.kind].name}: ${AIM_NAMES[t.aim ?? 'first']} 노림`, 'info');
+    else if (res.reason) this.pushMessage(res.reason, 'warn');
+  }
+
   private startRound(): void {
     const w = this.world;
     if (w.phase !== 'build') return;
@@ -439,6 +449,9 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'KeyS':
         this.sellSelected();
+        break;
+      case 'KeyT':
+        this.cycleAimSelected();
         break;
       case 'KeyN':
         this.toggleSound();
@@ -1334,7 +1347,7 @@ export class GameScene extends Phaser.Scene {
     g.fillStyle(UI.panel, 1).fillRect(0, y0 + 3, WIDTH, HEIGHT - y0 - 3);
 
     // 왼쪽: 조작 안내
-    this.label(16, y0 + 14, 'U 강화 · S 판매\nF 배속 · P 정지 · N 소리\nEsc 취소 · M 메뉴', { color: UI.faint });
+    this.label(16, y0 + 14, 'U 강화 · S 판매 · T 노림\nF 배속 · P 정지 · N 소리\nEsc 취소 · M 메뉴', { color: UI.faint });
 
     // 가운데: 타워 카드
     const kinds = w.chapterTowers();
@@ -1440,8 +1453,9 @@ export class GameScene extends Phaser.Scene {
         first = false;
       }
     }
+    const aimed = AIMED.includes(sel.kind);
     const pw = 230;
-    const ph = 64 + lines.length * 16 + 40;
+    const ph = 64 + lines.length * 16 + 40 + (aimed ? 34 : 0);
     const tx = MAP_X + sel.x * TILE + TILE / 2;
     const ty = TOP + sel.y * TILE;
     let px = tx + 34;
@@ -1455,6 +1469,7 @@ export class GameScene extends Phaser.Scene {
     this.hit(px, py, pw, ph, () => {});
     const by = py + ph - 40;
     const half = (pw - 34) / 2;
+    if (aimed) this.button(g, px + 12, by - 34, pw - 24, 28, `노림: ${AIM_NAMES[sel.aim ?? 'first']} (T로 바꾸기)`, () => this.cycleAimSelected());
     const heroFull = hero && w.heroCount() >= w.heroLimit();
     this.button(g, px + 12, by, half, 28, cost === null ? '최고 단계' : heroFull ? '영웅 자리 없음' : hero ? `영웅 소환 ${cost}G` : `강화 ${cost}G`, () => this.upgradeSelected(), {
       state: cost === null || heroFull || w.gold < cost ? 'off' : 'on',

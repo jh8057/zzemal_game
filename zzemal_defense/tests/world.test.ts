@@ -706,3 +706,55 @@ describe('진행 저장과 별점', () => {
     expect(loadProgress(undefined)).toEqual({});
   });
 });
+
+describe('노림(2026-12-09)', () => {
+  function setup() {
+    const w = new World(CH1);
+    w.gold = 5000;
+    const path = w.map.paths[0];
+    const mid = path[Math.floor(path.length / 2)];
+    const spot = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([dx, dy]) => ({ x: mid.x + dx, y: mid.y + dy })).find((p) => w.placeTower('arrow', p).ok)!;
+    expect(spot).toBeTruthy();
+    w.phase = 'wave';
+    const idx = path.indexOf(mid);
+    const spawn = (w as unknown as { spawnEnemy: (k: string, l: number, d: number) => void }).spawnEnemy.bind(w);
+    spawn('mushroom', 0, idx + 1.3); // 앞쪽
+    spawn('mushroom', 0, idx + 1);
+    spawn('mushroom', 0, idx + 0.7);
+    const [front, middle, back] = w.enemies;
+    front.hp = front.maxHp = 1e6;
+    middle.hp = middle.maxHp = 3e6; // 튼튼한
+    back.hp = back.maxHp = 5e5; // 약한
+    return { w, t: w.towers[0], front, middle, back };
+  }
+
+  it('기본은 야영지에 가장 가까운 적을 쏜다', () => {
+    const { w, front } = setup();
+    w.step(1 / 60);
+    expect(w.projectiles.map((p) => p.targetId)).toEqual([front.id]);
+  });
+
+  it('T로 튼튼한 적 → 약한 적 → 앞쪽 순서로 바꾸고, 그 적을 쏜다', () => {
+    const { w, t, middle, back } = setup();
+    expect(w.cycleAim(t.id).ok).toBe(true);
+    expect(t.aim).toBe('strong');
+    w.step(1 / 60);
+    expect(w.projectiles.map((p) => p.targetId)).toEqual([middle.id]);
+    expect(w.cycleAim(t.id).ok).toBe(true);
+    expect(t.aim).toBe('weak');
+    w.projectiles.length = 0;
+    t.cooldown = 0;
+    w.step(1 / 60);
+    expect(w.projectiles.map((p) => p.targetId)).toEqual([back.id]);
+    w.cycleAim(t.id);
+    expect(t.aim).toBe('first');
+  });
+
+  it('범위 안 적을 모두 맞히는 타워는 노림을 바꿀 수 없다', () => {
+    const w = new World(CH1);
+    w.gold = 5000;
+    w.companions.push('mage');
+    w.towers.push({ id: 999, kind: 'frost', x: 16, y: 4, level: 1, cooldown: 0, invested: 70 });
+    expect(w.cycleAim(999).ok).toBe(false);
+  });
+});

@@ -3,6 +3,9 @@ import {
   BASE_TOWER,
   BRIDGE_SLOW,
   shapeTiles,
+  AIMED,
+  AIM_MODES,
+  type AimMode,
   ARMORED_BONUS,
   ELITE_HP,
   FOG_RANGE,
@@ -51,6 +54,8 @@ export interface Tower {
   level: number; // 1~MAX_LEVEL, 영웅이면 HERO_LEVEL
   cooldown: number;
   invested: number;
+  /** 노림(없으면 앞쪽) */
+  aim?: AimMode;
 }
 
 export interface Enemy {
@@ -414,6 +419,24 @@ export class World {
     return OK;
   }
 
+  /** 노림을 앞쪽 → 튼튼한 적 → 약한 적 순서로 바꾼다 */
+  cycleAim(id: number): Result {
+    const t = this.towers.find((x) => x.id === id);
+    if (!t) return fail('타워가 없어요');
+    if (!AIMED.includes(t.kind)) return fail('이 타워는 노릴 적을 고르지 않아요');
+    t.aim = AIM_MODES[(AIM_MODES.indexOf(t.aim ?? 'first') + 1) % AIM_MODES.length];
+    return OK;
+  }
+
+  /** 노림에 따라 적을 순서대로 늘어놓는다(같으면 야영지에 가까운 적 먼저) */
+  private byAim(t: Tower, list: Enemy[]): Enemy[] {
+    const aim = t.aim ?? 'first';
+    const near = (a: Enemy, b: Enemy) => this.distanceLeft(a) - this.distanceLeft(b);
+    if (aim === 'strong') return [...list].sort((a, b) => b.hp - a.hp || near(a, b));
+    if (aim === 'weak') return [...list].sort((a, b) => a.hp - b.hp || near(a, b));
+    return [...list].sort(near);
+  }
+
   // ---------- 라운드 ----------
 
   startRound(): Result {
@@ -570,8 +593,8 @@ export class World {
       t.cooldown = this.cooldownOf(t);
       const damage = this.damageOf(t);
       if (t.kind === 'storm') {
-        // 야영지에 가장 가까운 적에게 번개를 떨어뜨리고, 가까운 적에게 튄다(튈 때마다 0.8배)
-        let cur = inRange.reduce((a, b) => (this.distanceLeft(b) < this.distanceLeft(a) ? b : a));
+        // 노린 적(기본: 야영지에 가장 가까운 적)에게 번개를 떨어뜨리고, 가까운 적에게 튄다(튈 때마다 0.8배)
+        let cur = this.byAim(t, inRange)[0];
         const hitSet = new Set<number>([cur.id]);
         const points = [{ x: cx, y: cy - 0.4 }, { x: cur.x, y: cur.y }];
         let dmg = damage;
@@ -619,8 +642,8 @@ export class World {
         if (t.kind === 'frost') this.events.push({ type: 'pulse', x: cx, y: cy, radius: range, tiles: shape ?? undefined });
         continue;
       }
-      // 야영지에 가장 가까운 적부터 노린다(영웅은 여러 적에게 한 대씩)
-      const targets = [...inRange].sort((a, b) => this.distanceLeft(a) - this.distanceLeft(b)).slice(0, lv.shots ?? 1);
+      // 노림 순서대로(기본: 야영지에 가장 가까운 적부터) 쏜다(영웅은 여러 적에게 한 대씩)
+      const targets = this.byAim(t, inRange).slice(0, lv.shots ?? 1);
       for (const target of targets)
         this.projectiles.push({
           id: this.nextId++,
