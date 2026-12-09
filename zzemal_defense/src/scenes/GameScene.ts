@@ -3,6 +3,7 @@
 // UI는 매 프레임 새로 그리는 방식(즉시 모드)이다. 글자·아이콘은 재사용 풀에서 꺼내 쓴다.
 import Phaser from 'phaser';
 import {
+  ARROW_RAIN,
   AIMED,
   AIM_NAMES,
   ROUND_EVENTS,
@@ -45,10 +46,10 @@ import { renderPixelMap } from '../pixel/mapArt';
 import { HERALD_LINES } from '../pixel/heralds';
 import { ENEMY_COLOR, ENEMY_MOTION, ICON_SPRITES, STYLES, buildStyleSprites, type PixelStyle } from '../pixel/sprites';
 
-type Mode = { kind: 'none' } | { kind: 'tower'; tower: TowerKind };
+type Mode = { kind: 'none' } | { kind: 'tower'; tower: TowerKind } | { kind: 'rain' };
 
 interface Effect {
-  kind: 'explosion' | 'pulse' | 'poof' | 'bolt' | 'cloud';
+  kind: 'explosion' | 'pulse' | 'poof' | 'bolt' | 'cloud' | 'rain';
   /** pulse: 칸 모양 범위라면 번쩍일 칸들 */
   tiles?: { x: number; y: number }[];
   /** bolt: 번개가 지나간 점들(타일 좌표) */
@@ -317,7 +318,17 @@ export class GameScene extends Phaser.Scene {
     const tile = this.tileAt(p.x, p.y);
     if (!tile) return;
     const m = this.mode;
-    if (m.kind === 'tower') {
+    if (m.kind === 'rain') {
+      // 화살비는 칸 가운데가 아니라 누른 자리에 떨어진다
+      const res = w.castRain({ x: (p.x - MAP_X) / TILE, y: (p.y - TOP) / TILE });
+      if (res.ok) {
+        this.sfx.play('rain');
+        this.mode = { kind: 'none' };
+      } else if (res.reason) {
+        this.sfx.play('warn');
+        this.pushMessage(res.reason, 'warn');
+      }
+    } else if (m.kind === 'tower') {
       const res = w.placeTower(m.tower, tile);
       if (res.ok) this.sfx.play('build');
       else if (res.reason) {
@@ -343,6 +354,19 @@ export class GameScene extends Phaser.Scene {
     const same = JSON.stringify(mode) === JSON.stringify(this.mode);
     this.mode = same ? { kind: 'none' } : mode;
     this.selectedTower = null;
+  }
+
+  /** 화살비 겨누기를 켜고 끈다(전투 중, 재사용 시간이 끝났을 때만) */
+  private toggleRain(): void {
+    const w = this.world;
+    if (this.mode.kind === 'rain') {
+      this.mode = { kind: 'none' };
+      return;
+    }
+    if (w.phase !== 'wave') return this.pushMessage('화살비는 전투 중에만 쓸 수 있어요', 'warn');
+    const left = w.rainCooldownLeft();
+    if (left > 0) return this.pushMessage(`화살비는 ${Math.ceil(left)}초 뒤에 다시 쓸 수 있어요`, 'warn');
+    this.toggleMode({ kind: 'rain' });
   }
 
   private upgradeSelected(): void {
@@ -442,6 +466,9 @@ export class GameScene extends Phaser.Scene {
       case 'KeyN':
         this.toggleSound();
         break;
+      case 'KeyQ':
+        this.toggleRain();
+        break;
     }
   }
 
@@ -492,6 +519,8 @@ export class GameScene extends Phaser.Scene {
       else if (w.phase === 'lost') this.sfx.play('lose');
       this.lastPhase = w.phase;
     }
+    // 라운드가 끝나면 화살비 겨누기도 끝낸다
+    if (this.mode.kind === 'rain' && w.phase !== 'wave') this.mode = { kind: 'none' };
     this.consumeEvents();
 
     this.drawEntities(realDt);
@@ -518,6 +547,9 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'cloud':
           this.effects.push({ kind: 'cloud', x: ev.x, y: ev.y, radius: ev.radius, life: 0.6, max: 0.6 });
+          break;
+        case 'rain':
+          this.effects.push({ kind: 'rain', x: ev.x, y: ev.y, radius: ev.radius, life: 0.5, max: 0.5 });
           break;
         case 'kill': {
           const bits = Array.from({ length: 8 }, (_, k) => {
@@ -923,6 +955,23 @@ export class GameScene extends Phaser.Scene {
           }
           g.strokePath();
         }
+      } else if (ef.kind === 'rain') {
+        // 화살비: 둘레가 번쩍이고 화살 줄기가 위에서 떨어져 꽂힌다
+        const cx = ef.x * TILE;
+        const cy = TOP + ef.y * TILE;
+        const r = ef.radius * TILE;
+        g.fillStyle(0xfff1c2, 0.22 * k).fillCircle(cx, cy, r);
+        g.lineStyle(2, 0xffd54a, 0.8 * k).strokeCircle(cx, cy, r);
+        const fall = 1 - k;
+        for (let i = 0; i < 12; i++) {
+          const a = i * 2.39996;
+          const d = r * Math.sqrt((i + 0.5) / 12);
+          const ax = cx + Math.cos(a) * d;
+          const ay = cy + Math.sin(a) * d * 0.8;
+          const top = ay - 40 * (1 - Math.min(1, fall * 2 + (i % 3) * 0.15));
+          g.lineStyle(2, 0x2a1d17, k).lineBetween(ax, top - 12, ax, top);
+          g.fillStyle(0xe8d3a8, k).fillRect(ax - 2, top - 14, 4, 3);
+        }
       } else if (ef.kind === 'cloud') {
         g.fillStyle(0x7ad84a, 0.18 * k);
         g.fillCircle(ef.x * TILE, TOP + ef.y * TILE, ef.radius * TILE * (0.7 + (1 - k) * 0.3));
@@ -970,6 +1019,17 @@ export class GameScene extends Phaser.Scene {
           }
         }
       }
+    }
+
+    // 화살비 겨누기: 마우스 자리에 맞을 범위를 그린다
+    if (this.mode.kind === 'rain' && this.hover) {
+      const cx = this.pointer.x - MAP_X;
+      const cy = this.pointer.y;
+      const r = ARROW_RAIN.radius * TILE;
+      g.fillStyle(0xffd54a, 0.18).fillCircle(cx, cy, r);
+      g.lineStyle(2, 0xffd54a, 0.9).strokeCircle(cx, cy, r);
+      for (const e of w.enemies)
+        if (w.targetable(e) && Math.hypot(e.x * TILE - cx, TOP + e.y * TILE - cy) <= r) g.lineStyle(2, 0xff7a8a, 0.9).strokeCircle(e.x * TILE, TOP + e.y * TILE, 10);
     }
 
     // 배치 미리보기
@@ -1304,7 +1364,7 @@ export class GameScene extends Phaser.Scene {
     g.fillStyle(UI.panel, 1).fillRect(0, y0 + 3, WIDTH, HEIGHT - y0 - 3);
 
     // 왼쪽: 조작 안내
-    this.label(16, y0 + 14, 'U 강화 · S 판매 · T 노림\nF 배속 · P 정지 · N 소리\nEsc 취소 · M 메뉴', { color: UI.faint });
+    this.label(16, y0 + 14, 'U 강화 · S 판매 · T 노림\nQ 화살비 · F 배속 · P 정지\nN 소리 · Esc 취소 · M 메뉴', { color: UI.faint });
 
     // 가운데: 타워 카드
     const kinds = w.chapterTowers();
@@ -1358,9 +1418,14 @@ export class GameScene extends Phaser.Scene {
       this.label(bx + bw / 2, cy + 30, '전투 시작', { size: 14, ox: 0.5, oy: 0.5, color: UI.bone });
       this.label(bx + bw / 2, cy + 54, 'Space', { ox: 0.5, oy: 0.5, color: '#d8a090' });
     } else if (w.phase === 'wave') {
-      this.button(g, bx, cy + 4, bw, ch - 8, '', null, { state: 'off' });
-      this.label(bx + bw / 2, cy + 30, '전투 중', { size: 14, ox: 0.5, oy: 0.5, color: UI.dim });
-      this.label(bx + bw / 2, cy + 54, `남은 적 ${w.enemies.length}`, { ox: 0.5, oy: 0.5, color: UI.faint });
+      // 전투 중에는 이 자리가 화살비 버튼이 된다(남은 재사용 시간은 아래에서 차오르는 막대)
+      const left = w.rainCooldownLeft();
+      const aiming = this.mode.kind === 'rain';
+      this.button(g, bx, cy + 4, bw, ch - 8, '', () => this.toggleRain(), { state: left > 0 ? 'off' : aiming ? 'on' : 'normal' });
+      if (left > 0) g.fillStyle(UI.bronze, 0.35).fillRect(bx + 4, cy + 4 + (ch - 16) * (left / ARROW_RAIN.cooldown) + 4, bw - 8, (ch - 16) * (1 - left / ARROW_RAIN.cooldown));
+      this.label(bx + bw / 2, cy + 24, aiming ? '맵을 누르세요' : '화살비', { size: 14, ox: 0.5, oy: 0.5, color: left > 0 ? UI.dim : UI.goldText });
+      const sub = left > 0 ? `${Math.ceil(left)}초 · 남은 적 ${w.enemies.length}` : `Q · 피해 ${w.rainDamage()}`;
+      this.label(bx + bw / 2, cy + 50, sub, { ox: 0.5, oy: 0.5, color: UI.faint });
     }
   }
 

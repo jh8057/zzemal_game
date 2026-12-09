@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRIDGE_SLOW, HERO_LEVEL, WET_FROST_MUL, roundEvent, CHAPTERS, COLS, CRYSTAL_DAMAGE_BONUS, ENEMIES, HILL_RANGE_BONUS, ROWS, TOWERS, enemyTraits } from '../src/config';
+import { ARROW_RAIN, BRIDGE_SLOW, HERO_LEVEL, WET_FROST_MUL, roundEvent, CHAPTERS, COLS, CRYSTAL_DAMAGE_BONUS, ENEMIES, HILL_RANGE_BONUS, ROWS, TOWERS, enemyTraits } from '../src/config';
 import { key, parseMap } from '../src/logic/grid';
 import { buildWave, normalCount } from '../src/logic/waves';
 import { World } from '../src/logic/world';
@@ -775,5 +775,46 @@ describe('노림(2026-12-09)', () => {
     w.companions.push('mage');
     w.towers.push({ id: 999, kind: 'frost', x: 16, y: 4, level: 1, cooldown: 0, invested: 70 });
     expect(w.cycleAim(999).ok).toBe(false);
+  });
+});
+
+describe('화살비(액티브 기술, 2026-12-10)', () => {
+  it('전투 중에만 쓸 수 있다', () => {
+    const w = new World(CH1);
+    expect(w.castRain({ x: 10, y: 5 }).ok).toBe(false);
+  });
+
+  it('반경 안 적에게만 피해를 주고, 재사용 시간 동안 다시 못 쓴다', () => {
+    const w = new World(CH1);
+    w.startRound();
+    w.step(0.05);
+    const e = w.enemies[0];
+    const hp = e.hp;
+    expect(w.castRain({ x: e.x - ARROW_RAIN.radius - 0.5, y: e.y }).ok).toBe(true);
+    expect(e.hp).toBe(hp); // 반경 밖
+    expect(w.rainCooldownLeft()).toBe(ARROW_RAIN.cooldown);
+    const again = w.castRain({ x: e.x, y: e.y });
+    expect(again.ok).toBe(false);
+    expect(again.reason).toContain('초 뒤');
+    w.rainReadyAt = w.time;
+    expect(w.castRain({ x: e.x, y: e.y }).ok).toBe(true);
+    expect(e.hp).toBeLessThan(hp);
+    expect(w.events.some((ev) => ev.type === 'rain')).toBe(true);
+  });
+
+  it('피해는 라운드 체력 배율만큼 커지고, 쓰러진 적은 바로 골드가 된다', () => {
+    const w = new World(CH1);
+    w.startRound();
+    const first = w.rainDamage();
+    expect(first).toBe(Math.round(ARROW_RAIN.damage * CH1.wave.hpScale));
+    w.step(0.05);
+    const e = w.enemies[0];
+    e.hp = 1;
+    const gold = w.gold;
+    w.castRain({ x: e.x, y: e.y });
+    expect(w.enemies.includes(e)).toBe(false);
+    expect(w.gold).toBeGreaterThan(gold);
+    w.round = 5;
+    expect(w.rainDamage()).toBeGreaterThan(first);
   });
 });

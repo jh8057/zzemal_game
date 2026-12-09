@@ -1,5 +1,6 @@
 // Phaser 없이 돌아가는 게임 규칙 전체. 화면(GameScene)은 이 상태를 그리기만 한다.
 import {
+  ARROW_RAIN,
   BASE_TOWER,
   BRIDGE_SLOW,
   shapeTiles,
@@ -101,6 +102,7 @@ export type GameEvent =
   | { type: 'pulse'; x: number; y: number; radius: number; tiles?: Point[] }
   | { type: 'bolt'; points: { x: number; y: number }[] }
   | { type: 'cloud'; x: number; y: number; radius: number }
+  | { type: 'rain'; x: number; y: number; radius: number }
   | { type: 'kill'; x: number; y: number; gold: number; kind: EnemyKind }
   | { type: 'leak'; amount: number; kind: EnemyKind };
 
@@ -142,6 +144,8 @@ export class World {
   events: GameEvent[] = [];
   /** 도전과제 판정용 기록: 동시에 서 있던 타워 수의 최고치, 판 타워 수, 부른 영웅 수, 적이 샌 라운드 */
   record = { peakTowers: 0, sold: 0, heroes: 0, leakedRounds: [] as number[] };
+  /** 화살비를 다시 쓸 수 있는 시각(time 기준, 전투 중에만 흐른다) */
+  rainReadyAt = 0;
 
   private pathKeys: Set<string>;
   private spawnQueue: Spawn[] = [];
@@ -440,6 +444,32 @@ export class World {
     if (aim === 'strong') return [...list].sort((a, b) => b.hp - a.hp || near(a, b));
     if (aim === 'weak') return [...list].sort((a, b) => a.hp - b.hp || near(a, b));
     return [...list].sort(near);
+  }
+
+  // ---------- 화살비(액티브 기술) ----------
+
+  /** 화살비를 다시 쓸 때까지 남은 전투 시간(초) */
+  rainCooldownLeft(): number {
+    return Math.max(0, this.rainReadyAt - this.time);
+  }
+
+  /** 지금 라운드의 화살비 한 번 피해(일반 적 체력 배율만큼 세진다) */
+  rainDamage(): number {
+    return Math.round(ARROW_RAIN.damage * this.roundScale());
+  }
+
+  /** 맵 좌표(타일 단위 실수) 둘레에 화살비를 내린다. 동굴 안·땅속 적은 못 맞힌다 */
+  castRain(at: { x: number; y: number }): Result {
+    if (this.phase !== 'wave') return fail('화살비는 전투 중에만 쓸 수 있어요');
+    const left = this.rainCooldownLeft();
+    if (left > 0) return fail(`화살비는 ${Math.ceil(left)}초 뒤에 다시 쓸 수 있어요`);
+    if (!this.inBounds({ x: Math.floor(at.x), y: Math.floor(at.y) })) return fail('맵 밖이에요');
+    const damage = this.rainDamage();
+    for (const e of this.enemies) if (this.targetable(e) && Math.hypot(e.x - at.x, e.y - at.y) <= ARROW_RAIN.radius) this.hit(e, damage);
+    this.rainReadyAt = this.time + ARROW_RAIN.cooldown;
+    this.events.push({ type: 'rain', x: at.x, y: at.y, radius: ARROW_RAIN.radius });
+    this.collectDead();
+    return OK;
   }
 
   // ---------- 라운드 ----------
