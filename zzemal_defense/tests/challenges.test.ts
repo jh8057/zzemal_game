@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { CAMP_HP, CHAPTERS, TOWERS } from '../src/config';
+import { challengeId, challengeName, challengeState, chapterChallenges, loadChallenges, recordChallenges } from '../src/logic/challenges';
+import { World } from '../src/logic/world';
+
+function memory(): Storage {
+  const m = new Map<string, string>();
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } as Storage;
+}
+
+/** 1챕터에서 짓기 좋은 풀밭 칸을 n개 찾는다 */
+function grassSpots(w: World, n: number) {
+  const out = [];
+  for (let y = 0; y < w.map.height && out.length < n; y++)
+    for (let x = 0; x < w.map.width && out.length < n; x++) if (w.checkTower('arrow', { x, y }).ok) out.push({ x, y });
+  return out;
+}
+
+describe('도전과제', () => {
+  it('모든 챕터에 도전과제가 3개씩 있고, 이름과 id가 겹치지 않는다', () => {
+    for (const ch of CHAPTERS) {
+      const list = chapterChallenges(ch.id);
+      expect(list).toHaveLength(3);
+      expect(new Set(list.map(challengeId)).size).toBe(3);
+      for (const c of list) expect(challengeName(c).length).toBeLessThanOrEqual(11);
+    }
+  });
+
+  it('판 도중에는 진행 중, 조건을 어기면 실패, 이기면 달성', () => {
+    const w = new World(CHAPTERS[0]);
+    const max = { kind: 'maxTowers' as const, n: 1 };
+    const noSell = { kind: 'noSell' as const };
+    expect(challengeState(max, w)).toBe('open');
+    w.gold = 1000;
+    const [a, b] = grassSpots(w, 2);
+    w.placeTower('arrow', a);
+    expect(challengeState(max, w)).toBe('open');
+    w.placeTower('arrow', b);
+    w.sellTower(w.towers[1].id);
+    // 판 뒤에 한 개만 남아도, 한때 두 개였으니 실패
+    expect(challengeState(max, w)).toBe('failed');
+    expect(challengeState(noSell, w)).toBe('failed');
+    expect(challengeState({ kind: 'flawless' }, w)).toBe('open');
+    w.phase = 'won';
+    expect(challengeState({ kind: 'flawless' }, w)).toBe('done');
+    expect(challengeState({ kind: 'noHero' }, w)).toBe('done');
+    w.campHp = CAMP_HP - 1;
+    expect(challengeState({ kind: 'flawless' }, w)).toBe('failed');
+    w.phase = 'lost';
+    expect(challengeState({ kind: 'noHero' }, w)).toBe('failed');
+  });
+
+  it('영웅을 부르면 영웅 없이 도전과제가 실패한다', () => {
+    const w = new World(CHAPTERS[0]);
+    w.gold = 10000;
+    w.placeTower('arrow', grassSpots(w, 1)[0]);
+    const t = w.towers[0];
+    while (t.level < TOWERS.arrow.levels.length) expect(w.upgradeTower(t.id).ok).toBe(true);
+    expect(w.upgradeTower(t.id).ok).toBe(true); // 영웅
+    expect(challengeState({ kind: 'noHero' }, w)).toBe('failed');
+  });
+
+  it('최종 라운드에 적이 새면 최종 라운드 무피해가 실패한다(앞 라운드는 상관없음)', () => {
+    const w = new World(CHAPTERS[0]);
+    w.record.leakedRounds.push(3);
+    expect(challengeState({ kind: 'bossClean' }, w)).toBe('open');
+    w.record.leakedRounds.push(w.finalRound);
+    expect(challengeState({ kind: 'bossClean' }, w)).toBe('failed');
+  });
+
+  it('달성한 도전과제를 챕터별로 저장하고, 이미 있는 것은 새로 달성으로 치지 않는다', () => {
+    const s = memory();
+    expect(loadChallenges(s)).toEqual({});
+    const w = new World(CHAPTERS[0]);
+    w.phase = 'won';
+    w.record.sold = 1; // 1챕터: 최종 라운드 무피해 · 타워 7개 이하 · 안 팔기 중 안 팔기만 실패
+    const first = recordChallenges(1, w, s);
+    expect(first.fresh.map(challengeId)).toEqual(['bossClean', 'maxTowers:7']);
+    w.record.sold = 0;
+    const second = recordChallenges(1, w, s);
+    expect(second.fresh.map(challengeId)).toEqual(['noSell']);
+    expect(loadChallenges(s)[1]).toHaveLength(3);
+  });
+});

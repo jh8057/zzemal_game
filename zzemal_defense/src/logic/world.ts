@@ -140,6 +140,8 @@ export class World {
   projectiles: Projectile[] = [];
   companions: string[] = [];
   events: GameEvent[] = [];
+  /** 도전과제 판정용 기록: 동시에 서 있던 타워 수의 최고치, 판 타워 수, 부른 영웅 수, 적이 샌 라운드 */
+  record = { peakTowers: 0, sold: 0, heroes: 0, leakedRounds: [] as number[] };
 
   private pathKeys: Set<string>;
   private spawnQueue: Spawn[] = [];
@@ -373,6 +375,7 @@ export class World {
     const cost = TOWERS[kind].levels[0].cost;
     this.gold -= cost;
     this.towers.push({ id: this.nextId++, kind, x: p.x, y: p.y, level: 1, cooldown: 0, invested: cost });
+    this.record.peakTowers = Math.max(this.record.peakTowers, this.towers.length);
     return OK;
   }
 
@@ -404,6 +407,7 @@ export class World {
     t.invested += cost;
     t.level++;
     if (hero) {
+      this.record.heroes++;
       const name = towerName(t.kind, t.level);
       this.emit(`${name}${josaIGa(name)} 소환됐다!`);
     }
@@ -416,6 +420,7 @@ export class World {
     if (this.phase === 'won' || this.phase === 'lost') return fail('게임이 끝났어요');
     this.gold += Math.floor(this.towers[i].invested * SELL_RATE);
     this.towers.splice(i, 1);
+    this.record.sold++;
     return OK;
   }
 
@@ -553,6 +558,7 @@ export class World {
         const leak = ENEMIES[e.kind].leak;
         this.campHp = Math.max(0, this.campHp - leak);
         this.events.push({ type: 'leak', amount: leak, kind: e.kind });
+        if (!this.record.leakedRounds.includes(this.round)) this.record.leakedRounds.push(this.round);
         continue;
       }
       const p = this.posAt(e.lane, e.dist);

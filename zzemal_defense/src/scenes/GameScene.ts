@@ -39,6 +39,7 @@ import { Sfx } from '../audio/sfx';
 import { enemyCounterInfo, levelLine, terrainInfo, towerBlurb } from '../ui/infoText';
 import { buildWave } from '../logic/waves';
 import { loadProgress, recordClear, starsFor, type Progress } from '../logic/progress';
+import { challengeId, challengeName, challengeState, chapterChallenges, loadChallenges, recordChallenges, type ChallengeProgress } from '../logic/challenges';
 import { World, type Enemy } from '../logic/world';
 import { renderPixelMap } from '../pixel/mapArt';
 import { HERALD_LINES } from '../pixel/heralds';
@@ -125,6 +126,10 @@ export class GameScene extends Phaser.Scene {
   // 클리어한 챕터의 최고 별점(챕터 id → 1~3)과, 이번 판 기록을 이미 남겼는지
   private progress: Progress = loadProgress();
   private clearRecorded = false;
+  // 챕터별로 달성한 도전과제, 이번 판에 새로 달성한 것, 이번 판에서 실패를 이미 알린 것
+  private challenges: ChallengeProgress = loadChallenges();
+  private freshChallenges: string[] = [];
+  private failedNoticed = new Set<string>();
   // 효과음(N으로 끄고 켬)과, 승패 소리를 한 번만 내려고 기억하는 직전 단계
   private sfx = new Sfx();
   private lastPhase = '';
@@ -262,6 +267,8 @@ export class GameScene extends Phaser.Scene {
     this.chapterIndex = index;
     this.world = new World(CHAPTERS[index]);
     this.clearRecorded = false;
+    this.freshChallenges = [];
+    this.failedNoticed.clear();
     this.lastPhase = 'build';
     this.mode = { kind: 'none' };
     this.selectedTower = null;
@@ -467,7 +474,19 @@ export class GameScene extends Phaser.Scene {
     if (w.phase === 'won' && !this.clearRecorded) {
       this.clearRecorded = true;
       this.progress = recordClear(w.chapter.id, starsFor(w.campHp));
+      const r = recordChallenges(w.chapter.id, w);
+      this.challenges = r.progress;
+      this.freshChallenges = r.fresh.map(challengeId);
     }
+    // 판 도중에 도전과제 조건을 어기면 한 번 알린다(진 판은 알리지 않는다)
+    if (w.phase !== 'lost')
+      for (const c of chapterChallenges(w.chapter.id)) {
+        const id = challengeId(c);
+        if (!this.failedNoticed.has(id) && challengeState(c, w) === 'failed') {
+          this.failedNoticed.add(id);
+          this.pushMessage(`도전과제 실패 — ${challengeName(c)}`, 'warn');
+        }
+      }
     if (w.phase !== this.lastPhase) {
       if (w.phase === 'won') this.sfx.play('win');
       else if (w.phase === 'lost') this.sfx.play('lose');
@@ -1162,7 +1181,9 @@ export class GameScene extends Phaser.Scene {
       rows.push({ name: ok ? c.name : '???', sub: ok ? c.short : `${c.afterRound}라운드 뒤 합류`, icon, ok });
     }
     // 일행이 많으면(최대 8명) 줄 간격을 줄여 '이번 목표' 칸과 겹치지 않게 한다
-    const room = MAP_BOTTOM - 164 - (TOP + 42);
+    const list = chapterChallenges(w.chapter.id);
+    const chTop = MAP_BOTTOM - 164 - (list.length ? 30 + list.length * 18 : 0);
+    const room = chTop - (TOP + 42);
     const step = Math.min(58, Math.floor(room / rows.length));
     const box = step - 10;
     const iconScale = this.towerIconScale() * Math.min(1, box / 48);
@@ -1177,6 +1198,22 @@ export class GameScene extends Phaser.Scene {
       this.label(tx, y + (box >= 44 ? 8 : 3), r.name, { color: r.ok ? UI.bone : UI.faint });
       this.label(tx, y + (box >= 44 ? 26 : 19), r.sub, { color: r.ok ? UI.dim : UI.faint, wrap: MAP_X - tx - 10 });
     });
+
+    // 도전과제: 금색 칸은 달성(이번 판 또는 예전), 흐린 줄은 이번 판에서 실패
+    if (list.length) {
+      const saved = new Set(this.challenges[w.chapter.id] ?? []);
+      g.fillStyle(UI.bronze, 1).fillRect(12, chTop - 6, MAP_X - 30, 1);
+      this.label(16, chTop + 2, `도전과제 ${list.filter((c) => saved.has(challengeId(c))).length}/${list.length}`, { size: 14, color: UI.goldText });
+      list.forEach((c, i) => {
+        const y = chTop + 26 + i * 18;
+        const st = challengeState(c, w);
+        const got = st === 'done' || saved.has(challengeId(c));
+        g.fillStyle(UI.frameDark, 1).fillRect(16, y + 1, 11, 11);
+        g.fillStyle(got ? UI.gold : st === 'failed' ? UI.blood : UI.inset, 1).fillRect(18, y + 3, 7, 7);
+        const t = this.label(32, y, challengeName(c), { color: st === 'failed' ? UI.faint : got ? UI.goldText : UI.bone });
+        if (st === 'failed') g.fillStyle(UI.bloodLight, 0.8).fillRect(32, y + 7, t.width, 1);
+      });
+    }
 
     // 이번 목표 + 지나간 밤(종 모양 칸)
     const gy = MAP_BOTTOM - 150;
@@ -1487,6 +1524,13 @@ export class GameScene extends Phaser.Scene {
       : `${w.round}번째 무리를 막지 못하고 야영지가 무너졌다.\n종은 아직 멈춰 있다. 처음부터 다시 버텨 보자.`;
     if (won) this.drawStars(g, px + pw / 2, py + 72, starsFor(w.campHp), 9);
     this.label(px + pw / 2, py + 124, body, { ox: 0.5, oy: 0.5, align: 'center', color: UI.bone, depth: 11, wrap: pw - 60 });
+    if (won) {
+      const list = chapterChallenges(w.chapter.id);
+      const fresh = list.filter((c) => this.freshChallenges.includes(challengeId(c))).map(challengeName);
+      const saved = (this.challenges[w.chapter.id] ?? []).length;
+      const line = fresh.length ? `도전과제 달성! ${fresh.join(' · ')} (${saved}/${list.length})` : `도전과제 ${saved}/${list.length}`;
+      this.label(px + pw / 2, py + ph - 76, line, { ox: 0.5, oy: 0.5, color: fresh.length ? UI.goldText : UI.dim, depth: 11 });
+    }
     const label = won && next ? `${next.id}챕터로 (Space)` : '다시 하기 (Space)';
     this.button(g, px + pw / 2 - 110, py + ph - 56, 220, 36, label, () => this.afterEnd(), { state: won ? 'on' : 'danger', size: 14, depth: 11 });
   }
@@ -1530,6 +1574,10 @@ export class GameScene extends Phaser.Scene {
       const by = py + 146 + Math.floor(i / 5) * 54;
       this.button(g, bx, by, bw, 34, `${ch.id}`, () => this.newGame(i), { state: i === this.chapterIndex ? 'on' : 'normal', size: 14, depth: 11 });
       this.drawStars(g, bx + bw / 2, by + 42, this.progress[ch.id] ?? 0, 5);
+      // 도전과제 달성 수(작은 칸)
+      const total = chapterChallenges(ch.id).length;
+      const got = (this.challenges[ch.id] ?? []).length;
+      for (let k = 0; k < total; k++) g.fillStyle(k < got ? 0xa8e88a : UI.inset, 1).fillRect(bx + bw / 2 - (total * 8) / 2 + k * 8 + 1, by + 50, 6, 3);
     });
     this.label(px + pw / 2, py + ph - 34, '다시 시작하거나 챕터를 바꾸면 지금 진행은 사라집니다.', { ox: 0.5, oy: 0.5, color: UI.faint, depth: 11 });
   }
