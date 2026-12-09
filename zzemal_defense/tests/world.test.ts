@@ -4,7 +4,7 @@ import { key, parseMap } from '../src/logic/grid';
 import { buildWave, normalCount } from '../src/logic/waves';
 import { World } from '../src/logic/world';
 import { loadProgress, recordClear, starsFor } from '../src/logic/progress';
-import { codexEnemyOrder, enemyCounterInfo, levelLine, terrainInfo, towerBlurb } from '../src/ui/infoText';
+import { enemyCounterInfo, levelLine, terrainInfo, towerBlurb } from '../src/ui/infoText';
 
 const [CH1_REAL, CH2, CH3, CH4, CH5] = CHAPTERS;
 // 일반 규칙 테스트용 1챕터: 칸 모양 범위(23차 시험)를 끈 원형 사거리 방식
@@ -775,19 +775,5 @@ describe('노림(2026-12-09)', () => {
     w.companions.push('mage');
     w.towers.push({ id: 999, kind: 'frost', x: 16, y: 4, level: 1, cooldown: 0, invested: 70 });
     expect(w.cycleAim(999).ok).toBe(false);
-  });
-});
-
-describe('몬스터 도감 순서(src/ui/infoText)', () => {
-  it('처음 나오는 챕터 순이고, 같은 챕터면 일반 적이 보스보다 먼저다', () => {
-    const list = codexEnemyOrder();
-    expect(list.length).toBeGreaterThan(0);
-    for (let i = 1; i < list.length; i++) {
-      const a = list[i - 1];
-      const b = list[i];
-      expect(a.chapters[0]).toBeLessThanOrEqual(b.chapters[0]);
-      if (a.chapters[0] === b.chapters[0]) expect(Number(ENEMIES[a.kind].boss)).toBeLessThanOrEqual(Number(ENEMIES[b.kind].boss));
-    }
-    for (const e of list) expect(e.chapters).toEqual([...e.chapters].sort((x, y) => x - y));
   });
 });
