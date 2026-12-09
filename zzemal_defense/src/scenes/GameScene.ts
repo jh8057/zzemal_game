@@ -36,13 +36,13 @@ import {
 } from '../config';
 import type { Point } from '../logic/grid';
 import { Sfx } from '../audio/sfx';
-import { Bgm, type Mood } from '../audio/bgm';
 import { enemyCounterInfo, levelLine, terrainInfo, towerBlurb } from '../ui/infoText';
 import { buildWave } from '../logic/waves';
 import { loadProgress, recordClear, starsFor, type Progress } from '../logic/progress';
 import { challengeId, challengeName, challengeState, chapterChallenges, loadChallenges, recordChallenges, type ChallengeProgress } from '../logic/challenges';
 import { World, type Enemy } from '../logic/world';
 import { renderPixelMap } from '../pixel/mapArt';
+import { Bgm, type Mood } from '../audio/bgm';
 import { HERALD_LINES } from '../pixel/heralds';
 import { ENEMY_COLOR, ENEMY_MOTION, ICON_SPRITES, STYLES, buildStyleSprites, type PixelStyle } from '../pixel/sprites';
 
