@@ -9,7 +9,6 @@ import {
   roundEvent,
   CHAPTERS,
   PROLOGUE,
-  enemyAppearances,
   towerOrigin,
   COLS,
   ENEMIES,
@@ -36,7 +35,8 @@ import {
 } from '../config';
 import type { Point } from '../logic/grid';
 import { Sfx } from '../audio/sfx';
-import { enemyCounterInfo, levelLine, terrainInfo, towerBlurb } from '../ui/infoText';
+import { codexEnemyOrder, enemyCounterInfo, levelLine, terrainInfo, towerBlurb } from '../ui/infoText';
+import { GLASS, MAP_BOTTOM, MAP_H, MAP_W, PLACE, RIGHT_X, UI, pf } from '../ui/theme';
 import { buildWave } from '../logic/waves';
 import { loadProgress, recordClear, starsFor, type Progress } from '../logic/progress';
 import { challengeId, challengeName, challengeState, chapterChallenges, loadChallenges, recordChallenges, type ChallengeProgress } from '../logic/challenges';
@@ -72,53 +72,6 @@ interface Hit {
 }
 
 type Tone = 'info' | 'warn' | 'good';
-
-const FALLBACK = '"Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif';
-const FONT = `"Galmuri11", ${FALLBACK}`;
-/** 갈무리 픽셀 폰트는 제 크기(11·14px)나 그 두 배에서 또렷하다. 원하는 크기를 가까운 크기로 맞춘다 */
-function pf(size: number): { fontFamily: string; fontSize: string } {
-  if (size >= 16) return { fontFamily: FONT, fontSize: '22px' };
-  if (size >= 14) return { fontFamily: `"Galmuri14", ${FALLBACK}`, fontSize: '14px' };
-  return { fontFamily: FONT, fontSize: '11px' };
-}
-const MAP_W = COLS * TILE;
-const MAP_H = ROWS * TILE;
-const MAP_BOTTOM = TOP + MAP_H;
-const RIGHT_X = MAP_X + MAP_W;
-
-// 밝은 고딕 UI 색: 보랏빛 석재 판, 금 테두리, 상아색 글자, 스테인드글라스 보석색 강조(그림 방향 3차)
-const UI = {
-  bg: 0x2a2540,
-  panel: 0x3a3456,
-  panel2: 0x4a4370,
-  inset: 0x2a2542,
-  frameDark: 0x15111f,
-  bronze: 0xc49a3e,
-  bronzeLight: 0xf2d27a,
-  blood: 0xb02a48,
-  bloodLight: 0xe8506a,
-  gold: 0xffd54a,
-  bone: '#f6eedb',
-  dim: '#cfc4e2',
-  faint: '#8f86ab',
-  goldText: '#ffd96e',
-  red: '#ff7a8a',
-  green: '#a8e88a',
-};
-/** 타워별 스테인드글라스 색(카드 창) */
-const GLASS: Record<TowerKind, number> = {
-  arrow: 0xc2304a,
-  frost: 0x2f6fd8,
-  oven: 0xd8862a,
-  drum: 0x8a3ac8,
-  vine: 0x2f9a4a,
-  catapult: 0x5a6a8a,
-  storm: 0xd8b42a,
-  poison: 0x5aa83a,
-};
-
-/** 타워 놓을 칸 미리보기 색 */
-const PLACE = { ok: 0x6cc26c, bad: 0xe76f51 };
 
 export class GameScene extends Phaser.Scene {
   private world!: World;
@@ -404,7 +357,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.menuOpen) {
       if (this.codex && (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
-        const n = this.codex === 'enemy' ? this.codexEnemies().length : 6;
+        const n = this.codex === 'enemy' ? codexEnemyOrder().length : 6;
         const step = e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowRight' ? 1 : e.code === 'ArrowUp' ? -5 : 5;
         this.codexSel = (this.codexSel + step + n) % n;
       }
@@ -1589,14 +1542,6 @@ export class GameScene extends Phaser.Scene {
     this.codexSel = 0;
   }
 
-  /** 도감 순서: 처음 나오는 챕터 순, 같은 챕터면 일반 적 다음 보스 */
-  private codexEnemies(): { kind: EnemyKind; chapters: number[] }[] {
-    const ap = enemyAppearances();
-    return [...ap.entries()]
-      .map(([kind, chapters]) => ({ kind, chapters: chapters.sort((a, b) => a - b) }))
-      .sort((a, b) => a.chapters[0] - b.chapters[0] || Number(ENEMIES[a.kind].boss) - Number(ENEMIES[b.kind].boss));
-  }
-
   /** 그림을 box 안에 맞추는 배율(픽셀이 뭉개지지 않게 0.5 단위) */
   private fitScale(key: string, box: number, max = 4): number {
     if (!this.textures.exists(key)) return 1;
@@ -1621,7 +1566,7 @@ export class GameScene extends Phaser.Scene {
     const style = 'hr';
 
     if (enemyTab) {
-      const list = this.codexEnemies();
+      const list = codexEnemyOrder();
       this.codexSel = Math.min(this.codexSel, list.length - 1);
       const cell = 66;
       const gx = px + 30;
