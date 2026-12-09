@@ -923,3 +923,26 @@ export function towerOrigin(kind: TowerKind): { chapter: number; companion: stri
   }
   return { chapter: 0, companion: null };
 }
+
+// ---------- 도전과제(2026-12-09) ----------
+// 챕터마다 클리어와 함께 노려 볼 작은 목표 3개. 보상은 메뉴의 표시뿐이고 골드는 주지 않는다(골드는 적 처치로만).
+// 타워 수 기준은 공략 봇이 쓴 최대 타워 수보다 조금 적게 잡은 가안이다.
+export type Challenge =
+  | { kind: 'flawless' } // 야영지 체력을 하나도 잃지 않고 클리어
+  | { kind: 'bossClean' } // 마지막 라운드(최종 보스)에 적을 하나도 흘리지 않고 클리어
+  | { kind: 'maxTowers'; n: number } // 동시에 서 있는 타워를 n개 이하로 유지하고 클리어
+  | { kind: 'noSell' } // 타워를 한 번도 팔지 않고 클리어
+  | { kind: 'noHero' }; // 영웅을 부르지 않고 클리어
+
+export const CHALLENGES: Record<number, Challenge[]> = {
+  1: [{ kind: 'bossClean' }, { kind: 'maxTowers', n: 7 }, { kind: 'noSell' }],
+  2: [{ kind: 'flawless' }, { kind: 'maxTowers', n: 5 }, { kind: 'noHero' }],
+  3: [{ kind: 'bossClean' }, { kind: 'maxTowers', n: 6 }, { kind: 'noSell' }],
+  4: [{ kind: 'flawless' }, { kind: 'maxTowers', n: 8 }, { kind: 'noHero' }],
+  5: [{ kind: 'flawless' }, { kind: 'maxTowers', n: 8 }, { kind: 'noSell' }],
+  6: [{ kind: 'flawless' }, { kind: 'maxTowers', n: 8 }, { kind: 'noHero' }],
+  7: [{ kind: 'bossClean' }, { kind: 'maxTowers', n: 10 }, { kind: 'noSell' }],
+  8: [{ kind: 'flawless' }, { kind: 'maxTowers', n: 8 }, { kind: 'noHero' }],
+  9: [{ kind: 'bossClean' }, { kind: 'maxTowers', n: 12 }, { kind: 'noSell' }],
+  10: [{ kind: 'flawless' }, { kind: 'maxTowers', n: 9 }, { kind: 'noHero' }],
+};
