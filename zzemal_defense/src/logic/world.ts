@@ -57,6 +57,8 @@ export interface Tower {
   invested: number;
   /** 노림(없으면 앞쪽) */
   aim?: AimMode;
+  /** 이번 판에 실제로 깎은 적 체력(넘친 피해·북 버프 몫은 빼지 않는다, 독 포함) */
+  dealt?: number;
 }
 
 export interface Enemy {
@@ -75,6 +77,8 @@ export interface Enemy {
   /** 독(초당 피해, 방어 무시)과 끝나는 시각 */
   poisonDps: number;
   poisonUntil: number;
+  /** 지금 걸린 독을 건 타워 id(0이면 없음). 독 피해를 그 타워 몫으로 센다 */
+  poisonBy: number;
   /** 사건 '정예 무리'의 정예 */
   elite: boolean;
   /** 사건 '갑옷 무리'로 더한 단단함 */
@@ -94,6 +98,8 @@ export interface Projectile {
   speed: number;
   damage: number;
   splash: number;
+  /** 쏜 타워 id */
+  from: number;
 }
 
 export type GameEvent =
@@ -321,10 +327,26 @@ export class World {
     return this.stats(t).cooldown * (this.nearSpring(t) ? SPRING_COOLDOWN : 1);
   }
 
-  /** 방어(armor)를 반영해 피해를 준다 */
-  private hit(e: Enemy, damage: number): void {
+  /** 방어(armor)를 반영해 피해를 준다. from(타워 id)을 주면 그 타워가 깎은 체력으로 센다 */
+  private hit(e: Enemy, damage: number, from?: number): void {
     const armor = (ENEMIES[e.kind].armor ?? 0) + e.armorBonus;
-    e.hp -= armor ? Math.max(1, damage - armor) : damage;
+    this.wound(e, armor ? Math.max(1, damage - armor) : damage, from);
+  }
+
+  /** 체력을 깎고, 실제로 깎인 양(남은 체력까지만)을 타워 기록에 더한다 */
+  private wound(e: Enemy, amount: number, from?: number): void {
+    const real = Math.max(0, Math.min(e.hp, amount));
+    e.hp -= amount;
+    if (!from || real <= 0) return;
+    const t = this.towers.find((x) => x.id === from);
+    if (t) t.dealt = (t.dealt ?? 0) + real;
+  }
+
+  /** 지금 서 있는 타워 중 가장 많이 깎은 타워(아무도 못 깎았으면 null) */
+  topTower(): Tower | null {
+    let best: Tower | null = null;
+    for (const t of this.towers) if ((t.dealt ?? 0) > 0 && (!best || t.dealt! > best.dealt!)) best = t;
+    return best;
   }
 
   /** 다음 단계 강화 비용. 최고 단계면 null */
@@ -547,7 +569,7 @@ export class World {
     const scale = scaleOverride ?? (def.boss ? 1 : this.roundScale());
     const hp = Math.round(def.hp * scale * (elite ? ELITE_HP : 1));
     const p = this.posAt(lane, dist);
-    this.enemies.push({ id: this.nextId++, kind, lane, hp, maxHp: hp, dist, x: p.x, y: p.y, slowFactor: 1, slowUntil: 0, wetUntil: 0, poisonDps: 0, poisonUntil: 0, elite, armorBonus: this.event === 'armored' && !def.boss ? ARMORED_BONUS : 0, scale });
+    this.enemies.push({ id: this.nextId++, kind, lane, hp, maxHp: hp, dist, x: p.x, y: p.y, slowFactor: 1, slowUntil: 0, wetUntil: 0, poisonDps: 0, poisonUntil: 0, poisonBy: 0, elite, armorBonus: this.event === 'armored' && !def.boss ? ARMORED_BONUS : 0, scale });
     if (def.boss) {
       this.emit(`${def.name}이(가) 나타났다!`);
       if (def.lore) this.emit(def.lore);
@@ -578,7 +600,7 @@ export class World {
       const tile = { x: Math.floor(e.x), y: Math.floor(e.y) };
       if (this.inBounds(tile) && this.isPath(tile) && this.terrainAt(tile) === 'scorch') e.hp -= SCORCH_DPS * dt;
       // 독: 방어와 상관없이 초마다 깎인다
-      if (e.poisonUntil > this.time) e.hp -= e.poisonDps * dt;
+      if (e.poisonUntil > this.time) this.wound(e, e.poisonDps * dt, e.poisonBy);
       // 치유 오라: 주변 적(자신 포함)의 체력을 채운다
       const aura = ENEMIES[e.kind].healAura;
       if (aura && e.hp > 0)
@@ -634,7 +656,7 @@ export class World {
         const hitSet = new Set<number>([cur.id]);
         const points = [{ x: cx, y: cy - 0.4 }, { x: cur.x, y: cur.y }];
         let dmg = damage;
-        this.hit(cur, dmg);
+        this.hit(cur, dmg, t.id);
         for (let k = 0; k < (lv.chain ?? 0); k++) {
           let next: Enemy | null = null;
           let best = 1.6;
@@ -648,7 +670,7 @@ export class World {
           }
           if (!next) break;
           dmg *= 0.8;
-          this.hit(next, dmg);
+          this.hit(next, dmg, t.id);
           hitSet.add(next.id);
           points.push({ x: next.x, y: next.y });
           cur = next;
@@ -660,7 +682,10 @@ export class World {
         // 사거리 안 땅 위 적에게 독을 건다(더 센 독이 걸려 있으면 시간만 늘린다)
         const dps = this.poisonOf(t);
         for (const e of inRange) {
-          if (e.poisonUntil <= this.time || dps >= e.poisonDps) e.poisonDps = dps;
+          if (e.poisonUntil <= this.time || dps >= e.poisonDps) {
+            e.poisonDps = dps;
+            e.poisonBy = t.id;
+          }
           e.poisonUntil = this.time + (lv.dotTime ?? 3);
         }
         this.events.push({ type: 'cloud', x: cx, y: cy, radius: range });
@@ -668,7 +693,7 @@ export class World {
       }
       if (t.kind === 'frost' || t.kind === 'vine') {
         for (const e of inRange) {
-          this.hit(e, damage);
+          this.hit(e, damage, t.id);
           // 더 강한 감속이 걸려 있으면 덮어쓰지 않는다
           // 강을 건너 젖은 적은 서리에 더 꽁꽁 언다
           const slow = t.kind === 'frost' && this.wet(e) ? lv.slow! * WET_FROST_MUL : lv.slow!;
@@ -692,6 +717,7 @@ export class World {
           speed: def.projectileSpeed,
           damage,
           splash: lv.splash,
+          from: t.id,
         });
     }
   }
@@ -716,10 +742,10 @@ export class World {
       }
       if (p.splash > 0) {
         // 화염 타워·투석 타워 폭발은 땅 위에서만 터진다(날개 달린 적은 피한다)
-        for (const e of this.enemies) if (this.targetable(e) && !ENEMIES[e.kind].flying && Math.hypot(e.x - p.tx, e.y - p.ty) <= p.splash) this.hit(e, p.damage);
+        for (const e of this.enemies) if (this.targetable(e) && !ENEMIES[e.kind].flying && Math.hypot(e.x - p.tx, e.y - p.ty) <= p.splash) this.hit(e, p.damage, p.from);
         this.events.push({ type: 'explosion', x: p.tx, y: p.ty, radius: p.splash });
       } else if (target) {
-        this.hit(target, p.damage);
+        this.hit(target, p.damage, p.from);
       }
     }
     this.projectiles = flying;
