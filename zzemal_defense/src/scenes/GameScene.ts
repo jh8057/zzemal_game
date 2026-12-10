@@ -36,6 +36,7 @@ import {
 } from '../config';
 import type { Point } from '../logic/grid';
 import { Sfx } from '../audio/sfx';
+import { CODEX_COLS, codexMove, codexTowerOrder } from '../ui/codexNav';
 import { codexEnemyOrder, enemyCounterInfo, levelLine, terrainInfo, towerBlurb } from '../ui/infoText';
 import { GLASS, MAP_BOTTOM, MAP_H, MAP_W, PLACE, RIGHT_X, UI, pf } from '../ui/theme';
 import { buildWave } from '../logic/waves';
@@ -390,9 +391,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.menuOpen) {
       if (this.codex && (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
-        const n = this.codex === 'enemy' ? codexEnemyOrder().length : 6;
-        const step = e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowRight' ? 1 : e.code === 'ArrowUp' ? -5 : 5;
-        this.codexSel = (this.codexSel + step + n) % n;
+        this.codexSel = codexMove(this.codex, this.codexSel, e.code);
       }
       return;
     }
@@ -1655,8 +1654,9 @@ export class GameScene extends Phaser.Scene {
       const gx = px + 30;
       const gy = py + 76;
       list.forEach((e, i) => {
-        const cx = gx + (i % 5) * (cell + 6);
-        const cy = gy + Math.floor(i / 5) * (cell + 6);
+        const cols = CODEX_COLS.enemy;
+        const cx = gx + (i % cols) * (cell + 6);
+        const cy = gy + Math.floor(i / cols) * (cell + 6);
         const def = ENEMIES[e.kind];
         const sel = i === this.codexSel;
         g.fillStyle(UI.frameDark, 1).fillRect(cx, cy, cell, cell);
@@ -1701,14 +1701,15 @@ export class GameScene extends Phaser.Scene {
     }
 
     // 타워 도감
-    const kinds = Object.keys(TOWERS) as TowerKind[];
+    const kinds = codexTowerOrder();
     this.codexSel = Math.min(this.codexSel, kinds.length - 1);
     const cell = 108;
     const gx = px + 30;
     const gy = py + 80;
     kinds.forEach((kind, i) => {
-      const cx = gx + (i % 3) * (cell + 10);
-      const cy = gy + Math.floor(i / 3) * (cell + 34);
+      const cols = CODEX_COLS.tower;
+      const cx = gx + (i % cols) * (cell + 10);
+      const cy = gy + Math.floor(i / cols) * (cell + 34);
       const sel = i === this.codexSel;
       g.fillStyle(UI.frameDark, 1).fillRect(cx, cy, cell, cell);
       g.fillStyle(sel ? UI.panel2 : UI.inset, 1).fillRect(cx + 2, cy + 2, cell - 4, cell - 4);
