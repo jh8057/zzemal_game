@@ -3,6 +3,7 @@ import {
   BRIDGE_SLOW,
   CRYSTAL_DAMAGE_BONUS,
   ENEMIES,
+  enemyAppearances,
   HILL_RANGE_BONUS,
   ICE_FAST,
   PEDESTAL_DAMAGE_BONUS,
@@ -91,4 +92,11 @@ export function terrainInfo(w: World, h: Point): string {
   if (ht === 'camp') return '야영지: 우리가 지키는 곳.';
   if (ht === 'nest') return '둥지: 적이 나오는 곳.';
   return TERRAIN_INFO[ht] ?? '';
+}
+
+/** 몬스터 도감 순서: 처음 나오는 챕터 순, 같은 챕터면 일반 적 다음 보스 */
+export function codexEnemyOrder(): { kind: EnemyKind; chapters: number[] }[] {
+  return [...enemyAppearances().entries()]
+    .map(([kind, chapters]) => ({ kind, chapters: [...chapters].sort((a, b) => a - b) }))
+    .sort((a, b) => a.chapters[0] - b.chapters[0] || Number(ENEMIES[a.kind].boss) - Number(ENEMIES[b.kind].boss));
 }
