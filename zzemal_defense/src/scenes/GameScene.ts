@@ -1428,6 +1428,7 @@ export class GameScene extends Phaser.Scene {
     if (ground === 'hill') lines.push(shaped ? '언덕: 범위 한 칸 더' : `언덕: 사거리 +${HILL_RANGE_BONUS}`);
     if (ground === 'crystal') lines.push(`수정 밭: 피해 +${Math.round(CRYSTAL_DAMAGE_BONUS * 100)}%`);
     if (ground === 'pedestal') lines.push(`받침돌: 사거리 +${PEDESTAL_RANGE_BONUS}, 피해 +${Math.round(PEDESTAL_DAMAGE_BONUS * 100)}%`);
+    if (sel.kind !== 'drum') lines.push(`이번 판 준 피해 ${Math.round(sel.dealt ?? 0)}`);
     const hero = w.nextIsHero(sel);
     if (hero) lines.push(`영웅 소환 가능: ${w.heroLimit() - w.heroCount()}명 남음 (이 챕터 ${w.heroLimit()}명)`);
     if (cost !== null) {
@@ -1548,7 +1549,7 @@ export class GameScene extends Phaser.Scene {
     const next = CHAPTERS[this.chapterIndex + 1];
     g.fillStyle(0x000000, 0.6).fillRect(MAP_X, TOP, MAP_W, MAP_H);
     const pw = 600;
-    const ph = 270;
+    const ph = 294;
     const px = MAP_X + MAP_W / 2 - pw / 2;
     const py = TOP + MAP_H / 2 - ph / 2;
     this.frame(g, px, py, pw, ph, UI.panel, w.phase === 'won' ? UI.bronzeLight : UI.bloodLight);
@@ -1560,6 +1561,8 @@ export class GameScene extends Phaser.Scene {
       : `${w.round}번째 무리를 막지 못하고 야영지가 무너졌다.\n종은 아직 멈춰 있다. 처음부터 다시 버텨 보자.`;
     if (won) this.drawStars(g, px + pw / 2, py + 72, starsFor(w.campHp), 9);
     this.label(px + pw / 2, py + 124, body, { ox: 0.5, oy: 0.5, align: 'center', color: UI.bone, depth: 11, wrap: pw - 60 });
+    const mvp = w.topTower();
+    if (mvp) this.label(px + pw / 2, py + ph - 100, `가장 활약한 타워: ${towerName(mvp.kind, mvp.level)} — 피해 ${Math.round(mvp.dealt!)}`, { ox: 0.5, oy: 0.5, color: UI.goldText, depth: 11 });
     if (won) {
       const list = chapterChallenges(w.chapter.id);
       const fresh = list.filter((c) => this.freshChallenges.includes(challengeId(c))).map(challengeName);
