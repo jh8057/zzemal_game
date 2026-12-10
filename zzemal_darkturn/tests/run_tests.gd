@@ -216,6 +216,31 @@ func test_relics() -> void:
 	var res: Array = st.resolve(e, "claw", [u])
 	check(int(res[0]["amount"]) == roundi((15 - 4) * 0.85), "수호의 종: 받는 피해 15%% 감소")
 	check(e.hp < hp_before, "거울 결계: 근접 피해 반사")
+	_test_tradeoff_relics()
+
+
+## 대가가 있는 유물(2026-12-11, 임시): 사신의 낫·유리 심장
+func _test_tradeoff_relics() -> void:
+	var mods := RelicEffects.compute(["reaper_scythe", "glass_heart"], D["relics"])
+	var member := {"uid": "hero", "class_id": "hero", "name": "", "equip": {"weapon": "rusty_blade"}}
+	var u = UnitFactory.build_ally(member, D["units"], D["items"], mods, 1, -1)
+	check(u.atk == 13 + 2 + 5, "유리 심장: 공격력 +5 (실제 %d)" % u.atk)
+	var e = _unit("ghoul", "enemies", false, Vector2.ZERO)
+	var e2 = _unit("ghoul", "enemies", false, Vector2.ZERO)
+	var st = _state([u], [e, e2], mods)
+	check(st.turn_time_ms() == 2000.0, "사신의 낫: 차례 시간 −1초 (3−1)")
+	var res: Array = st.resolve(e, "claw", [u])
+	check(int(res[0]["amount"]) == roundi((15 - 4) * 1.25), "유리 심장: 받는 피해 25%% 증가 (실제 %d)" % int(res[0]["amount"]))
+	# 쓰러뜨리지 못한 타격은 시간 보너스 없음
+	var hit: Array = st.resolve(u, "slash", [e2], {})
+	check(e2.is_alive() and RelicEffects.kill_bonus_ms(mods, hit) == 0.0, "사신의 낫: 처치 없으면 보너스 없음")
+	# 같은 적이 결과에 두 번 있어도 한 번만 센다
+	e.hp = 1
+	e2.hp = 1
+	var kill: Array = st.resolve(u, "slash", [e, e2], {})
+	kill.append(kill[0])
+	check(not e.is_alive() and not e2.is_alive() and RelicEffects.kill_bonus_ms(mods, kill) == 3000.0, "사신의 낫: 쓰러뜨린 적마다 +1.5초 (실제 %.0f)" % RelicEffects.kill_bonus_ms(mods, kill))
+	check(RelicEffects.kill_bonus_ms({}, kill) == 0.0, "사신의 낫 없으면 처치 보너스 없음")
 
 
 func test_enemy_ai() -> void:
