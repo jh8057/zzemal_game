@@ -43,6 +43,7 @@ import { loadProgress, recordClear, starsFor, type Progress } from '../logic/pro
 import { challengeId, challengeName, challengeState, chapterChallenges, loadChallenges, recordChallenges, type ChallengeProgress } from '../logic/challenges';
 import { World, type Enemy } from '../logic/world';
 import { renderPixelMap } from '../pixel/mapArt';
+import { Bgm, type Mood } from '../audio/bgm';
 import { HERALD_LINES } from '../pixel/heralds';
 import { ENEMY_COLOR, ENEMY_MOTION, ICON_SPRITES, STYLES, buildStyleSprites, type PixelStyle } from '../pixel/sprites';
 
@@ -86,6 +87,8 @@ export class GameScene extends Phaser.Scene {
   private failedNoticed = new Set<string>();
   // 효과음(N으로 끄고 켬)과, 승패 소리를 한 번만 내려고 기억하는 직전 단계
   private sfx = new Sfx();
+  // 배경 음악(정비·전투·보스 분위기). 소리 끄기는 효과음과 같이 따른다
+  private bgm = new Bgm();
   private lastPhase = '';
   private mode: Mode = { kind: 'none' };
   private selectedTower: number | null = null;
@@ -151,9 +154,15 @@ export class GameScene extends Phaser.Scene {
     this.createVignette();
 
     this.input.mouse?.disableContextMenu();
-    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onPointerDown(p));
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      this.bgm.unlock();
+      this.onPointerDown(p);
+    });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.onPointerMove(p));
-    this.input.keyboard?.on('keydown', (e: KeyboardEvent) => this.onKey(e));
+    this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
+      this.bgm.unlock();
+      this.onKey(e);
+    });
 
     this.newGame(this.chapterIndex);
   }
@@ -425,6 +434,14 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** 지금 틀 배경 음악 분위기(끝난 판은 조용히, 승패 효과음만) */
+  private musicMood(): Mood | null {
+    const w = this.world;
+    if (w.phase === 'won' || w.phase === 'lost') return null;
+    if (w.phase === 'wave') return w.chapter.bosses.some((b) => b.round === w.round) ? 'boss' : 'battle';
+    return 'calm';
+  }
+
   private toggleSound(): void {
     const muted = this.sfx.toggleMute();
     this.pushMessage(muted ? '소리 끔 (N으로 다시 켜기)' : '소리 켬');
@@ -467,6 +484,7 @@ export class GameScene extends Phaser.Scene {
           this.pushMessage(`도전과제 실패 — ${challengeName(c)}`, 'warn');
         }
       }
+    this.bgm.update(this.musicMood(), this.sfx.muted);
     if (w.phase !== this.lastPhase) {
       if (w.phase === 'won') this.sfx.play('win');
       else if (w.phase === 'lost') this.sfx.play('lose');
