@@ -15,5 +15,7 @@
   "ashen_cloak": { "name": "잿빛 망토", "desc": "회피에 성공하면 그 아군의 다음 공격이 치명타", "effects": [{ "type": "dodge_bless", "value": 1 }] },
   "cracked_crown": { "name": "금 간 왕관", "desc": "전투 시작 시 모든 적이 비틀거림(첫 차례까지 약점 열림)", "effects": [{ "type": "open_stagger", "value": 1 }] },
   "ember_boots": { "name": "불씨 장화", "desc": "불씨 웅덩이 피해를 받지 않음", "effects": [{ "type": "hazard_immune", "value": 1 }] },
-  "hourglass": { "name": "묘지기의 모래시계", "desc": "적 공격 예고 +0.2초 (회피가 쉬워짐)", "effects": [{ "type": "telegraph_bonus_ms", "value": 200 }] }
+  "hourglass": { "name": "묘지기의 모래시계", "desc": "적 공격 예고 +0.2초 (회피가 쉬워짐)", "effects": [{ "type": "telegraph_bonus_ms", "value": 200 }] },
+  "reaper_scythe": { "name": "사신의 낫", "desc": "내 차례 시간 -1초. 대신 적을 쓰러뜨릴 때마다 그 차례 시간 +1.5초", "effects": [{ "type": "turn_time_s", "value": -1.0 }, { "type": "kill_time_ms", "value": 1500 }] },
+  "glass_heart": { "name": "유리 심장", "desc": "파티 공격력 +5. 대신 받는 피해 25% 증가", "effects": [{ "type": "atk", "value": 5 }, { "type": "damage_reduction", "value": -0.25 }] }
 }

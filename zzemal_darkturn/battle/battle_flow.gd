@@ -10,6 +10,7 @@ const WeakPoint = preload("res://battle/logic/weak_point.gd")
 const DodgeWindow = preload("res://battle/logic/dodge_window.gd")
 const UnitFactory = preload("res://actors/unit_factory.gd")
 const Formation = preload("res://battle/logic/formation.gd")
+const RelicEffects = preload("res://battle/logic/relic_effects.gd")
 
 enum Phase { IDLE, MOVE, WINDUP, RECOVER, ENEMY, ENEMY_WINDUP, ENDED }
 
@@ -205,6 +206,9 @@ func _impact(now: float) -> void:
 	var crit_ms := float(state.mods.get("crit_time_ms", 0))
 	if crit_ms > 0 and results.any(func(r): return r.get("crit", false) and r["kind"] == "damage"):
 		_add_time(crit_ms)
+	var kill_ms := RelicEffects.kill_bonus_ms(state.mods, results)
+	if kill_ms > 0:
+		_add_time(kill_ms)
 	EventBus.action_resolved.emit(actor, _skill_id, results)
 	EventBus.skills_changed.emit(actor)
 	phase = Phase.RECOVER
