@@ -58,7 +58,7 @@ npm run build      # 타입 검사 + 배포용 빌드(dist/)
 
 - `src/config.ts` — 챕터(맵·라운드 규칙·보스·동료)와 타워 강화 단계·적 수치. 조정은 여기서. 맵 기호 설명도 여기 있다.
 - `src/logic/` — Phaser 없는 순수 규칙. `world.ts`가 게임 전체 상태와 시뮬레이션, `waves.ts`가 라운드별 적 구성, `grid.ts`가 맵과 길 해석(둥지 여러 개, 합쳐지는 길).
-- `src/scenes/GameScene.ts` — 그리기와 입력만 담당. 타워·적·지형 설명 글과 도감 순서는 `src/ui/infoText.ts`, 화면 배치 수치·UI 색·글꼴은 `src/ui/theme.ts`.
+- `src/scenes/GameScene.ts` — 그리기와 입력만 담당. 타워·적·지형 설명 글과 도감 순서는 `src/ui/infoText.ts`, 도감 방향키 이동은 `src/ui/codexNav.ts`, 화면 배치 수치·UI 색·글꼴은 `src/ui/theme.ts`.
 - `src/pixel/` — 픽셀 아트. `pix.ts` 작은 그림 도구(배율 `Pix.unit`으로 해상도 바꾸기), `sprites.ts` 타워·적·장식과 그림 버전(`STYLES`, `stylize`), `mapArt.ts` 맵 한 장(버전·테마별).
 - `tests/` — 규칙 단위 테스트. `scripts/bots.ts` — 자동 플레이 봇 세 종류, `simulate.ts` — 결과 보기, `tune.ts` — 시작 골드·체력 배율 탐색.
 - `electron/main.cjs` — PC 앱 진입점. `npm run app:smoke`는 로드 확인 후 자동 종료(`SMOKE_SCREENSHOT`, `SMOKE_SCRIPT` 환경 변수로 화면 캡처·자동 조작).
