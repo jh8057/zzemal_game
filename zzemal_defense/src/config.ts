@@ -34,6 +34,11 @@ export const WET_SECONDS = 4;
 export const WET_FROST_MUL = 0.7;
 /** 불탄 길(h) 위 적이 초마다 받는 피해 */
 export const SCORCH_DPS = 12;
+/**
+ * 화살비(액티브 기술, 2026-12-10): 전투 중 `Q` → 맵 클릭으로 그 자리에 화살을 쏟아붓는다.
+ * 피해는 이번 라운드 일반 적 체력 배율을 곱한다(라운드가 갈수록 세짐). 날개 적도 맞는다. 재사용 시간은 전투 시간 기준.
+ */
+export const ARROW_RAIN = { damage: 40, radius: 1.3, cooldown: 30 };
 
 // ---------- 타워와 강화 ----------
 
