@@ -1,7 +1,7 @@
 // 효과음: 파일 없이 WebAudio로 짧은 소리를 만들어 낸다(그림처럼 코드로 만드는 방식).
 // 소리 끄기 상태는 localStorage에 남는다. 처치처럼 자주 나는 소리는 너무 겹치지 않게 간격을 둔다.
 
-export type SfxName = 'build' | 'upgrade' | 'sell' | 'kill' | 'leak' | 'round' | 'boss' | 'win' | 'lose' | 'warn' | 'rain';
+export type SfxName = 'build' | 'upgrade' | 'sell' | 'kill' | 'leak' | 'round' | 'boss' | 'win' | 'lose' | 'warn' | 'rain' | 'breath';
 
 type Note = { freq: number; to?: number; at: number; dur: number; wave?: OscillatorType; vol?: number };
 
@@ -15,6 +15,12 @@ export const SOUNDS: Record<SfxName, Note[]> = {
     { freq: 523, at: 0, dur: 0.08, wave: 'triangle' },
     { freq: 659, at: 0.07, dur: 0.08, wave: 'triangle' },
     { freq: 784, at: 0.14, dur: 0.16, wave: 'triangle' },
+  ],
+  // 얼음 숨결: 높은 음이 반짝이며 내려앉는다
+  breath: [
+    { freq: 1760, to: 880, at: 0, dur: 0.25, wave: 'sine', vol: 0.07 },
+    { freq: 2350, to: 1175, at: 0.05, dur: 0.25, wave: 'sine', vol: 0.05 },
+    { freq: 2640, at: 0.18, dur: 0.12, wave: 'triangle', vol: 0.04 },
   ],
   // 화살비: 높은 휘파람 소리가 여러 번 떨어진다
   rain: [

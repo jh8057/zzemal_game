@@ -1,6 +1,7 @@
 // Phaser 없이 돌아가는 게임 규칙 전체. 화면(GameScene)은 이 상태를 그리기만 한다.
 import {
   ARROW_RAIN,
+  FROST_BREATH,
   BASE_TOWER,
   BRIDGE_SLOW,
   shapeTiles,
@@ -109,6 +110,7 @@ export type GameEvent =
   | { type: 'bolt'; points: { x: number; y: number }[] }
   | { type: 'cloud'; x: number; y: number; radius: number }
   | { type: 'rain'; x: number; y: number; radius: number }
+  | { type: 'breath'; frozen: { x: number; y: number }[] }
   | { type: 'kill'; x: number; y: number; gold: number; kind: EnemyKind }
   | { type: 'leak'; amount: number; kind: EnemyKind };
 
@@ -152,6 +154,7 @@ export class World {
   record = { peakTowers: 0, sold: 0, heroes: 0, leakedRounds: [] as number[] };
   /** 화살비를 다시 쓸 수 있는 시각(time 기준, 전투 중에만 흐른다) */
   rainReadyAt = 0;
+  breathReadyAt = 0;
 
   private pathKeys: Set<string>;
   private spawnQueue: Spawn[] = [];
@@ -491,6 +494,32 @@ export class World {
     this.rainReadyAt = this.time + ARROW_RAIN.cooldown;
     this.events.push({ type: 'rain', x: at.x, y: at.y, radius: ARROW_RAIN.radius });
     this.collectDead();
+    return OK;
+  }
+
+  // ---------- 얼음 숨결(액티브 기술) ----------
+
+  /** 얼음 숨결을 다시 쓸 때까지 남은 전투 시간(초) */
+  breathCooldownLeft(): number {
+    return Math.max(0, this.breathReadyAt - this.time);
+  }
+
+  /** 맵 위 보이는 적 전부를 잠깐 얼린다(보스는 느려지기만). 동굴 안·땅속 적은 못 얼린다 */
+  castBreath(): Result {
+    if (this.phase !== 'wave') return fail('얼음 숨결은 전투 중에만 쓸 수 있어요');
+    const left = this.breathCooldownLeft();
+    if (left > 0) return fail(`얼음 숨결은 ${Math.ceil(left)}초 뒤에 다시 쓸 수 있어요`);
+    const frozen: { x: number; y: number }[] = [];
+    for (const e of this.enemies) {
+      if (!this.targetable(e)) continue;
+      const factor = ENEMIES[e.kind].boss ? FROST_BREATH.bossFactor : 0;
+      // 서리 타워와 같은 규칙: 더 센 감속이 남아 있으면 그대로 두고 시간만 늘린다
+      if (e.slowUntil <= this.time || factor <= e.slowFactor) e.slowFactor = factor;
+      e.slowUntil = Math.max(e.slowUntil, this.time + FROST_BREATH.seconds);
+      frozen.push({ x: e.x, y: e.y });
+    }
+    this.breathReadyAt = this.time + FROST_BREATH.cooldown;
+    this.events.push({ type: 'breath', frozen });
     return OK;
   }
 

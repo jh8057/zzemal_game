@@ -39,6 +39,11 @@ export const SCORCH_DPS = 12;
  * 피해는 이번 라운드 일반 적 체력 배율을 곱한다(라운드가 갈수록 세짐). 날개 적도 맞는다. 재사용 시간은 전투 시간 기준.
  */
 export const ARROW_RAIN = { damage: 40, radius: 1.3, cooldown: 30 };
+/**
+ * 얼음 숨결(두 번째 액티브 기술, 2026-12-12 가안): 전투 중 `W`로 맵 위 보이는 적 전부를 잠깐 얼린다(멈춤).
+ * 보스는 완전히 멈추지 않고 bossFactor만큼 느려진다. 피해는 없다. 재사용 시간은 전투 시간 기준.
+ */
+export const FROST_BREATH = { seconds: 2.5, bossFactor: 0.5, cooldown: 45 };
 
 // ---------- 타워와 강화 ----------
 
