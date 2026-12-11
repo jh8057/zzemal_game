@@ -31,6 +31,9 @@ func _ready() -> void:
 func _on_resolved(actor, _skill_id: String, results: Array) -> void:
 	if results.is_empty():
 		return
+	# 회피 반격: 헛친 적 머리 위에 반격 기회를 알린다
+	if not actor.is_ally and results[0]["kind"] == "dodge" and actor.statuses.has("staggered"):
+		_float(actor, "비틀! 반격 기회", Color(1, 0.85, 0.3), 22)
 	var words: Array = []
 	var first: Dictionary = results[0]
 	if first.get("finisher", false):

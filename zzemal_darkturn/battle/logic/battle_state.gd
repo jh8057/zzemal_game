@@ -207,6 +207,9 @@ func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}, do
 			if dodged:
 				for t in targets:
 					results.append({"unit": t, "amount": 0, "kind": "dodge", "crit": false, "back": false})
+				# 회피 반격: 헛친 적은 비틀거린다(자기 다음 차례까지 약점이 계속 열림)
+				if not actor.is_ally and actor.is_alive() and config.get("dodge", {}).get("counter_stagger", false):
+					FX.add_status_all(self, [actor], "staggered", true)
 				return results
 			if actor.statuses.erase("blessed"):
 				status_changed.emit(actor)
