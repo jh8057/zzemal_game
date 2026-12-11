@@ -171,6 +171,14 @@
     "cooldown": 0,
     "target": "enemy"
   },
+  "blood_bite": {
+    "name": "피 빨기",
+    "power": 0.9,
+    "range": 1.7,
+    "cooldown": 0,
+    "target": "enemy",
+    "drain": 0.6
+  },
   "bone_arrow": {
     "name": "뼈 화살",
     "power": 0.9,

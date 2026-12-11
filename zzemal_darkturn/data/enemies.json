@@ -83,6 +83,27 @@
     ],
     "desc": "치고 빠진다."
   },
+  "blood_ghoul": {
+    "name": "피 빠는 구울",
+    "hp": 80,
+    "atk": 14,
+    "def": 1,
+    "speed": 10,
+    "move": 4.0,
+    "telegraph_ms": 600,
+    "ai": "skirmish",
+    "retreat": 2.0,
+    "skills": [
+      "blood_bite"
+    ],
+    "model": "ghoul",
+    "color": [
+      0.55,
+      0.12,
+      0.12
+    ],
+    "desc": "물어 피를 빨고 물러난다. 빨리 잡지 않으면 체력을 되찾는다."
+  },
   "bone_knight": {
     "name": "해골 기사",
     "hp": 175,
