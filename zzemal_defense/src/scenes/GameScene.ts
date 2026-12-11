@@ -38,7 +38,7 @@ import {
 import type { Point } from '../logic/grid';
 import { Sfx } from '../audio/sfx';
 import { CODEX_COLS, codexMove, codexTowerOrder } from '../ui/codexNav';
-import { codexEnemyOrder, enemyCounterInfo, levelLine, terrainInfo, towerBlurb } from '../ui/infoText';
+import { codexEnemyOrder, enemyCounterInfo, levelLine, placementHints, terrainInfo, towerBlurb } from '../ui/infoText';
 import { drawEffects, type Effect } from '../ui/effects';
 import { GLASS, MAP_BOTTOM, MAP_H, MAP_W, PLACE, RIGHT_X, UI, pf } from '../ui/theme';
 import { buildWave } from '../logic/waves';
@@ -1092,6 +1092,7 @@ export class GameScene extends Phaser.Scene {
     this.drawBossBars(g);
     this.drawBottomBar(g);
     this.drawTowerPopup(g);
+    this.drawPlaceHint(g);
     this.drawToasts(g, dt);
     this.drawBanner(g, dt);
     this.drawIntro();
@@ -1339,6 +1340,21 @@ export class GameScene extends Phaser.Scene {
       skill(cy + 4, aiming ? '맵을 누르세요' : 'Q 화살비', w.rainCooldownLeft(), ARROW_RAIN.cooldown, aiming ? '' : `피해 ${w.rainDamage()}`, aiming, () => this.toggleRain());
       skill(cy + 8 + bh, 'W 얼음 숨결', w.breathCooldownLeft(), FROST_BREATH.cooldown, `${FROST_BREATH.seconds}초 멈춤`, false, () => this.castBreath());
     }
+  }
+
+  /** 배치 미리보기 위 한 줄: 이 자리 보너스(지형·샘·북)와 닿는 길 칸 수 */
+  private drawPlaceHint(g: Phaser.GameObjects.Graphics): void {
+    const h = this.hover;
+    if (!h || this.mode.kind !== 'tower' || this.menuOpen) return;
+    const w = this.world;
+    if (!w.checkTower(this.mode.tower, h).ok) return;
+    const text = placementHints(w, this.mode.tower, h).join(' · ');
+    if (!text) return;
+    const cx = Math.min(Math.max(MAP_X + h.x * TILE + TILE / 2, MAP_X + 120), RIGHT_X - 120);
+    const y = TOP + h.y * TILE - 26;
+    const ty = y < TOP + 4 ? TOP + (h.y + 1) * TILE + 8 : y;
+    const t = this.label(cx, ty, text, { ox: 0.5, color: UI.goldText, depth: 5 });
+    g.fillStyle(UI.frameDark, 0.85).fillRect(cx - t.width / 2 - 6, ty - 3, t.width + 12, t.height + 6);
   }
 
   /** 선택한 타워 옆에 뜨는 작은 창: 능력치 + 강화·판매 */

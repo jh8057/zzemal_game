@@ -1,6 +1,9 @@
 // 화면에 띄우는 설명 글(타워·적·지형). Phaser 없이 글만 만들어 GameScene의 창·도감·오른쪽 정보가 함께 쓴다.
 import {
   BRIDGE_SLOW,
+  COLS,
+  ROWS,
+  TOWERS,
   CRYSTAL_DAMAGE_BONUS,
   ENEMIES,
   enemyAppearances,
@@ -99,4 +102,44 @@ export function codexEnemyOrder(): { kind: EnemyKind; chapters: number[] }[] {
   return [...enemyAppearances().entries()]
     .map(([kind, chapters]) => ({ kind, chapters: [...chapters].sort((a, b) => a - b) }))
     .sort((a, b) => a.chapters[0] - b.chapters[0] || Number(ENEMIES[a.kind].boss) - Number(ENEMIES[b.kind].boss));
+}
+
+/**
+ * 배치 미리보기 한 줄: 이 칸에 kind 타워를 지으면 받는 보너스와 닿는 길 칸 수.
+ * 어디에 지을지(언덕·수정·받침돌·샘·북 옆, 길을 얼마나 덮는지) 고르는 판단을 돕는다.
+ */
+export function placementHints(w: World, kind: TowerKind, p: Point): string[] {
+  const out: string[] = [];
+  const ground = w.terrainAt(p);
+  if (ground === 'hill') out.push(`언덕 사거리 +${HILL_RANGE_BONUS}`);
+  if (ground === 'pedestal') out.push(`받침돌 사거리 +${PEDESTAL_RANGE_BONUS}·피해 +${Math.round(PEDESTAL_DAMAGE_BONUS * 100)}%`);
+  if (ground === 'crystal') out.push(`수정 피해 +${Math.round(CRYSTAL_DAMAGE_BONUS * 100)}%`);
+  if (kind !== 'drum' && w.nearSpring(p)) out.push('샘 옆 빨리 쏨');
+  if (kind === 'drum') {
+    const range = w.rangeAt(kind, 1, p);
+    const n = w.towers.filter((t) => t.kind !== 'drum' && Math.hypot(t.x - p.x, t.y - p.y) <= range).length;
+    out.push(n ? `옆 타워 ${n}개 강화` : '닿는 타워 없음');
+    return out;
+  }
+  let buff = 0;
+  for (const d of w.towers)
+    if (d.kind === 'drum' && Math.hypot(d.x - p.x, d.y - p.y) <= w.towerRange(d)) buff = Math.max(buff, w.stats(d).buff ?? 0);
+  if (buff > 0) out.push(`북 피해 +${Math.round(buff * 100)}%`);
+  if (kind !== 'vine') out.push(`길 ${pathTilesInReach(w, kind, p)}칸에 닿음`);
+  return out;
+}
+
+/** 이 칸의 1단계 kind 타워가 닿는 길 칸 수(칸 모양 범위면 그 모양, 아니면 칸 가운데가 사거리 안·최소 사거리 밖) */
+export function pathTilesInReach(w: World, kind: TowerKind, p: Point): number {
+  const shape = w.shapeOfTower({ kind, level: 1, x: p.x, y: p.y });
+  if (shape) return shape.filter((q) => w.inBounds(q) && w.isPath(q)).length;
+  const range = w.rangeAt(kind, 1, p);
+  const minR = TOWERS[kind].levels[0].minRange ?? 0;
+  let n = 0;
+  for (let y = 0; y < ROWS; y++)
+    for (let x = 0; x < COLS; x++) {
+      const d = Math.hypot(x - p.x, y - p.y);
+      if (d <= range && d >= minR && w.isPath({ x, y })) n++;
+    }
+  return n;
 }
