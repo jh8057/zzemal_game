@@ -1,5 +1,5 @@
 extends RefCounted
-## 스킬 효과 계산(battle_state.resolve가 호출). 피해 배율(치명타·배후·표식·방벽·축복), 상태 부여, 끌어당기기, 후퇴.
+## 스킬 효과 계산(battle_state.resolve가 호출). 피해 배율(치명타·배후·표식·방벽·축복), 흡혈, 상태 부여, 끌어당기기, 후퇴.
 ## 결과 항목: {unit, amount, kind, crit, back}
 
 const Damage = preload("res://battle/logic/damage.gd")
@@ -46,6 +46,12 @@ static func hit(st, actor, target, s: Dictionary, crit: bool) -> Array:
 	if not actor.is_ally and melee and float(mods.get("thorns", 0)) > 0:
 		var back_dmg := maxi(1, roundi(dmg * float(mods["thorns"])))
 		out.append({"unit": actor, "amount": st.apply_damage(actor, back_dmg, false), "kind": "reflect", "crit": false, "back": false})
+	# 흡혈(drain): 실제로 깎은 체력의 일부만큼 시전자가 회복한다
+	var drain := float(s.get("drain", 0))
+	if drain > 0.0 and int(out[0]["amount"]) > 0:
+		var drained: int = actor.heal(maxi(1, roundi(int(out[0]["amount"]) * drain)))
+		if drained > 0:
+			st.unit_healed.emit(actor, drained)
 	if actor.is_ally and crit and float(mods.get("crit_heal", 0)) > 0:
 		var healed: int = actor.heal(int(mods["crit_heal"]))
 		st.unit_healed.emit(actor, healed)

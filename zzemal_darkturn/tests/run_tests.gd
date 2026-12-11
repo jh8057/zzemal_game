@@ -48,6 +48,7 @@ func _init() -> void:
 	test_combos()
 	test_terrain_and_dodge()
 	test_summon_and_loadout()
+	test_blood_ghoul()
 	test_enemy_targeting()
 	test_map()
 	test_sight()
@@ -386,6 +387,30 @@ func test_summon_and_loadout() -> void:
 	check(skills == ["slash", "whirlwind", "dash"], "스킬 편성 반영 (%s)" % [skills])
 	member["loadout"]["e"] = "nope"
 	check(UnitFactory.loadout_skills(member, D["units"]["hero"])[2] == "dash", "잘못된 편성은 기본값")
+
+
+## 피 빠는 구울(2026-12-12, 임시): 피 빨기는 깎은 체력의 60%를 되찾는다
+func test_blood_ghoul() -> void:
+	var a = _unit("hero", "units", true, Vector2.ZERO)
+	var bg = _unit("blood_ghoul", "enemies", false, Vector2(1, 0))
+	var st = _state([a], [bg])
+	bg.hp = 40
+	var res: Array = st.resolve(bg, "blood_bite", [a])
+	var dealt := int(res[0]["amount"])
+	check(dealt > 0 and bg.hp == 40 + roundi(dealt * 0.6), "피 빨기: 깎은 %d의 60%% 회복 (체력 %d)" % [dealt, bg.hp])
+	bg.hp = bg.max_hp
+	st.resolve(bg, "blood_bite", [a])
+	check(bg.hp == bg.max_hp, "피 빨기: 최대 체력을 넘지 않음")
+	bg.hp = 40
+	var hp_a: int = a.hp
+	st.resolve(bg, "blood_bite", [a], {}, true)
+	check(bg.hp == 40 and a.hp == hp_a, "피 빨기: 회피하면 회복도 없음")
+	var hp_before: int = bg.hp
+	st.resolve(bg, "claw", [a])
+	check(bg.hp == hp_before, "흡혈 없는 스킬은 회복 없음")
+	a.pos = Vector2(3, 0)
+	bg.pos = Vector2(4, 0)
+	check(EnemyAI.plan(bg, st, _rng())["retreat"] == 2.0, "피 빠는 구울: 치고 빠지기")
 
 
 func test_enemy_targeting() -> void:
