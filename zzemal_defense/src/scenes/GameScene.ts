@@ -49,16 +49,9 @@ import { renderPixelMap } from '../pixel/mapArt';
 import { Bgm, type Mood } from '../audio/bgm';
 import { HERALD_LINES } from '../pixel/heralds';
 import { ENEMY_COLOR, ENEMY_MOTION, ICON_SPRITES, STYLES, buildStyleSprites, type PixelStyle } from '../pixel/sprites';
+import { UiKit, type ButtonOpt, type IconOpt, type LabelOpt } from '../ui/kit';
 
 type Mode = { kind: 'none' } | { kind: 'tower'; tower: TowerKind } | { kind: 'rain' };
-
-interface Hit {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  fn: () => void;
-}
 
 type Tone = 'info' | 'warn' | 'good';
 
@@ -100,12 +93,8 @@ export class GameScene extends Phaser.Scene {
   private shadowG!: Phaser.GameObjects.Graphics;
   private uiG!: Phaser.GameObjects.Graphics;
   private modalG!: Phaser.GameObjects.Graphics;
-  // 즉시 모드 UI: 글자·아이콘 풀과 이번 프레임의 클릭 영역
-  private texts: Phaser.GameObjects.Text[] = [];
-  private ti = 0;
-  private imgs: Phaser.GameObjects.Image[] = [];
-  private ii = 0;
-  private hits: Hit[] = [];
+  // 즉시 모드 UI: 글자·아이콘 풀과 이번 프레임의 클릭 영역(src/ui/kit.ts)
+  private ui = new UiKit(this);
   private cardRects: { x: number; y: number; w: number; h: number; tower: TowerKind }[] = [];
   private toasts: { text: string; tone: Tone; life: number }[] = [];
   private banner: { title: string; lines: string[]; life: number } | null = null;
@@ -259,10 +248,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     // 위에 그려진 UI부터(나중에 그린 것이 위)
-    for (let i = this.hits.length - 1; i >= 0; i--) {
-      const h = this.hits[i];
-      if (p.x >= h.x && p.x <= h.x + h.w && p.y >= h.y && p.y <= h.y + h.h) return h.fn();
-    }
+    if (this.ui.click(p.x, p.y)) return;
     if (this.menuOpen || w.phase === 'won' || w.phase === 'lost') return;
     const tile = this.tileAt(p.x, p.y);
     if (!tile) return;
@@ -983,107 +969,31 @@ export class GameScene extends Phaser.Scene {
 
   // ---------- UI (즉시 모드) ----------
 
-  private label(
-    x: number,
-    y: number,
-    s: string,
-    opt: { size?: number; color?: string; ox?: number; oy?: number; depth?: number; wrap?: number; align?: 'left' | 'center'; alpha?: number } = {},
-  ): Phaser.GameObjects.Text {
-    let t = this.texts[this.ti];
-    if (!t) {
-      t = this.add.text(0, 0, '', { ...pf(11), color: UI.bone, lineSpacing: 3 });
-      this.texts.push(t);
-    }
-    this.ti++;
-    const f = pf(opt.size ?? 11);
-    if (t.style.fontSize !== f.fontSize || t.style.fontFamily !== f.fontFamily) t.setFontFamily(f.fontFamily).setFontSize(f.fontSize);
-    t.setColor(opt.color ?? UI.bone)
-      .setWordWrapWidth(opt.wrap ?? 0)
-      .setAlign(opt.align ?? 'left')
-      .setOrigin(opt.ox ?? 0, opt.oy ?? 0)
-      .setDepth(opt.depth ?? 3)
-      .setAlpha(opt.alpha ?? 1)
-      .setPosition(Math.round(x), Math.round(y))
-      .setVisible(true);
-    if (t.text !== s) t.setText(s);
-    return t;
+  // 그리기 도구는 src/ui/kit.ts(UiKit)에 있다. 아래는 여러 그리기 함수가 짧게 부르도록 둔 위임이다.
+  private label(x: number, y: number, s: string, opt?: LabelOpt): Phaser.GameObjects.Text {
+    return this.ui.label(x, y, s, opt);
   }
 
-  private icon(x: number, y: number, key: string, opt: { scale?: number; depth?: number; alpha?: number; tint?: number; ox?: number; oy?: number } = {}): void {
-    if (!this.textures.exists(key)) return;
-    let im = this.imgs[this.ii];
-    if (!im) {
-      im = this.add.image(0, 0, key);
-      this.imgs.push(im);
-    }
-    this.ii++;
-    im.setTexture(key)
-      .setScale(opt.scale ?? 2)
-      .setOrigin(opt.ox ?? 0.5, opt.oy ?? 0.5)
-      .setDepth(opt.depth ?? 3)
-      .setAlpha(opt.alpha ?? 1)
-      .setPosition(Math.round(x), Math.round(y))
-      .setVisible(true);
-    if (opt.tint !== undefined) im.setTint(opt.tint);
-    else im.clearTint();
+  private icon(x: number, y: number, key: string, opt?: IconOpt): void {
+    this.ui.icon(x, y, key, opt);
   }
 
   private hit(x: number, y: number, w: number, h: number, fn: () => void): void {
-    this.hits.push({ x, y, w, h, fn });
+    this.ui.hit(x, y, w, h, fn);
   }
 
-  /** 청동 테두리 판(검은 바깥선 → 청동 → 검은 안선 → 바탕) */
-  private frame(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, fill: number = UI.panel, border: number = UI.bronze): void {
-    g.fillStyle(UI.frameDark, 1).fillRect(x, y, w, h);
-    g.fillStyle(border, 1).fillRect(x + 2, y + 2, w - 4, h - 4);
-    g.fillStyle(UI.frameDark, 1).fillRect(x + 4, y + 4, w - 8, h - 8);
-    g.fillStyle(fill, 1).fillRect(x + 5, y + 5, w - 10, h - 10);
-    // 모서리: 금 마름모 장식(고딕 장식 못)
-    for (const [cx, cy] of [
-      [x + 4, y + 4],
-      [x + w - 4, y + 4],
-      [x + 4, y + h - 4],
-      [x + w - 4, y + h - 4],
-    ]) {
-      g.fillStyle(UI.frameDark, 1).fillTriangle(cx - 6, cy, cx, cy - 6, cx + 6, cy).fillTriangle(cx - 6, cy, cx, cy + 6, cx + 6, cy);
-      g.fillStyle(UI.bronzeLight, 1).fillTriangle(cx - 4, cy, cx, cy - 4, cx + 4, cy).fillTriangle(cx - 4, cy, cx, cy + 4, cx + 4, cy);
-    }
-    // 위 가운데 작은 뾰족 장식
-    if (w > 120) {
-      const mx = x + w / 2;
-      g.fillStyle(UI.frameDark, 1).fillTriangle(mx - 9, y + 3, mx, y - 6, mx + 9, y + 3);
-      g.fillStyle(UI.bronzeLight, 1).fillTriangle(mx - 6, y + 2, mx, y - 3, mx + 6, y + 2);
-    }
+  private frame(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, fill?: number, border?: number): void {
+    this.ui.frame(g, x, y, w, h, fill, border);
   }
 
-  private button(
-    g: Phaser.GameObjects.Graphics,
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    text: string,
-    fn: (() => void) | null,
-    opt: { state?: 'normal' | 'on' | 'off' | 'danger'; size?: number; depth?: number } = {},
-  ): void {
-    const state = opt.state ?? 'normal';
-    const fill = state === 'danger' ? UI.blood : state === 'on' ? UI.panel2 : state === 'off' ? UI.inset : UI.panel;
-    const border = state === 'danger' ? UI.bloodLight : state === 'on' ? UI.bronzeLight : state === 'off' ? 0x3a2e24 : UI.bronze;
-    g.fillStyle(UI.frameDark, 1).fillRect(x, y, w, h);
-    g.fillStyle(border, 1).fillRect(x + 2, y + 2, w - 4, h - 4);
-    g.fillStyle(fill, 1).fillRect(x + 4, y + 4, w - 8, h - 8);
-    g.fillStyle(0xffffff, state === 'off' ? 0 : 0.06).fillRect(x + 4, y + 4, w - 8, 2);
-    this.label(x + w / 2, y + h / 2, text, { size: opt.size ?? 11, color: state === 'off' ? UI.faint : UI.bone, ox: 0.5, oy: 0.5, depth: opt.depth ?? 3, align: 'center' });
-    if (fn && state !== 'off') this.hit(x, y, w, h, fn);
+  private button(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, text: string, fn: (() => void) | null, opt?: ButtonOpt): void {
+    this.ui.button(g, x, y, w, h, text, fn, opt);
   }
-
   private drawUi(dt: number): void {
     const g = this.uiG;
     this.modalG.clear();
     g.clear();
-    this.ti = 0;
-    this.ii = 0;
-    this.hits = [];
+    this.ui.begin();
 
     this.drawMapFrame(g);
     this.drawTopBar(g);
@@ -1098,8 +1008,7 @@ export class GameScene extends Phaser.Scene {
     this.drawEndModal();
     this.drawMenu();
 
-    for (let i = this.ti; i < this.texts.length; i++) this.texts[i].setVisible(false);
-    for (let i = this.ii; i < this.imgs.length; i++) this.imgs[i].setVisible(false);
+    this.ui.end();
   }
 
   /** 맵 둘레 테두리(맵 그림 위에 겹쳐 가장자리를 정리한다) */
