@@ -4,6 +4,7 @@
 import Phaser from 'phaser';
 import {
   ARROW_RAIN,
+  FROST_BREATH,
   AIMED,
   AIM_NAMES,
   ROUND_EVENTS,
@@ -332,6 +333,13 @@ export class GameScene extends Phaser.Scene {
     this.toggleMode({ kind: 'rain' });
   }
 
+  /** 얼음 숨결: 겨누지 않고 바로 맵 위 적 전부를 얼린다 */
+  private castBreath(): void {
+    const res = this.world.castBreath();
+    if (!res.ok) return this.pushMessage(res.reason ?? '', 'warn');
+    this.sfx.play('breath');
+  }
+
   private upgradeSelected(): void {
     if (this.selectedTower === null) return;
     const res = this.world.upgradeTower(this.selectedTower);
@@ -430,6 +438,9 @@ export class GameScene extends Phaser.Scene {
       case 'KeyQ':
         this.toggleRain();
         break;
+      case 'KeyW':
+        this.castBreath();
+        break;
     }
   }
 
@@ -517,6 +528,10 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'cloud':
           this.effects.push({ kind: 'cloud', x: ev.x, y: ev.y, radius: ev.radius, life: 0.6, max: 0.6 });
+          break;
+        case 'breath':
+          // 얼린 적마다 하늘색 고리가 번쩍인다(서리 타워 효과 재사용)
+          for (const f of ev.frozen) this.effects.push({ kind: 'pulse', x: f.x, y: f.y, radius: 0.6, life: 0.6, max: 0.6 });
           break;
         case 'rain':
           this.effects.push({ kind: 'rain', x: ev.x, y: ev.y, radius: ev.radius, life: 0.5, max: 0.5 });
@@ -782,6 +797,7 @@ export class GameScene extends Phaser.Scene {
       // 맞으면 잠깐 붉게(그림자까지 칠하지 않도록 덧칠 대신 색조)
       if (e.elite) s.img.setScale(scale * 1.3);
       if (now < s.flashUntil) s.img.setTint(0xff7070);
+      else if (slow === 0) s.img.setTint(0x7fc8ff); // 얼음 숨결로 꽁꽁 언 적
       else if (slow < 1) s.img.setTint(0xb8e4ff);
       else if (e.elite) s.img.setTint(0xffe08a); // 정예: 금빛, 크게
       else if (e.armorBonus) s.img.setTint(0xc8ccdc); // 갑옷 무리: 쇳빛
@@ -1334,7 +1350,7 @@ export class GameScene extends Phaser.Scene {
     g.fillStyle(UI.panel, 1).fillRect(0, y0 + 3, WIDTH, HEIGHT - y0 - 3);
 
     // 왼쪽: 조작 안내
-    this.label(16, y0 + 14, 'U 강화 · S 판매 · T 노림\nQ 화살비 · F 배속 · P 정지\nN 소리 · Esc 취소 · M 메뉴', { color: UI.faint });
+    this.label(16, y0 + 14, 'U 강화 · S 판매 · T 노림\nQ 화살비 · W 얼음 숨결 · F 배속\nP 정지 · N 소리 · Esc 취소 · M 메뉴', { color: UI.faint });
 
     // 가운데: 타워 카드
     const kinds = w.chapterTowers();
@@ -1388,14 +1404,17 @@ export class GameScene extends Phaser.Scene {
       this.label(bx + bw / 2, cy + 30, '전투 시작', { size: 14, ox: 0.5, oy: 0.5, color: UI.bone });
       this.label(bx + bw / 2, cy + 54, 'Space', { ox: 0.5, oy: 0.5, color: '#d8a090' });
     } else if (w.phase === 'wave') {
-      // 전투 중에는 이 자리가 화살비 버튼이 된다(남은 재사용 시간은 아래에서 차오르는 막대)
-      const left = w.rainCooldownLeft();
+      // 전투 중에는 이 자리가 위 화살비·아래 얼음 숨결 버튼이 된다(남은 재사용 시간은 왼쪽에서 차오르는 막대)
+      const bh = (ch - 12) / 2;
+      const skill = (y: number, title: string, left: number, cooldown: number, ready: string, on: boolean, fn: () => void) => {
+        this.button(g, bx, y, bw, bh, '', fn, { state: left > 0 ? 'off' : on ? 'on' : 'normal' });
+        if (left > 0) g.fillStyle(UI.bronze, 0.35).fillRect(bx + 4, y + 4, (bw - 8) * (1 - left / cooldown), bh - 8);
+        this.label(bx + 10, y + bh / 2, title, { oy: 0.5, color: left > 0 ? UI.dim : UI.goldText });
+        this.label(bx + bw - 10, y + bh / 2, left > 0 ? `${Math.ceil(left)}초` : ready, { ox: 1, oy: 0.5, color: UI.faint });
+      };
       const aiming = this.mode.kind === 'rain';
-      this.button(g, bx, cy + 4, bw, ch - 8, '', () => this.toggleRain(), { state: left > 0 ? 'off' : aiming ? 'on' : 'normal' });
-      if (left > 0) g.fillStyle(UI.bronze, 0.35).fillRect(bx + 4, cy + 4 + (ch - 16) * (left / ARROW_RAIN.cooldown) + 4, bw - 8, (ch - 16) * (1 - left / ARROW_RAIN.cooldown));
-      this.label(bx + bw / 2, cy + 24, aiming ? '맵을 누르세요' : '화살비', { size: 14, ox: 0.5, oy: 0.5, color: left > 0 ? UI.dim : UI.goldText });
-      const sub = left > 0 ? `${Math.ceil(left)}초 · 남은 적 ${w.enemies.length}` : `Q · 피해 ${w.rainDamage()}`;
-      this.label(bx + bw / 2, cy + 50, sub, { ox: 0.5, oy: 0.5, color: UI.faint });
+      skill(cy + 4, aiming ? '맵을 누르세요' : 'Q 화살비', w.rainCooldownLeft(), ARROW_RAIN.cooldown, aiming ? '' : `피해 ${w.rainDamage()}`, aiming, () => this.toggleRain());
+      skill(cy + 8 + bh, 'W 얼음 숨결', w.breathCooldownLeft(), FROST_BREATH.cooldown, `${FROST_BREATH.seconds}초 멈춤`, false, () => this.castBreath());
     }
   }
 
