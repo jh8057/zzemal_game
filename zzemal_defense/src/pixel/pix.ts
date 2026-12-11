@@ -162,30 +162,3 @@ export function shade(c: string, amt: number): string {
   const f = Math.abs(amt);
   return hex(p.rgb.map((v) => v + (t - v) * f) as RGB);
 }
-
-/** 팔레트에서 가장 가까운 색 */
-export function nearest(c: RGB, pal: RGB[]): RGB {
-  let best = pal[0];
-  let bd = Infinity;
-  for (const p of pal) {
-    // 사람 눈에 맞춘 가중 거리
-    const d = 2 * (c[0] - p[0]) ** 2 + 4 * (c[1] - p[1]) ** 2 + 3 * (c[2] - p[2]) ** 2;
-    if (d < bd) {
-      bd = d;
-      best = p;
-    }
-  }
-  return best;
-}
-
-/** 레트로: 빨강·초록·파랑을 각각 4단계로만(64색). 색감은 살리고 단계는 거칠게 */
-export function posterize(c: RGB, levels = 4): RGB {
-  const step = 255 / (levels - 1);
-  return c.map((v) => Math.round(Math.round(v / step) * step)) as RGB;
-}
-
-/** 레트로 16색 팔레트(널리 쓰이는 공개 팔레트 PICO-8 색 값) */
-export const RETRO16: RGB[] = [
-  '#000000', '#1d2b53', '#7e2553', '#008751', '#ab5236', '#5f574f', '#c2c3c7', '#fff1e8',
-  '#ff004d', '#ffa300', '#ffec27', '#00e436', '#29adff', '#83769c', '#ff77a8', '#ffccaa',
-].map((h) => parseColor(h)!.rgb);
