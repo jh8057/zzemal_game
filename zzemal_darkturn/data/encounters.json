@@ -1,6 +1,6 @@
 {
   "normal_1": [["ghoul", "ghoul"], ["ghoul", "skeleton"], ["cultist", "ghoul"], ["wraith", "ghoul"]],
-  "normal_2": [["ghoul", "ghoul", "skeleton"], ["ghoul", "cultist", "skeleton"], ["wraith", "wraith", "cultist"], ["ghoul", "wraith", "skeleton"], ["blood_ghoul", "ghoul", "skeleton"]],
-  "elite": [["bone_knight", "skeleton"], ["bone_knight", "cultist"], ["ghoul", "bone_knight", "cultist"], ["bone_knight", "blood_ghoul"]],
+  "normal_2": [["ghoul", "ghoul", "skeleton"], ["ghoul", "cultist", "skeleton"], ["wraith", "wraith", "cultist"], ["ghoul", "wraith", "skeleton"], ["blood_ghoul", "ghoul", "skeleton"], ["bloater", "ghoul", "ghoul"]],
+  "elite": [["bone_knight", "skeleton"], ["bone_knight", "cultist"], ["ghoul", "bone_knight", "cultist"], ["bone_knight", "blood_ghoul"], ["bone_knight", "bloater", "skeleton"]],
   "boss": [["bone_knight", "hollow_king", "cultist"]]
 }

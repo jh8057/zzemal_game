@@ -49,6 +49,7 @@ func _init() -> void:
 	test_terrain_and_dodge()
 	test_summon_and_loadout()
 	test_blood_ghoul()
+	test_bloater()
 	test_enemy_targeting()
 	test_map()
 	test_sight()
@@ -411,6 +412,40 @@ func test_blood_ghoul() -> void:
 	a.pos = Vector2(3, 0)
 	bg.pos = Vector2(4, 0)
 	check(EnemyAI.plan(bg, st, _rng())["retreat"] == 2.0, "피 빠는 구울: 치고 빠지기")
+
+
+## 부푼 시체(2026-12-12, 임시): 쓰러지면 주변 모두에게 고정 피해, 폭발 유닛끼리 연쇄
+func test_bloater() -> void:
+	var a = _unit("hero", "units", true, Vector2.ZERO)
+	var far = _unit("archer", "units", true, Vector2(8, 0))
+	var b = _unit("bloater", "enemies", false, Vector2(1, 0))
+	var g = _unit("ghoul", "enemies", false, Vector2(2, 0.5))
+	var b2 = _unit("bloater", "enemies", false, Vector2(3, 0))
+	var st = _state([a, far], [b, g, b2])
+	for u in [[a, Vector2.ZERO], [far, Vector2(8, 0)], [b, Vector2(1, 0)], [g, Vector2(2, 0.5)], [b2, Vector2(3, 0)]]:
+		u[0].pos = u[1]  # 전투 시작 배치를 덮어쓴다
+	var dmg: int = b.burst_damage
+	check(dmg > 0 and b.burst_radius > 0.0, "부푼 시체: 폭발 수치 읽음")
+	b.hp = 1
+	b2.hp = 1
+	var hp_a: int = a.hp
+	var hp_g: int = g.hp
+	var hp_far: int = far.hp
+	var res: Array = st.resolve(a, "slash", [b])
+	check(not b.is_alive(), "부푼 시체: 처치")
+	check(a.hp == hp_a - dmg, "폭발: 곁의 아군 %d 피해 (체력 %d)" % [dmg, a.hp])
+	check(g.hp == hp_g - dmg * 2, "폭발: 곁의 적도 피해(두 폭발 모두 맞음)")
+	check(far.hp == hp_far, "폭발: 반경 밖은 무사")
+	check(not b2.is_alive(), "폭발: 다른 부푼 시체도 터짐(연쇄)")
+	check(res.filter(func(r): return r["kind"] == "burst").size() >= 3, "폭발 결과가 행동 결과에 담김")
+	var c = _unit("ghoul", "enemies", false, Vector2(1, 0))
+	var st2 = _state([a], [c])
+	a.pos = Vector2.ZERO
+	c.pos = Vector2(1, 0)
+	c.hp = 1
+	hp_a = a.hp
+	st2.resolve(a, "slash", [c])
+	check(a.hp == hp_a, "보통 적은 쓰러져도 터지지 않음")
 
 
 func test_enemy_targeting() -> void:

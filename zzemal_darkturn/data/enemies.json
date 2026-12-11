@@ -104,6 +104,29 @@
     ],
     "desc": "물어 피를 빨고 물러난다. 빨리 잡지 않으면 체력을 되찾는다."
   },
+  "bloater": {
+    "name": "부푼 시체",
+    "hp": 60,
+    "atk": 12,
+    "def": 0,
+    "speed": 7,
+    "move": 3.0,
+    "telegraph_ms": 750,
+    "ai": "melee",
+    "skills": [
+      "claw"
+    ],
+    "burst_damage": 22,
+    "burst_radius": 2.2,
+    "model": "ghoul",
+    "color": [
+      0.45,
+      0.55,
+      0.25
+    ],
+    "scale": 1.2,
+    "desc": "쓰러지면 터져 주변 모두(적 포함)에게 피해를 준다. 멀리서 잡거나 적 무리 곁에서 터뜨려라."
+  },
   "bone_knight": {
     "name": "해골 기사",
     "hp": 175,
