@@ -122,6 +122,15 @@ export interface Result {
 const fail = (reason: string): Result => ({ ok: false, reason });
 const OK: Result = { ok: true };
 
+/** 야영지까지 새어 들어온 적 하나 */
+export interface Leak {
+  kind: EnemyKind;
+  /** 나온 둥지 번호(map.nests의 순서) */
+  nest: number;
+  /** 깎은 야영지 체력 */
+  amount: number;
+}
+
 interface Lane {
   /** 이 길이 시작하는 둥지 번호 */
   nest: number;
@@ -152,8 +161,9 @@ export class World {
   projectiles: Projectile[] = [];
   companions: string[] = [];
   events: GameEvent[] = [];
-  /** 도전과제 판정용 기록: 동시에 서 있던 타워 수의 최고치, 판 타워 수, 부른 영웅 수, 적이 샌 라운드 */
-  record = { peakTowers: 0, sold: 0, heroes: 0, leakedRounds: [] as number[] };
+  /** 도전과제 판정용 기록: 동시에 서 있던 타워 수의 최고치, 판 타워 수, 부른 영웅 수, 적이 샌 라운드.
+   *  leaks는 샌 적 하나하나(종류·나온 둥지·깎은 체력). 진 판의 결과 창에서 어디가 뚫렸는지 보여 준다 */
+  record = { peakTowers: 0, sold: 0, heroes: 0, leakedRounds: [] as number[], leaks: [] as Leak[] };
   /** 화살비를 다시 쓸 수 있는 시각(time 기준, 전투 중에만 흐른다) */
   rainReadyAt = 0;
   breathReadyAt = 0;
@@ -657,6 +667,7 @@ export class World {
         this.campHp = Math.max(0, this.campHp - leak);
         this.events.push({ type: 'leak', amount: leak, kind: e.kind });
         if (!this.record.leakedRounds.includes(this.round)) this.record.leakedRounds.push(this.round);
+        this.record.leaks.push({ kind: e.kind, nest: this.lanes[e.lane].nest, amount: leak });
         continue;
       }
       const p = this.posAt(e.lane, e.dist);

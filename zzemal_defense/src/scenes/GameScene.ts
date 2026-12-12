@@ -44,6 +44,7 @@ import { buildWave } from '../logic/waves';
 import { loadProgress, recordClear, starsFor, type Progress } from '../logic/progress';
 import { loadEndlessBest, recordEndless, type EndlessBest } from '../logic/endless';
 import { challengeId, challengeName, challengeState, chapterChallenges, loadChallenges, recordChallenges, type ChallengeProgress } from '../logic/challenges';
+import { leakLines, nestNames } from '../logic/leaks';
 import { World, type Enemy } from '../logic/world';
 import { renderPixelMap } from '../pixel/mapArt';
 import { Bgm, type Mood } from '../audio/bgm';
@@ -1376,12 +1377,14 @@ export class GameScene extends Phaser.Scene {
     const g = this.modalG;
     const next = CHAPTERS[this.chapterIndex + 1];
     g.fillStyle(0x000000, 0.6).fillRect(MAP_X, TOP, MAP_W, MAP_H);
+    const won = w.phase === 'won';
+    // 진 판은 어느 적이 어느 길로 샜는지 보여 준다(배치를 고칠 근거)
+    const leaks = won || w.endless ? [] : leakLines(w.record.leaks, nestNames(w.map.nests, w.map.width, w.map.height));
     const pw = 600;
-    const ph = 294;
+    const ph = 294 + (leaks.length ? 22 : 0);
     const px = MAP_X + MAP_W / 2 - pw / 2;
     const py = TOP + MAP_H / 2 - ph / 2;
-    this.frame(g, px, py, pw, ph, UI.panel, w.phase === 'won' || w.endless ? UI.bronzeLight : UI.bloodLight);
-    const won = w.phase === 'won';
+    this.frame(g, px, py, pw, ph, UI.panel, won || w.endless ? UI.bronzeLight : UI.bloodLight);
     if (w.endless) {
       this.drawEndlessEnd(g, px, py, pw, ph);
       return;
@@ -1394,7 +1397,9 @@ export class GameScene extends Phaser.Scene {
     if (won) this.drawStars(g, px + pw / 2, py + 72, starsFor(w.campHp), 9);
     this.label(px + pw / 2, py + 124, body, { ox: 0.5, oy: 0.5, align: 'center', color: UI.bone, depth: 11, wrap: pw - 60 });
     const mvp = w.topTower();
-    if (mvp) this.label(px + pw / 2, py + ph - 100, `가장 활약한 타워: ${towerName(mvp.kind, mvp.level)} — 피해 ${Math.round(mvp.dealt!)}`, { ox: 0.5, oy: 0.5, color: UI.goldText, depth: 11 });
+    const mvpY = py + ph - 100 - (leaks.length ? 22 : 0);
+    if (mvp) this.label(px + pw / 2, mvpY, `가장 활약한 타워: ${towerName(mvp.kind, mvp.level)} — 피해 ${Math.round(mvp.dealt!)}`, { ox: 0.5, oy: 0.5, color: UI.goldText, depth: 11 });
+    leaks.forEach((line, i) => this.label(px + pw / 2, mvpY + 24 + i * 22, line, { ox: 0.5, oy: 0.5, color: UI.red, depth: 11 }));
     if (won) {
       const list = chapterChallenges(w.chapter.id);
       const fresh = list.filter((c) => this.freshChallenges.includes(challengeId(c))).map(challengeName);
