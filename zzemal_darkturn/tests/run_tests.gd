@@ -50,6 +50,7 @@ func _init() -> void:
 	test_summon_and_loadout()
 	test_blood_ghoul()
 	test_bloater()
+	test_dodge_counter()
 	test_enemy_targeting()
 	test_map()
 	test_sight()
@@ -446,6 +447,28 @@ func test_bloater() -> void:
 	hp_a = a.hp
 	st2.resolve(a, "slash", [c])
 	check(a.hp == hp_a, "보통 적은 쓰러져도 터지지 않음")
+
+
+## 회피 반격(2026-12-12, 임시): 회피에 성공하면 헛친 적이 비틀거려 약점이 다음 차례까지 열린다
+func test_dodge_counter() -> void:
+	var a = _unit("hero", "units", true, Vector2.ZERO)
+	var g = _unit("ghoul", "enemies", false, Vector2(1, 0))
+	var st = _state([a], [g])
+	st.resolve(g, "claw", [a], {}, true)
+	check(g.statuses.has("staggered"), "회피 성공: 헛친 적이 비틀거림")
+	g.weak_phase = 0.0
+	g.weak_period = 2000.0
+	check(WeakPoint.exposed(g, 1000.0, 420.0), "비틀거리는 동안 약점이 늘 열림")
+	var g2 = _unit("ghoul", "enemies", false, Vector2(1, 0))
+	var st2 = _state([a], [g2])
+	st2.resolve(g2, "claw", [a])
+	check(not g2.statuses.has("staggered"), "맞으면 비틀거림 없음")
+	var cfg: Dictionary = D["config"].duplicate(true)
+	cfg["dodge"]["counter_stagger"] = false
+	var g3 = _unit("ghoul", "enemies", false, Vector2(1, 0))
+	var st3 = BattleState.new([a], [g3], D["skills"], cfg, {})
+	st3.resolve(g3, "claw", [a], {}, true)
+	check(not g3.statuses.has("staggered"), "설정을 끄면 반격 없음")
 
 
 func test_enemy_targeting() -> void:

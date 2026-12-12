@@ -20,7 +20,8 @@
   "barrier_mult": 0.6,
   "dodge": {
     "before_ms": 260,
-    "lockout_ms": 450
+    "lockout_ms": 450,
+    "counter_stagger": true
   },
   "terrain": {
     "pillars": [
