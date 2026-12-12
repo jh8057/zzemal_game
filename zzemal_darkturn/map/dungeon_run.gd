@@ -61,10 +61,6 @@ func move_to(id: String) -> Dictionary:
 	return {"node": node(id), "fresh": fresh}
 
 
-func is_boss_node() -> bool:
-	return node(current).get("type", "") == "boss"
-
-
 func living() -> Array:
 	return party.filter(func(uid): return int(hp.get(uid, 0)) > 0)
 

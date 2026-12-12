@@ -25,9 +25,3 @@ static func state(u, now_ms: float, window: float, warn: float) -> int:
 		return 2
 	var t := fposmod(now_ms + u.weak_phase, u.weak_period)
 	return 1 if t > u.weak_period - warn else 0
-
-
-## 0~1: 노출 구간 안에서의 진행도(연출용). 노출 아니면 -1.
-static func progress(u, now_ms: float, window: float) -> float:
-	var t := fposmod(now_ms + u.weak_phase, u.weak_period)
-	return t / window if t < window else -1.0
