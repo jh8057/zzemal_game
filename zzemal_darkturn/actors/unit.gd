@@ -29,6 +29,8 @@ var weak_phase: float = 0.0
 var ai: String = "melee"       # 적 행동 방식: melee / kite / skirmish
 var keep_away: float = 0.0     # kite: 이 거리 안으로 아군이 오면 물러남
 var retreat_dist: float = 0.0  # skirmish: 공격 후 물러나는 거리
+var burst_damage: int = 0     # 쓰러질 때 터져 burst_radius 안 모두에게 주는 피해(부푼 시체)
+var burst_radius: float = 0.0
 var desc: String = ""
 var role: String = ""          # 아군 역할: tank (방패 막기·진형용)
 var line: String = ""          # 진형: front(전열: 협공) / back(후열: 안전하면 강화)
@@ -55,6 +57,8 @@ static func from_data(unit_id: String, data: Dictionary, ally: bool, unit_slot: 
 	u.ai = data.get("ai", "melee")
 	u.keep_away = float(data.get("keep_away", 0))
 	u.retreat_dist = float(data.get("retreat", 0))
+	u.burst_damage = int(data.get("burst_damage", 0))
+	u.burst_radius = float(data.get("burst_radius", 0))
 	u.desc = data.get("desc", "")
 	u.role = data.get("role", "")
 	u.line = data.get("line", "")

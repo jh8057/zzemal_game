@@ -1,5 +1,5 @@
 extends RefCounted
-## 스킬 효과 계산(battle_state.resolve가 호출). 피해 배율(치명타·배후·표식·방벽·축복), 흡혈, 상태 부여, 끌어당기기, 후퇴.
+## 스킬 효과 계산(battle_state.resolve가 호출). 피해 배율(치명타·배후·표식·방벽·축복), 흡혈, 죽음 폭발, 상태 부여, 끌어당기기, 후퇴.
 ## 결과 항목: {unit, amount, kind, crit, back}
 
 const Damage = preload("res://battle/logic/damage.gd")
@@ -37,6 +37,8 @@ static func hit(st, actor, target, s: Dictionary, crit: bool) -> Array:
 	var dmg := Damage.calc(actor.atk, float(s.get("power", 1.0)), st.def_of(target), mult)
 	var out: Array = [{"unit": target, "amount": st.apply_damage(target, dmg, crit), "kind": "damage", "crit": crit, "back": back,
 		"flank": flank, "backline": backline, "guard": guard}]
+	if not target.is_alive():
+		out.append_array(burst(st, target))
 	if target.is_alive():
 		if s.get("stagger", false) or (s.get("stagger_on_crit", false) and crit):
 			_add_status(st, target, "staggered", true)
@@ -55,6 +57,21 @@ static func hit(st, actor, target, s: Dictionary, crit: bool) -> Array:
 	if actor.is_ally and crit and float(mods.get("crit_heal", 0)) > 0:
 		var healed: int = actor.heal(int(mods["crit_heal"]))
 		st.unit_healed.emit(actor, healed)
+	return out
+
+
+## 쓰러진 u가 burst_damage를 가졌으면 burst_radius 안의 살아 있는 유닛(아군·적 모두)에게 고정 피해.
+## 폭발로 쓰러진 다른 폭발 유닛도 이어서 터진다(연쇄). 결과 kind = "burst".
+static func burst(st, u) -> Array:
+	var out: Array = []
+	if u.burst_damage <= 0 or u.is_alive():
+		return out
+	for v in st.all_units():
+		if v == u or not v.is_alive() or v.pos.distance_to(u.pos) > u.burst_radius:
+			continue
+		out.append({"unit": v, "amount": st.apply_damage(v, u.burst_damage, false), "kind": "burst", "crit": false, "back": false})
+		if not v.is_alive():
+			out.append_array(burst(st, v))
 	return out
 
 
