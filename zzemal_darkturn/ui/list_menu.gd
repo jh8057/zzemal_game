@@ -37,10 +37,6 @@ func set_items(title: String, items: Array, keep_index: bool = false) -> void:
 	_render()
 
 
-func current_id():
-	return _items[_index].get("id") if _index < _items.size() else null
-
-
 func _render() -> void:
 	for c in _rows.get_children():
 		c.queue_free()
