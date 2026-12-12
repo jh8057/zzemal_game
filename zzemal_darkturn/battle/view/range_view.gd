@@ -2,7 +2,8 @@ extends Node3D
 ## 바닥 표시: 현재 아군의 공격 사거리(금색 원)와 바라보는 방향, 지형(기둥·불씨 웅덩이),
 ## 나를 노릴 수 있는 적의 위협 범위(붉은 원), 적 공격 예고 범위(차오르는 붉은 원판 → 다 차면 명중),
 ## 아군 차례에는 적 의도 선(적 → 다음 차례에 노릴 아군, 붉은 띠. 지금 조작 중인 아군을 노리면 더 진하게),
-## 방패병 엄호 구역(가장 가까운 적 기준, 방패병 뒤 푸른 부채꼴: 이 안의 아군은 방패병이 대신 막는다).
+## 방패병 엄호 구역(가장 가까운 적 기준, 방패병 뒤 푸른 부채꼴: 이 안의 아군은 방패병이 대신 막는다),
+## 쓰러지면 터지는 적(부푼 시체)의 폭발 범위(늘 보이는 연두색 원)와 폭발 효과.
 ## flow: battle_flow (조회만 한다).
 
 const Vfx = preload("res://fx/vfx.gd")
@@ -15,6 +16,7 @@ var flow
 var _range_ring: MeshInstance3D
 var _arrow := Node3D.new()
 var _threat := {}
+var _burst_rings := {}        # 폭발 적 → 폭발 범위 원
 var _tele: Array = []        # [{fill: MeshInstance3D, ring: MeshInstance3D}]
 var _tele_start := 0.0
 var _tele_ms := 1.0
@@ -48,6 +50,7 @@ func setup(battle_flow) -> void:
 	EventBus.action_started.connect(_on_action_started)
 	EventBus.action_resolved.connect(func(_a, _s, _r): _clear_tele())
 	EventBus.turn_started.connect(func(_a, _p): _clear_tele())
+	EventBus.unit_died.connect(_on_unit_died)
 
 
 func _build_terrain() -> void:
@@ -147,6 +150,35 @@ func _process(_delta: float) -> void:
 		if ring.visible:
 			ring.position = Vector3(e.pos.x, 0.025, e.pos.y)
 			Vfx.set_ring_radius(ring, flow.threat_radius(e), 0.05)
+		_draw_burst_ring(e)
+
+
+## 폭발 적은 살아 있는 동안 발밑에 폭발 범위를 늘 보여 준다(누가 맞을지 보고 어디서 잡을지 고르게).
+func _draw_burst_ring(e) -> void:
+	if e.burst_damage <= 0:
+		return
+	if not _burst_rings.has(e):
+		_burst_rings[e] = Vfx.ground_ring(self, Color(0.6, 0.85, 0.25, 0.6), 0.04)
+	var ring: MeshInstance3D = _burst_rings[e]
+	ring.visible = e.is_alive()
+	if ring.visible:
+		ring.position = Vector3(e.pos.x, 0.028, e.pos.y)
+		Vfx.set_ring_radius(ring, e.burst_radius, 0.04)
+
+
+## 폭발 적이 쓰러지면 폭발 범위만큼 퍼지는 불꽃 고리와 파편.
+func _on_unit_died(u) -> void:
+	if u.burst_damage <= 0:
+		return
+	var pos := Vector3(u.pos.x, 0.5, u.pos.y)
+	Vfx.burst(self, pos, Color(1.0, 0.75, 0.25), 48, 7.0)
+	Vfx.burst(self, pos, Color(0.6, 0.75, 0.2), 24, 4.0)
+	var blast := _disc(u.burst_radius, Color(1.0, 0.6, 0.15, 0.5))
+	blast.position = Vector3(u.pos.x, 0.05, u.pos.y)
+	var tw := blast.create_tween()
+	tw.tween_property(blast, "scale", Vector3.ONE, 0.25).from(Vector3(0.1, 1, 0.1))
+	tw.tween_property(blast.material_override, "albedo_color:a", 0.0, 0.35)
+	tw.tween_callback(blast.queue_free)
 
 
 ## 가장 가까운 적 → 방패병 직선 뒤쪽 부채꼴(EnemyAI.covers와 같은 기하).
