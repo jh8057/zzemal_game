@@ -43,6 +43,7 @@ import { drawEffects, type Effect } from '../ui/effects';
 import { GLASS, MAP_BOTTOM, MAP_H, MAP_W, PLACE, RIGHT_X, UI, pf } from '../ui/theme';
 import { buildWave } from '../logic/waves';
 import { loadProgress, recordClear, starsFor, type Progress } from '../logic/progress';
+import { loadEndlessBest, recordEndless, type EndlessBest } from '../logic/endless';
 import { challengeId, challengeName, challengeState, chapterChallenges, loadChallenges, recordChallenges, type ChallengeProgress } from '../logic/challenges';
 import { World, type Enemy } from '../logic/world';
 import { renderPixelMap } from '../pixel/mapArt';
@@ -110,6 +111,10 @@ export class GameScene extends Phaser.Scene {
   private toasts: { text: string; tone: Tone; life: number }[] = [];
   private banner: { title: string; lines: string[]; life: number } | null = null;
   private effects: Effect[] = [];
+  /** 끝없이 버티기 최고 기록과, 이번 판에서 새 기록을 세웠는지 */
+  private endlessBest: EndlessBest = loadEndlessBest();
+  private endlessNewBest = false;
+  private endlessRecorded = false;
   private floaters: { text: Phaser.GameObjects.Text; life: number }[] = [];
 
   constructor() {
@@ -217,6 +222,8 @@ export class GameScene extends Phaser.Scene {
     this.chapterIndex = index;
     this.world = new World(CHAPTERS[index]);
     this.clearRecorded = false;
+    this.endlessNewBest = false;
+    this.endlessRecorded = false;
     this.freshChallenges = [];
     this.failedNoticed.clear();
     this.lastPhase = 'build';
@@ -293,8 +300,14 @@ export class GameScene extends Phaser.Scene {
   /** 이긴 뒤에는 다음 챕터로, 진 뒤에는 같은 챕터를 처음부터 */
   private afterEnd(): void {
     const w = this.world;
-    if (w.phase === 'won' && this.chapterIndex + 1 < CHAPTERS.length) this.newGame(this.chapterIndex + 1);
+    if ((w.phase === 'won' || w.endless) && this.chapterIndex + 1 < CHAPTERS.length) this.newGame(this.chapterIndex + 1);
     else this.newGame(this.chapterIndex);
+  }
+
+  /** 깬 챕터를 이어서 끝없이 버틴다 */
+  private continueEndless(): void {
+    const r = this.world.continueEndless();
+    if (!r.ok) this.pushMessage(r.reason ?? '', 'warn');
   }
 
   private toggleMode(mode: Mode): void {
@@ -426,6 +439,9 @@ export class GameScene extends Phaser.Scene {
       case 'KeyW':
         this.castBreath();
         break;
+      case 'KeyE':
+        if (w.phase === 'won') this.continueEndless();
+        break;
     }
   }
 
@@ -470,8 +486,14 @@ export class GameScene extends Phaser.Scene {
       this.challenges = r.progress;
       this.freshChallenges = r.fresh.map(challengeId);
     }
-    // 판 도중에 도전과제 조건을 어기면 한 번 알린다(진 판은 알리지 않는다)
-    if (w.phase !== 'lost')
+    if (w.phase === 'lost' && w.endless && !this.endlessRecorded) {
+      this.endlessRecorded = true;
+      const before = this.endlessBest[w.chapter.id] ?? 0;
+      this.endlessBest = recordEndless(w.chapter.id, w.endlessCleared);
+      this.endlessNewBest = w.endlessCleared > before;
+    }
+    // 판 도중에 도전과제 조건을 어기면 한 번 알린다(진 판·끝없이 버티기는 알리지 않는다)
+    if (w.phase !== 'lost' && !w.endless)
       for (const c of chapterChallenges(w.chapter.id)) {
         const id = challengeId(c);
         if (!this.failedNoticed.has(id) && challengeState(c, w) === 'failed') {
@@ -1126,7 +1148,7 @@ export class GameScene extends Phaser.Scene {
     x += 90;
     this.icon(x, cy, 'icon-flag', { scale: 2 });
     const boss = w.chapter.bosses.some((b) => b.round === w.round);
-    const roundText = w.round === 0 ? `출발 전 · ${w.finalRound}라운드` : `${w.round} / ${w.finalRound} 라운드`;
+    const roundText = w.round === 0 ? `출발 전 · ${w.finalRound}라운드` : w.endless ? `${w.round} 라운드 · 끝없이` : `${w.round} / ${w.finalRound} 라운드`;
     this.label(x + 14, cy, roundText, { size: 14, color: UI.bone, oy: 0.5 });
     if (boss && w.phase === 'wave') this.label(x + 140, cy, '보스', { size: 14, color: UI.red, oy: 0.5 });
 
@@ -1175,7 +1197,8 @@ export class GameScene extends Phaser.Scene {
       this.label(16, chTop + 2, `도전과제 ${list.filter((c) => saved.has(challengeId(c))).length}/${list.length}`, { size: 14, color: UI.goldText });
       list.forEach((c, i) => {
         const y = chTop + 26 + i * 18;
-        const st = challengeState(c, w);
+        // 끝없이 버티기는 이미 깬 판의 연장이라 도전과제 판정을 다시 하지 않는다
+        const st = w.endless ? 'open' : challengeState(c, w);
         const got = st === 'done' || saved.has(challengeId(c));
         g.fillStyle(UI.frameDark, 1).fillRect(16, y + 1, 11, 11);
         g.fillStyle(got ? UI.gold : st === 'failed' ? UI.blood : UI.inset, 1).fillRect(18, y + 3, 7, 7);
@@ -1189,7 +1212,7 @@ export class GameScene extends Phaser.Scene {
     g.fillStyle(UI.bronze, 1).fillRect(12, gy - 10, MAP_X - 30, 1);
     this.label(16, gy, '이번 목표', { size: 14, color: UI.goldText });
     this.label(16, gy + 22, w.chapter.goal, { color: UI.bone, wrap: MAP_X - 34 });
-    const done = w.phase === 'won' ? w.finalRound : Math.max(0, w.round - (w.phase === 'wave' ? 1 : 0));
+    const done = w.phase === 'won' ? w.finalRound : Math.min(w.finalRound, Math.max(0, w.round - (w.phase === 'wave' ? 1 : 0)));
     for (let i = 0; i < w.finalRound; i++) {
       const bx = 16 + i * 18;
       const by = MAP_BOTTOM - 40;
@@ -1199,7 +1222,7 @@ export class GameScene extends Phaser.Scene {
       g.fillRect(bx + 5, by + 12, 4, 3);
       if (boss) g.fillStyle(UI.bloodLight, 1).fillRect(bx + 4, by - 4, 6, 2);
     }
-    this.label(16, MAP_BOTTOM - 20, `${done} / ${w.finalRound} 무리를 막았다`, { color: UI.dim });
+    this.label(16, MAP_BOTTOM - 20, w.endless ? `끝없이 +${w.endlessCleared}무리` : `${done} / ${w.finalRound} 무리를 막았다`, { color: w.endless ? UI.goldText : UI.dim });
   }
 
   /** 오른쪽 기둥: 다음(또는 지금) 라운드의 적, 칸 정보 */
@@ -1209,7 +1232,7 @@ export class GameScene extends Phaser.Scene {
     const cw = WIDTH - x0;
     this.frame(g, x0, TOP, cw, MAP_H);
     const fighting = w.phase === 'wave';
-    const r = fighting ? w.round : Math.min(w.round + 1, w.finalRound);
+    const r = fighting ? w.round : w.endless ? w.round + 1 : Math.min(w.round + 1, w.finalRound);
     this.label(x0 + 14, TOP + 14, fighting ? `${r}라운드 전투 중` : `다음: ${r}라운드`, { size: 14, color: UI.goldText });
     if (fighting) this.label(x0 + 14, TOP + 36, `남은 적 ${w.enemies.length}`, { color: UI.red });
 
@@ -1493,8 +1516,12 @@ export class GameScene extends Phaser.Scene {
     const ph = 294;
     const px = MAP_X + MAP_W / 2 - pw / 2;
     const py = TOP + MAP_H / 2 - ph / 2;
-    this.frame(g, px, py, pw, ph, UI.panel, w.phase === 'won' ? UI.bronzeLight : UI.bloodLight);
+    this.frame(g, px, py, pw, ph, UI.panel, w.phase === 'won' || w.endless ? UI.bronzeLight : UI.bloodLight);
     const won = w.phase === 'won';
+    if (w.endless) {
+      this.drawEndlessEnd(g, px, py, pw, ph);
+      return;
+    }
     const finalBoss = w.chapter.bosses.find((b) => b.round === w.finalRound);
     this.label(px + pw / 2, py + 42, won ? `${w.chapter.title} — 종이 울렸다` : '야영지가 무너졌다', { size: 22, ox: 0.5, oy: 0.5, color: won ? UI.goldText : UI.red, depth: 11 });
     const body = won
@@ -1512,7 +1539,26 @@ export class GameScene extends Phaser.Scene {
       this.label(px + pw / 2, py + ph - 76, line, { ox: 0.5, oy: 0.5, color: fresh.length ? UI.goldText : UI.dim, depth: 11 });
     }
     const label = won && next ? `${next.id}챕터로 (Space)` : '다시 하기 (Space)';
-    this.button(g, px + pw / 2 - 110, py + ph - 56, 220, 36, label, () => this.afterEnd(), { state: won ? 'on' : 'danger', size: 14, depth: 11 });
+    if (won) {
+      // 깬 판은 그대로 이어서 끝없이 버틸 수도 있다
+      this.button(g, px + pw / 2 - 230, py + ph - 56, 220, 36, label, () => this.afterEnd(), { state: 'on', size: 14, depth: 11 });
+      this.button(g, px + pw / 2 + 10, py + ph - 56, 220, 36, '끝없이 버티기 (E)', () => this.continueEndless(), { size: 14, depth: 11 });
+    } else this.button(g, px + pw / 2 - 110, py + ph - 56, 220, 36, label, () => this.afterEnd(), { state: 'danger', size: 14, depth: 11 });
+  }
+
+  /** 끝없이 버티기가 끝났을 때(진 뒤)의 결과 창 */
+  private drawEndlessEnd(g: Phaser.GameObjects.Graphics, px: number, py: number, pw: number, ph: number): void {
+    const w = this.world;
+    const next = CHAPTERS[this.chapterIndex + 1];
+    const best = this.endlessBest[w.chapter.id] ?? 0;
+    this.label(px + pw / 2, py + 42, '끝없는 밤이 끝났다', { size: 22, ox: 0.5, oy: 0.5, color: UI.goldText, depth: 11 });
+    const body = `챕터를 깬 뒤 ${w.endlessCleared}무리를 더 막아 냈다.\n총 ${w.finalRound + w.endlessCleared}라운드 · 최고 기록 ${w.finalRound + best}라운드`;
+    this.label(px + pw / 2, py + 110, body, { ox: 0.5, oy: 0.5, align: 'center', color: UI.bone, depth: 11, wrap: pw - 60 });
+    if (this.endlessNewBest) this.label(px + pw / 2, py + 160, '새 기록!', { size: 18, ox: 0.5, oy: 0.5, color: UI.goldText, depth: 11 });
+    const mvp = w.topTower();
+    if (mvp) this.label(px + pw / 2, py + ph - 100, `가장 활약한 타워: ${towerName(mvp.kind, mvp.level)} — 피해 ${Math.round(mvp.dealt!)}`, { ox: 0.5, oy: 0.5, color: UI.goldText, depth: 11 });
+    const label = next ? `${next.id}챕터로 (Space)` : '다시 하기 (Space)';
+    this.button(g, px + pw / 2 - 110, py + ph - 56, 220, 36, label, () => this.afterEnd(), { state: 'on', size: 14, depth: 11 });
   }
 
   /** 별점 3칸을 (cx, cy) 가운데에 그린다. 받은 별은 금색, 못 받은 별은 어둡게 */

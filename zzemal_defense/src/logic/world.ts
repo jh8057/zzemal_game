@@ -142,6 +142,8 @@ export class World {
   gold: number;
   campHp = CAMP_HP;
   round = 0; // 시작한 라운드 수
+  /** 챕터를 깬 뒤 '끝없이 버티기'로 이어 가는 중이면 true: 마지막 라운드를 넘겨도 이기지 않고 질 때까지 계속 */
+  endless = false;
   phase: Phase = 'build';
   time = 0;
   waveTime = 0;
@@ -195,6 +197,21 @@ export class World {
 
   get finalRound(): number {
     return this.chapter.finalRound;
+  }
+
+  /** 마지막 라운드를 넘겨 막아 낸 라운드 수(끝없이 버티기). 지금 싸우는 라운드는 세지 않는다 */
+  get endlessCleared(): number {
+    const cleared = this.round - (this.phase === 'build' ? 0 : 1);
+    return Math.max(0, cleared - this.finalRound);
+  }
+
+  /** 챕터를 깬 뒤 같은 판을 이어서 끝없이 버틴다. 라운드가 오를수록 적 수·체력은 원래 규칙대로 계속 는다 */
+  continueEndless(): Result {
+    if (this.phase !== 'won') return fail('챕터를 깬 뒤에만 이어 갈 수 있어요');
+    this.endless = true;
+    this.phase = 'build';
+    this.emit('끝없는 밤 — 종은 울렸지만 무리는 그치지 않는다. 얼마나 버틸 수 있을까?');
+    return OK;
   }
 
   inBounds(p: Point): boolean {
@@ -804,7 +821,7 @@ export class World {
   private endRound(): void {
     this.projectiles = [];
     this.event = null;
-    if (this.round >= this.finalRound) {
+    if (!this.endless && this.round >= this.finalRound) {
       this.phase = 'won';
       return;
     }
