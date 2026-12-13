@@ -160,8 +160,17 @@ func _offer_reward(kind: String, title: String, body: String) -> void:
 	var gold := Rewards.roll_gold(kind, cfg("rewards"), rng)
 	meta.gold += gold
 	run.gold_earned += gold
-	var choices := Rewards.roll_relic_choices(kind, meta.relics, DataDB.table("relics"), cfg("rewards"), rng)
-	goto("reward", {"title": title, "body": body, "gold": gold, "relics": choices})
+	var rcfg: Dictionary = cfg("rewards")
+	var choices := Rewards.roll_relic_choices(kind, meta.relics, DataDB.table("relics"), rcfg, rng, run.relic_dry)
+	var hint := ""
+	if not choices.is_empty():
+		run.relic_dry = 0
+	elif Rewards.relic_is_chancy(kind, rcfg) and DataDB.table("relics").keys().any(func(k): return not k in meta.relics):
+		# 유물을 모두 가졌으면 후보가 없어 빈 것이므로 실패로 세지 않는다(확정 안내도 하지 않음).
+		run.relic_dry += 1
+		if Rewards.relic_chance("battle", rcfg, run.relic_dry) >= 1.0:
+			hint = "이번엔 유물이 없다. 다음 전투 보상에는 유물이 반드시 있다."
+	goto("reward", {"title": title, "body": body, "gold": gold, "relics": choices, "hint": hint})
 
 
 func take_relic(relic_id: String) -> void:

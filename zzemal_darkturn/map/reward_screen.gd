@@ -1,5 +1,5 @@
 extends "res://ui/screen_base.gd"
-## 전투·보물 보상: 골드 표시 + 유물 카드 1장 선택(또는 지나치기). params: {title, body, gold, relics}
+## 전투·보물 보상: 골드 표시 + 유물 카드 1장 선택(또는 지나치기). params: {title, body, gold, relics, hint}
 
 const CardMenu = preload("res://ui/card_menu.gd")
 
@@ -21,6 +21,8 @@ func _ready() -> void:
 	for rid in _params.get("relics", []):
 		items.append({"id": rid, "label": relics[rid]["name"], "desc": relics[rid]["desc"], "tag": "유물"})
 	if items.is_empty():
+		if _params.get("hint", "") != "":
+			add_text(_params["hint"], 15, Color(0.7, 0.66, 0.6))
 		var m = add_menu("", [{"id": "", "label": "계속"}])
 		m.chosen.connect(func(id, _i): GameState.take_relic(id))
 		return
