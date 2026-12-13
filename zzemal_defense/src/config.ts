@@ -47,7 +47,7 @@ export const FROST_BREATH = { seconds: 2.5, bossFactor: 0.5, cooldown: 45 };
 
 // ---------- 타워와 강화 ----------
 
-export type TowerKind = 'arrow' | 'frost' | 'oven' | 'drum' | 'vine' | 'catapult' | 'storm' | 'poison';
+export type TowerKind = 'arrow' | 'frost' | 'oven' | 'drum' | 'vine' | 'catapult' | 'storm' | 'poison' | 'shield';
 export interface TowerLevel {
   /** 이 단계로 올리는 비용(1단계는 건설 비용) */
   cost: number;
@@ -67,6 +67,10 @@ export interface TowerLevel {
   /** 독 타워: 사거리 안 적에게 거는 독(초당 피해, 방어 무시)과 지속 시간 */
   dot?: number;
   dotTime?: number;
+  /** 방패병: 길을 막고 적에게 맞을 때 받는 피해를 이만큼 줄인다(0.3이면 30% 덜 받음) */
+  guard?: number;
+  /** 방패병 영웅: 바로 옆(대각선 포함) 다른 병사가 받는 피해를 이만큼 줄인다(겹치면 가장 큰 값 하나만) */
+  cover?: number;
 }
 export interface TowerDef {
   name: string;
@@ -165,6 +169,19 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
     ],
     hero: { name: '영웅 독술사', level: { cost: 230, damage: 0, range: 2.8, cooldown: 1.2, splash: 0, dot: 40, dotTime: 3.5 } },
   },
+  // 방패병(2026-12-14, 사용자 확정: "수성할 수 있는 스타일의 방패병"): 길을 오래 막는 병과.
+  // 체력이 아주 높고(BLOCK.hp) 공격은 약하다. 막아선 바로 앞 땅 위 적만 친다. 강화하면 받는 피해가 줄고,
+  // 영웅은 바로 옆 병사가 받는 피해도 줄여 준다. 수치는 모두 AI 가안이다.
+  shield: {
+    name: '방패병',
+    projectileSpeed: 0,
+    levels: [
+      { cost: 70, damage: 5, range: 1.2, cooldown: 1.0, splash: 0, guard: 0 },
+      { cost: 50, damage: 8, range: 1.2, cooldown: 1.0, splash: 0, guard: 0.15 },
+      { cost: 80, damage: 12, range: 1.3, cooldown: 0.9, splash: 0, guard: 0.3 },
+    ],
+    hero: { name: '영웅 방패병', level: { cost: 200, damage: 18, range: 1.4, cooldown: 0.8, splash: 0, guard: 0.4, cover: 0.25 } },
+  },
 };
 // ---------- 길막(2026-12-13 컨셉 방향 27차, 사용자 확정: 길 없는 열린 전장 · 적에게 맞아 체력이 깎임 · 쓰러지면 쉬었다가 다시 배치) ----------
 // 적은 정해진 길 없이 진지까지 가장 싼 길로 온다. 흙길(옛길)을 좋아하고 길 밖 땅은 비싸게 여기며 느리게 걷는다.
@@ -182,7 +199,7 @@ export const BLOCK = {
   /** 쓰러진 병사가 다시 나설 수 있을 때까지 쉬는 초 */
   rest: 12,
   /** 병과별 기본 체력(단계마다 levelHp배) */
-  hp: { arrow: 120, frost: 110, oven: 120, drum: 160, vine: 240, catapult: 150, storm: 100, poison: 110 } as Record<TowerKind, number>,
+  hp: { arrow: 120, frost: 110, oven: 120, drum: 160, vine: 240, catapult: 150, storm: 100, poison: 110, shield: 300 } as Record<TowerKind, number>,
   /** 1~3단계·영웅 체력 배율 */
   levelHp: [1, 1.4, 1.8, 2.6],
   /** 적이 병사를 때리는 초당 피해 = base + 진지 피해(leak) × perLeak */
@@ -255,7 +272,7 @@ export const AIM_NAMES: Record<AimMode, string> = { first: '앞쪽', strong: '�
 /** 노림을 고를 수 있는 타워(나머지는 범위 안 적을 모두 맞히거나 쏘지 않는다) */
 export const AIMED: TowerKind[] = ['arrow', 'oven', 'catapult', 'storm'];
 
-export const GROUND_ONLY: TowerKind[] = ['oven', 'catapult', 'vine', 'poison'];
+export const GROUND_ONLY: TowerKind[] = ['oven', 'catapult', 'vine', 'poison', 'shield'];
 
 /** 적 특성 짧은 표시(오른쪽 적 목록) */
 export function enemyTraits(def: EnemyDef): string[] {
@@ -305,7 +322,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
 // ---------- 병사(2026-12-13 사용자 피드백: 전쟁에 병사를 배치하는 컨셉, 수집형) ----------
 // 타워 대신 이름 있는 병사를 배치한다. 병사마다 병과(TowerKind)가 있고 병과가 공격 방식을 정한다.
 // 사용자 확정: 챕터마다 덱처럼 들고 갈 병사 수를 제한한다, 병사는 챕터마다 한 명씩만 쓴다(같은 병사를 둘 세울 수 없다),
-// 병과마다 이름 있는 병사 2명(16명), 같은 병과끼리는 색과 작은 특성이 다르다.
+// 병과마다 이름 있는 병사 2명(9병과 18명), 같은 병과끼리는 색과 작은 특성이 다르다.
 // AI 가안: 병사 이름·특성 수치, 덱 크기 6, 병과가 열리는 챕터(예전 동료 합류 순서 그대로), 철수하면 다시 세울 수 있음.
 // 병사를 얻는 방식(뽑기·보상 등)은 아직 정하지 않았다. 지금은 그 챕터까지 열린 병과의 병사를 모두 가진 것으로 본다.
 
@@ -322,10 +339,11 @@ export const CLASS_NAME: Record<TowerKind, string> = {
   catapult: '투석병',
   storm: '번개술사',
   poison: '독술사',
+  shield: '방패병',
 };
 
 /** 병과가 처음 열리는 챕터(예전 동료 합류 순서) */
-export const CLASS_FROM: Record<TowerKind, number> = { arrow: 1, frost: 1, oven: 2, drum: 3, vine: 4, catapult: 5, storm: 6, poison: 7 };
+export const CLASS_FROM: Record<TowerKind, number> = { arrow: 1, frost: 1, oven: 2, drum: 3, vine: 4, catapult: 5, storm: 6, poison: 7, shield: 2 };
 
 export interface Soldier {
   id: string;
@@ -358,6 +376,8 @@ export const SOLDIERS: Soldier[] = [
   { id: 'urung', name: '우릉', cls: 'storm', trait: '벼락', traitDesc: '피해 +15%', mod: { damage: 1.15 }, look: { hair: '#2a2a5a', cloth: '#3a5ad8', accent: '#9ef0ff' } },
   { id: 'yakcho', name: '약초', cls: 'poison', trait: '독한 독', traitDesc: '독 +15%', mod: { damage: 1.15 }, look: { hair: '#6a3a8a', cloth: '#5aa83a', accent: '#d36bff' } },
   { id: 'surri', name: '수리', cls: 'poison', trait: '넓은 안개', traitDesc: '사거리 +0.3', mod: { range: 0.3 }, look: { hair: '#2a6a5a', cloth: '#7a5ab0', accent: '#a8f06a' } },
+  { id: 'danbi', name: '단비', cls: 'shield', trait: '방패 밀치기', traitDesc: '피해 +15%', mod: { damage: 1.15 }, look: { hair: '#8a4a2a', cloth: '#a8483a', accent: '#f0d070' } },
+  { id: 'bawi', name: '바위', cls: 'shield', trait: '긴 창', traitDesc: '사거리 +0.3', mod: { range: 0.3 }, look: { hair: '#3a3a3a', cloth: '#5a6a7a', accent: '#c8d0d8' } },
 ];
 
 export function soldierById(id: string): Soldier {

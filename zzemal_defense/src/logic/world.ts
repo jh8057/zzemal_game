@@ -455,6 +455,17 @@ export class World {
     return best;
   }
 
+  /** 적에게 맞을 때 덜 받는 비율: 방패병 자신의 막기(guard)와 바로 옆 방패병 영웅의 감싸기(cover) 중 큰 값 */
+  guardOf(t: Tower): number {
+    let best = this.stats(t).guard ?? 0;
+    for (const s of this.towers) {
+      if (s === t || s.kind !== 'shield') continue;
+      const cover = this.stats(s).cover ?? 0;
+      if (cover > best && Math.abs(s.x - t.x) <= 1 && Math.abs(s.y - t.y) <= 1) best = cover;
+    }
+    return best;
+  }
+
   /** 피해 배율: 북 타워 + 수정 밭·받침돌 */
   damageMul(t: Tower): number {
     const ground = this.terrainAt(t);
@@ -949,7 +960,7 @@ export class World {
           if (blocker) {
             // 길을 막은 병사를 때린다(얼면 못 때린다)
             e.attacking = blocker.id;
-            if (e.slowFactor > 0 || e.slowUntil <= this.time) blocker.hp -= enemyAtk(e.kind) * dt;
+            if (e.slowFactor > 0 || e.slowUntil <= this.time) blocker.hp -= enemyAtk(e.kind) * (1 - this.guardOf(blocker)) * dt;
             break;
           }
           const cx = e.tx + 0.5;
@@ -1070,6 +1081,11 @@ export class World {
           e.poisonUntil = this.time + (lv.dotTime ?? 3);
         }
         this.events.push({ type: 'cloud', x: cx, y: cy, radius: range });
+        continue;
+      }
+      if (t.kind === 'shield') {
+        // 방패병: 자기를 때리는 적을 먼저, 없으면 앞쪽 적을 친다. 날아가는 투사체 없이 바로 맞는다
+        this.hit(inRange.find((e) => e.attacking === t.id) ?? this.byAim(t, inRange)[0], damage, t.id);
         continue;
       }
       if (t.kind === 'frost' || t.kind === 'vine') {

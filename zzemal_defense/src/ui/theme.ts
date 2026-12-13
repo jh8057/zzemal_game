@@ -45,6 +45,7 @@ export const GLASS: Record<TowerKind, number> = {
   catapult: 0x4a4e58,
   storm: 0x8a7630,
   poison: 0x4a6a2e,
+  shield: 0x6a4a3a,
 };
 
 /** 타워 놓을 칸 미리보기 색 */

@@ -196,11 +196,23 @@ export function botDeck(ch: Chapter, bot: BotKind): string[] {
   return best!.deck;
 }
 
-/** 병과를 DECK_SIZE개 고르는 모든 조합(병과마다 첫 병사), 병과가 DECK_SIZE보다 적으면 두 번째 병사로 채운 처음 덱 하나 */
+/** 병과를 DECK_SIZE개 고르는 모든 조합(병과마다 첫 병사).
+ *  병과가 DECK_SIZE보다 적으면 병과마다 첫 병사를 넣고, 남은 자리를 두 번째 병사로 채우는 모든 조합 */
 function deckCandidates(ch: Chapter): string[][] {
   const roster = rosterFor(ch);
   const classes = [...new Set(roster.map((s) => s.cls))];
-  if (classes.length <= DECK_SIZE) return [defaultDeck(ch)];
+  if (classes.length <= DECK_SIZE) {
+    const first = classes.map((c) => roster.find((s) => s.cls === c)!.id);
+    const seconds = roster.filter((s) => !first.includes(s.id)).map((s) => s.id);
+    const room = Math.min(DECK_SIZE - first.length, seconds.length);
+    const fills: string[][] = [];
+    const fill = (start: number, cur: string[]) => {
+      if (cur.length === room) return void fills.push(cur);
+      for (let i = start; i < seconds.length; i++) fill(i + 1, [...cur, seconds[i]]);
+    };
+    fill(0, []);
+    return fills.map((f) => [...first, ...f]);
+  }
   const out: string[][] = [];
   const pick = (start: number, cur: TowerKind[]) => {
     if (cur.length === DECK_SIZE) return void out.push(cur.map((c) => roster.find((s) => s.cls === c)!.id));

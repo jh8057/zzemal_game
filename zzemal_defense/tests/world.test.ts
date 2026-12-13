@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NEXT_ROUND, ARROW_RAIN, FROST_BREATH, BRIDGE_SLOW, HERO_LEVEL, WET_FROST_MUL, roundEvent, CHAPTERS, COLS, CRYSTAL_DAMAGE_BONUS, ENEMIES, HILL_RANGE_BONUS, ROWS, TOWERS, enemyTraits } from '../src/config';
+import { NEXT_ROUND, ARROW_RAIN, FROST_BREATH, BRIDGE_SLOW, HERO_LEVEL, WET_FROST_MUL, roundEvent, CHAPTERS, COLS, CRYSTAL_DAMAGE_BONUS, ENEMIES, HILL_RANGE_BONUS, ROWS, TOWERS, enemyTraits, rosterFor } from '../src/config';
 import { key, parseMap } from '../src/logic/grid';
 import { buildWave, normalCount } from '../src/logic/waves';
 import { World } from '../src/logic/world';
@@ -58,17 +58,17 @@ describe('맵과 데이터', () => {
     expect(() => parseMap(['C..S'])).not.toThrow();
   });
 
-  it('1챕터는 병과 2개, 2챕터는 3개, 3챕터는 4개가 열린다', () => {
+  it('1챕터는 병과 2개, 2챕터는 방패병과 함께 4개, 3챕터는 5개가 열린다', () => {
     expect(W(CH1).chapterTowers()).toEqual(['arrow', 'frost']);
-    expect(W(CH2).chapterTowers()).toEqual(['arrow', 'frost', 'oven']);
-    expect(W(CH3).chapterTowers()).toEqual(['arrow', 'frost', 'oven', 'drum']);
-    expect(W(CH4).chapterTowers()).toEqual(['arrow', 'frost', 'oven', 'drum', 'vine']);
-    expect(W(CH5).chapterTowers()).toEqual(['arrow', 'frost', 'oven', 'drum', 'vine', 'catapult']);
+    expect(W(CH2).chapterTowers()).toEqual(['arrow', 'frost', 'oven', 'shield']);
+    expect(W(CH3).chapterTowers()).toEqual(['arrow', 'frost', 'oven', 'drum', 'shield']);
+    expect(W(CH4).chapterTowers()).toEqual(['arrow', 'frost', 'oven', 'drum', 'vine', 'shield']);
+    expect(W(CH5).chapterTowers()).toEqual(['arrow', 'frost', 'oven', 'drum', 'vine', 'catapult', 'shield']);
   });
 
-  it('챕터는 10개이고, 병과는 7챕터까지 하나씩 늘어 8개가 된다', () => {
+  it('챕터는 10개이고, 고를 수 있는 병과는 7챕터까지 늘어 9개가 된다', () => {
     expect(CHAPTERS).toHaveLength(10);
-    CHAPTERS.forEach((ch, i) => expect(W(ch).chapterTowers()).toHaveLength(Math.min(i + 2, 8)));
+    CHAPTERS.forEach((ch, i) => expect(new Set(rosterFor(ch).map((s) => s.cls)).size).toBe(i === 0 ? 2 : Math.min(i + 3, 9)));
   });
 
   it('6~10챕터는 각각 새 특별한 적이 나온다', () => {

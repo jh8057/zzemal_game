@@ -1294,6 +1294,8 @@ export class GameScene extends Phaser.Scene {
         .filter(Boolean)
         .join(' · ');
       lines.push(`재사용 ${+w.cooldownOf(sel).toFixed(2)}초${extra ? ` · ${extra}` : ''}`);
+      const guard = w.guardOf(sel);
+      if (guard || s.cover) lines.push([guard ? `받는 피해 −${Math.round(guard * 100)}%` : '', s.cover ? `옆 병사 −${Math.round(s.cover * 100)}%` : ''].filter(Boolean).join(' · '));
     }
     const ground = w.terrainAt(sel);
     const shaped = w.usesShape(sel.kind);
