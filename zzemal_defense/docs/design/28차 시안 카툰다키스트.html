@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+body{margin:0;background:#15111a;font-family:'Apple SD Gothic Neo',sans-serif}
+#sheet{display:grid;grid-template-columns:800px 800px}
+.panel{position:relative;width:800px;height:560px;overflow:hidden}
+.tag{position:absolute;left:14px;top:12px;padding:7px 12px;border-radius:10px;background:rgba(20,14,22,.72);color:#fff;max-width:520px}
+.tag b{font-size:20px;display:block}.tag span{font-size:12.5px;opacity:.9}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+ <filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <filter id="bigglow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="14"/></filter>
+ <radialGradient id="vig" cx=".5" cy=".5" r=".75"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient>
+ <radialGradient id="lamp"><stop offset="0" stop-color="#ffcf6b" stop-opacity=".75"/><stop offset="1" stop-color="#ffcf6b" stop-opacity="0"/></radialGradient>
+ <linearGradient id="wshade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+
+ <filter id="goth" x="-20%" y="-20%" width="140%" height="140%">
+  <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="4" result="n"/>
+  <feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G" result="src"/>
+  <feColorMatrix in="src" type="saturate" values=".42" result="ds"/>
+  <feComponentTransfer in="ds" result="dk"><feFuncR type="gamma" amplitude="1" exponent="1.1"/><feFuncG type="gamma" amplitude=".96" exponent="1.15"/><feFuncB type="gamma" amplitude=".9" exponent="1.15"/></feComponentTransfer>
+  <feOffset in="SourceAlpha" dx="-10" dy="-5" result="o1"/>
+  <feComposite in="SourceAlpha" in2="o1" operator="out" result="band"/>
+  <feFlood flood-color="#090605" flood-opacity=".9"/><feComposite in2="band" operator="in" result="shadow"/>
+  <feImage href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='5' height='5'%3E%3Cpath d='M-1,6 L6,-1' stroke='black' stroke-width='1.3'/%3E%3C/svg%3E" x="0" y="0" width="5" height="5" result="h0"/><feTile in="h0" result="hatch"/>
+  <feOffset in="SourceAlpha" dx="-20" dy="-10" result="o2"/>
+  <feComposite in="SourceAlpha" in2="o2" operator="out" result="band2"/>
+  <feComposite in="hatch" in2="band2" operator="in" result="hatchIn"/>
+  <feComponentTransfer in="hatchIn" result="hatchA"><feFuncA type="linear" slope=".75"/></feComponentTransfer>
+  <feMerge><feMergeNode in="dk"/><feMergeNode in="hatchA"/><feMergeNode in="shadow"/></feMerge>
+ </filter>
+ <filter id="gothMap" x="0" y="0" width="100%" height="100%">
+  <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="6" result="n"/>
+  <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G" result="w"/>
+  <feColorMatrix in="w" type="saturate" values=".3" result="ds"/>
+  <feComponentTransfer in="ds"><feFuncR type="gamma" amplitude=".85" exponent="1.25"/><feFuncG type="gamma" amplitude=".78" exponent="1.3"/><feFuncB type="gamma" amplitude=".72" exponent="1.3"/></feComponentTransfer>
+ </filter>
+ <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="3"/><feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .22 0"/></filter>
+ <pattern id="hatchP" width="7" height="7" patternUnits="userSpaceOnUse"><path d="M-1,8 L8,-1" stroke="#000" stroke-width="1.4"/></pattern>
+ <radialGradient id="torchG"><stop offset="0" stop-color="#ffb347" stop-opacity=".75"/><stop offset=".5" stop-color="#e0702a" stop-opacity=".22"/><stop offset="1" stop-color="#e0702a" stop-opacity="0"/></radialGradient>
+ <radialGradient id="vigG" cx=".42" cy=".5" r=".7"><stop offset=".35" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".7"/></radialGradient>
+
+ <filter id="toonGoth" x="-20%" y="-20%" width="140%" height="140%">
+  <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="1" seed="4" result="n"/>
+  <feDisplacementMap in="SourceGraphic" in2="n" scale=".7" xChannelSelector="R" yChannelSelector="G" result="src"/>
+  <feColorMatrix in="src" type="saturate" values=".82" result="ds"/>
+  <feOffset in="SourceAlpha" dx="-10" dy="-5" result="o1"/>
+  <feComposite in="SourceAlpha" in2="o1" operator="out" result="band"/>
+  <feFlood flood-color="#26143a" flood-opacity=".55"/><feComposite in2="band" operator="in" result="shadow"/>
+    <feImage href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Cpath d='M-1,7 L7,-1' stroke='%2314081e' stroke-width='1.2'/%3E%3C/svg%3E" x="0" y="0" width="6" height="6" result="h0"/><feTile in="h0" result="hatch2"/>
+  <feOffset in="SourceAlpha" dx="-4" dy="-2" result="o2"/>
+  <feComposite in="SourceAlpha" in2="o2" operator="out" result="band2"/>
+  <feComposite in="hatch2" in2="band2" operator="in" result="hatchIn"/>
+  <feComponentTransfer in="hatchIn" result="hatchA"><feFuncA type="linear" slope=".45"/></feComponentTransfer>
+  <feOffset in="SourceAlpha" dx="3" dy="3" result="o3"/>
+  <feComposite in="SourceAlpha" in2="o3" operator="out" result="rimB"/>
+  <feFlood flood-color="#ffe6b0" flood-opacity=".2"/><feComposite in2="rimB" operator="in" result="rim"/>
+  <feMerge><feMergeNode in="ds"/><feMergeNode in="shadow"/><feMergeNode in="hatchA"/><feMergeNode in="rim"/></feMerge>
+ </filter>
+ <filter id="toonMap" x="0" y="0" width="100%" height="100%">
+  <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="6" result="n"/>
+  <feDisplacementMap in="SourceGraphic" in2="n" scale="2.5" xChannelSelector="R" yChannelSelector="G" result="w"/>
+  
+ </filter>
+ <radialGradient id="vigT" cx=".42" cy=".5" r=".75"><stop offset=".45" stop-color="#140a1e" stop-opacity="0"/><stop offset="1" stop-color="#140a1e" stop-opacity=".18"/></radialGradient>
+
+ <linearGradient id="eyeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".55" stop-color="#ffd27a"/><stop offset="1" stop-color="#ff9f45"/></linearGradient>
+ <radialGradient id="hoodIn" cx=".5" cy=".85" r=".8"><stop offset="0" stop-color="#5a3424"/><stop offset=".6" stop-color="#2e1c1e"/><stop offset="1" stop-color="#1a1218"/></radialGradient>
+</defs></svg>
+<div id="sheet"></div>
+<script>
+let GOTH=false;
+function rgb(h){const n=parseInt(h.slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255]}
+function mix(a,b,t){const A=rgb(a),B=rgb(b);return'#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('')}
+let seed=1;function rnd(){seed=(seed*16807)%2147483647;return(seed-1)/2147483646}
+const T=40, OUT='#1e1620';
+
+// ===== 캐릭터: 2~3등신, 얼굴은 두건 그림자 =====
+// 60x80 상자, 발 y=78
+function chibi(o){
+  const {cls,g,cloak,acc,hair='#c8643b',metal='#b9c3cc'}=o;
+  const F=g==='F', lw=GOTH==='toon'?3:GOTH?2.8:2;
+  const dk=mix(cloak,'#000',.35), lt=mix(cloak,'#fff',.25);
+  let s='';
+  s+=`<ellipse cx="30" cy="78" rx="17" ry="4.5" fill="#000" opacity=".28"/>`;
+  // 망토 뒤 + 스카프 꼬리
+  s+=`<path d="${GOTH?'M17,36 Q8,56 5,77 L11,71 L16,79 L22,72 L29,80 L35,72 L41,79 L47,71 L55,77 Q52,56 43,36Z':'M17,36 Q8,56 7,74 Q30,79 53,74 Q52,56 43,36Z'}" fill="${dk}" stroke="${OUT}" stroke-width="${lw}"/>`;
+  s+=`<path d="M40,38 Q54,36 60,44 Q52,44 54,52 Q46,44 40,44Z" fill="${acc}" stroke="${OUT}" stroke-width="${lw}"/>`;
+  if(cls==='archer') s+=`<rect x="37" y="30" width="8" height="22" rx="3" transform="rotate(20 41 40)" fill="#7a5232" stroke="${OUT}" stroke-width="${lw}"/><path d="M42,26 l3,-6 M46,28 l4,-5" stroke="${acc}" stroke-width="2.4"/>`;
+  // 발
+  s+=`<path d="M20,70 L20,77 Q24,79 28,77 L28,70Z M32,70 L32,77 Q36,79 40,77 L40,70Z" fill="#3a2a26" stroke="${OUT}" stroke-width="${lw}"/>`;
+  // 몸(로브)
+  const hem=F?74:71;
+  s+=`<path d="M${F?19:16},38 Q30,34 ${F?41:44},38 L${F?47:45},${hem} Q30,${hem+4} ${F?13:15},${hem}Z" fill="${cloak}" stroke="${OUT}" stroke-width="${lw}"/>`;
+  s+=`<path d="M${F?15:16},${hem-5} Q30,${hem-1} ${F?45:44},${hem-5}" fill="none" stroke="${acc}" stroke-width="2.6"/>`;
+  s+=`<path d="M27,40 L33,40 L32,${hem-6} L28,${hem-6}Z" fill="${lt}" opacity=".7"/>`;
+  s+=`<rect x="${F?20:18}" y="52" width="${F?20:24}" height="4" fill="#3a2a26"/><rect x="28" y="51" width="4" height="6" fill="${acc}" stroke="${OUT}" stroke-width="1"/>`;
+  // 두건 머리
+  s+=`<path d="M30,4 Q${F?40:44},2 ${F?46:47},14 Q50,26 46,36 Q30,42 14,36 Q10,24 14,14 Q20,5 30,4Z" fill="${cloak}" stroke="${OUT}" stroke-width="${lw}"/>`;
+  if(!F) s+=`<path d="M30,4 Q34,-6 44,-6 Q38,0 40,8Z" fill="${cloak}" stroke="${OUT}" stroke-width="${lw}"/>`;
+  s+=`<path d="M17,18 Q30,10 43,18 Q46,30 40,35 Q30,39 20,35 Q14,30 17,18Z" fill="url(#hoodIn)"/>`;
+  s+=`<g class="eye"><ellipse cx="30" cy="30" rx="11" ry="6" fill="#ff9a4a" opacity=".18"/><ellipse cx="25" cy="27" rx="4.2" ry="4.6" fill="#ffb050" opacity=".45" filter="url(#glow)"/><ellipse cx="35" cy="27" rx="4.2" ry="4.6" fill="#ffb050" opacity=".45" filter="url(#glow)"/><ellipse cx="25" cy="27" rx="2.7" ry="3.4" fill="url(#eyeG)"/><ellipse cx="35" cy="27" rx="2.7" ry="3.4" fill="url(#eyeG)"/><circle cx="24.1" cy="25.8" r="1" fill="#fff"/><circle cx="34.1" cy="25.8" r="1" fill="#fff"/><ellipse cx="21" cy="32" rx="2.2" ry="1.1" fill="#ff8a7a" opacity=".55"/><ellipse cx="39" cy="32" rx="2.2" ry="1.1" fill="#ff8a7a" opacity=".55"/></g>`;
+  s+=`<path d="M17,16 Q30,8 43,16" fill="none" stroke="${lt}" stroke-width="2.2" opacity=".8"/>`;
+  if(F){ // 땋은 머리 + 꽃 장식
+    s+=`<path d="M41,32 Q48,40 46,52 Q44,58 47,62" fill="none" stroke="${OUT}" stroke-width="7.5" stroke-linecap="round"/><path d="M41,32 Q48,40 46,52 Q44,58 47,62" fill="none" stroke="${hair}" stroke-width="4.5" stroke-linecap="round"/>`;
+    s+=`<path d="M42,38 l5,2 M44,45 l5,1 M44,52 l5,1" stroke="${mix(hair,'#000',.3)}" stroke-width="1.2"/><circle cx="47" cy="63" r="2.6" fill="${acc}" stroke="${OUT}" stroke-width="1"/>`;
+    s+=`<circle cx="15" cy="13" r="4" fill="${acc}" stroke="${OUT}" stroke-width="1.4"/><circle cx="15" cy="13" r="1.5" fill="#fff"/>`;
+  }
+  // 등불수호자 표식: 허리에 매단 작은 등불(빛남)
+  const lx=cls==='shield'?(F?36:40):(F?17:16);
+  s+=`<circle cx="${lx}" cy="62" r="10" fill="#ffcf6b" opacity=".35" filter="url(#glow)"/><path d="M${lx},54 v3" stroke="${OUT}" stroke-width="1.6"/><path d="M${lx-4},57 h8 l-1,9 q-3,2 -6,0Z" fill="#ffd97a" stroke="${OUT}" stroke-width="1.5"/><path d="M${lx-4},57 q4,-4 8,0" fill="#6b4a2e" stroke="${OUT}" stroke-width="1.3"/><circle cx="${lx}" cy="61.5" r="1.8" fill="#fff6d0"/>`;
+  // 병과 도구
+  if(cls==='shield'){
+    s+=`<path d="M18,6 Q30,-2 42,6 L42,12 L18,12Z" fill="${metal}" stroke="${OUT}" stroke-width="${lw}"/><path d="M30,-1 Q38,-12 46,-6 Q40,-4 34,4Z" fill="${acc}" stroke="${OUT}" stroke-width="1.6"/>`;
+    s+=`<path d="M2,40 Q14,34 26,40 L25,62 Q14,74 3,62Z" fill="${metal}" stroke="${OUT}" stroke-width="${lw}"/><path d="M6,43 Q14,39 22,43 L21,60 Q14,68 7,60Z" fill="${acc}"/><circle cx="14" cy="51" r="4" fill="${mix(acc,'#fff',.55)}" stroke="${OUT}" stroke-width="1.4"/>`;
+  }
+  if(cls==='archer') s+=`<path d="M8,30 Q-2,50 8,70" fill="none" stroke="${OUT}" stroke-width="5"/><path d="M8,30 Q-2,50 8,70" fill="none" stroke="#a8743e" stroke-width="2.8"/><path d="M8,30 L8,70" stroke="#eee" stroke-width=".8"/><circle cx="9" cy="50" r="3.4" fill="${cloak}" stroke="${OUT}" stroke-width="1.4"/>`;
+  if(cls==='mage'||cls==='fire'){
+    const orb=cls==='fire'?'#ff8a3c':'#8fe3ff';
+    s+=`<path d="M51,16 L48,76" stroke="${OUT}" stroke-width="5" stroke-linecap="round"/><path d="M51,16 L48,76" stroke="#7a5232" stroke-width="2.6" stroke-linecap="round"/>`;
+    s+=`<circle cx="51" cy="12" r="9" fill="${orb}" opacity=".5" filter="url(#glow)"/><circle cx="51" cy="12" r="5" fill="${mix(orb,'#fff',.4)}" stroke="${OUT}" stroke-width="1.6"/><circle cx="49" cy="48" r="3.4" fill="${cloak}" stroke="${OUT}" stroke-width="1.4"/>`;
+  }
+  if(cls==='rock') s+=`<circle cx="30" cy="-6" r="9" fill="#9a948a" stroke="${OUT}" stroke-width="${lw}"/><path d="M25,-9 l5,2 l4,-3" stroke="#6c665e" stroke-width="1.4" fill="none"/><path d="M18,30 Q16,10 24,0 M42,30 Q44,10 36,0" stroke="${OUT}" stroke-width="6.5" fill="none" stroke-linecap="round"/><path d="M18,30 Q16,10 24,0 M42,30 Q44,10 36,0" stroke="${cloak}" stroke-width="3.6" fill="none" stroke-linecap="round"/>`;
+  if(cls==='spear') s+=`<path d="M50,-8 L48,76" stroke="${OUT}" stroke-width="4.6" stroke-linecap="round"/><path d="M50,-8 L48,76" stroke="#7a5232" stroke-width="2.4"/><path d="M50,-16 L54,-6 L50,-2 L46,-6Z" fill="${metal}" stroke="${OUT}" stroke-width="1.4"/><circle cx="49" cy="48" r="3.4" fill="${cloak}" stroke="${OUT}" stroke-width="1.4"/>`;
+  return s;
+}
+function put(svg,x,y,s){return `<g transform="translate(${x-30*s},${y-78*s}) scale(${s})"><g ${GOTH?`filter="url(#${GOTH==='toon'?'toonGoth':'goth'})"`:''}>${svg}</g>${GOTH?glows(svg):''}</g>`}
+function glows(svg){return (svg.match(/<g class="eye">.*?<\/g>/g)||[]).join('')+(svg.match(/<circle[^>]*r="10" fill="#ffcf6b"[^>]*>/g)||[]).join('')}
+const TEAM=[
+ {cls:'shield',g:'M',cloak:'#3f5f8a',acc:'#f0c04a',name:'방패병 · 남'},
+ {cls:'shield',g:'F',cloak:'#8a3a44',acc:'#f2d27a',hair:'#e8d9b0',name:'방패병 · 여'},
+ {cls:'archer',g:'F',cloak:'#4f7a43',acc:'#f0b54a',hair:'#c8643b',name:'궁수 · 여'},
+ {cls:'mage',g:'M',cloak:'#4a6fb0',acc:'#9fe7ff',name:'서리술사 · 남'},
+ {cls:'fire',g:'F',cloak:'#b0532e',acc:'#ffd06b',hair:'#2a1f1c',name:'화염술사 · 여'},
+ {cls:'rock',g:'M',cloak:'#6d6458',acc:'#e09a4a',name:'투석병 · 남'},
+ {cls:'spear',g:'F',cloak:'#5b3f7a',acc:'#ff9ad0',hair:'#f0e6ff',name:'창병 · 여'},
+];
+function shade(x,y,s){ // 그림자 군단
+  return `<g transform="translate(${x},${y}) scale(${s})"><ellipse cx="0" cy="0" rx="13" ry="3.5" fill="#000" opacity=".3"/>
+   <path d="M-11,0 Q-14,-18 -4,-26 Q6,-32 12,-22 Q15,-10 11,0 Q6,-5 0,0 Q-6,-5 -11,0Z" fill="#1b1424" stroke="#000" stroke-width="1.5"/>
+   <path d="M-2,-26 L-6,-34 L0,-29 L4,-35 L5,-27Z" fill="#1b1424"/>
+   <circle cx="-6" cy="-19" r="1.8" fill="#ff5a6a" filter="url(#glow)"/><circle cx="-1" cy="-19" r="1.8" fill="#ff5a6a" filter="url(#glow)"/>
+   <path d="M-12,-12 L-22,-20" stroke="#5a5060" stroke-width="2"/></g>`;
+}
+
+// ===== 맵 (20x14 칸, 한 칸 40px) =====
+// . 걷는 땅  # 막힌 지형  ~ 물  = 여울·다리(걷기 가능)  C 진지  S 둥지  * 장식 많은 막힌 지형
+const MAPS=[
+{key:'forest',title:'1 숲 협곡',sub:'넓은 흙길(3~4칸)이 절벽 숲 사이로 굽이침. 좁은 목과 넓은 공터가 번갈아 와서 어디서 막을지 고르는 맛',
+ grid:[
+ '####################',
+ '##.....####......###',
+ '#.......##........SS',
+ '#...##........##...#',
+ '#..####......####..#',
+ 'CC.####...##..##...#',
+ 'CC..##...####......#',
+ '#........####...####',
+ '#...........##..####',
+ '##..####...........#',
+ '###.#####.....##...#',
+ '########.....####.SS',
+ '#########..........#',
+ '####################'],
+ ground:'#d8b27a',ground2:'#c9a068',top:'#7fae5a',front:'#55783e',deco:'tree',sky:null,lamp:false},
+{key:'ford',title:'2 여울 초원',sub:'강이 가운데를 가르고, 얕은 여울(넓은 통로)과 다리 두 곳으로만 건넘. 여울에선 적도 느려짐',
+ grid:[
+ '###.....~~~.......##',
+ '#.......~~~........S',
+ '#.......===........S',
+ '#..##...===....##..#',
+ '#..##...===....##..#',
+ 'C.......~~~........#',
+ 'C.......~~~........#',
+ '#...##..~~~...##...#',
+ '#...##..===...##...#',
+ '#.......===........#',
+ '#.......===........S',
+ '##......~~~........S',
+ '###.....~~~.......##',
+ '####....~~~......###'],
+ ground:'#a9d06f',ground2:'#9bc463',top:'#6a9a4a',front:'#46693a',deco:'bush',water:'#5fa8cf',ford:'#9cd3e0'},
+{key:'ruin',title:'3 폐허 성채 광장',sub:'돌바닥 광장에 무너진 성벽이 칸막이처럼. 성문 세 곳이 넓은 통로, 기둥 사이로 진형을 짬',
+ grid:[
+ '####################',
+ '#........#.........#',
+ '#........#.........S',
+ '#..##.........##...S',
+ '#..##...####..##...#',
+ 'C.......#**#.......#',
+ 'C.......#**#.......#',
+ '#..##...####..##...#',
+ '#..##.........##...S',
+ '#........#.........S',
+ '#........#.........#',
+ '####.#########.#####',
+ '####....###....#####',
+ '####################'],
+ ground:'#cfc4ae',ground2:'#c2b69f',top:'#9b9180',front:'#6b6355',deco:'pillar',tiles:true},
+{key:'snow',title:'4 설원 고개',sub:'눈 덮인 넓은 고개 하나와 얼어붙은 호수. 호수 위로도 걸을 수 있어 길이 둘로 갈림',
+ grid:[
+ '####################',
+ '###.......#####...SS',
+ '##.........###.....#',
+ '#....###...........#',
+ '#...#####...====...#',
+ 'CC..#####..======..#',
+ 'CC...###...======..#',
+ '#...........====...#',
+ '#.....##...........#',
+ '##...####....##....#',
+ '###..####...####...#',
+ '####........####..SS',
+ '#####..............#',
+ '####################'],
+ ground:'#edf2f6',ground2:'#e1e9ef',top:'#a8bccb',front:'#71889b',deco:'pine',ford:'#bfe0ee',frost:true},
+{key:'canyon',title:'5 붉은 협곡',sub:'메사(평평한 바위산) 사이로 아주 넓은 모래길. 탁 트여서 병사 여럿이 긴 방패벽을 세워야 함',
+ grid:[
+ '####################',
+ '#####..............S',
+ '####...............S',
+ '##.....####........#',
+ '#.....######...##..#',
+ 'C.....######..####.#',
+ 'C......####...####.#',
+ '#..............##..#',
+ '#.....##...........#',
+ '##...####......##..S',
+ '###..####.....####.S',
+ '####.........######.',
+ '######.............#',
+ '####################'],
+ ground:'#e8c08f',ground2:'#ddb07c',top:'#d27a50',front:'#93492f',deco:'cactus',strata:true},
+{key:'swamp',title:'6 등불 늪',sub:'밤의 늪. 나무 다리(넓은 판자길)와 진흙땅. 등불 근처만 밝고 그림자 군단이 어둠에서 나옴',
+ grid:[
+ '####################',
+ '#~~~....~~~~......S#',
+ '#~~.....====.......S',
+ '#.....~~~~~~...~~..#',
+ '#....~~~~~~~..~~~~.#',
+ 'C...====~~~~..~~~~.#',
+ 'C...====~~~~.......#',
+ '#....~~~~~~~...##..#',
+ '#.....~~~~.....##..S',
+ '##.............~~~.S',
+ '###..~~~~.....~~~~.#',
+ '####.~~~~...........',
+ '#####..........~~~##',
+ '####################'],
+ ground:'#56653f',ground2:'#4c5a38',top:'#2f3d2a',front:'#1e281c',deco:'deadtree',water:'#2f4a48',ford:'#8a6a44',night:true,lamp:true},
+];
+
+function tile(g,r,c){if(r<0||r>=g.length||c<0||c>=20)return'#';return g[r][c]}
+const WALL=ch=>ch==='#'||ch==='*';
+function deco(kind,x,y){
+  if(kind==='tree') return `<ellipse cx="${x+20}" cy="${y+26}" rx="13" ry="4" fill="#000" opacity=".25"/><rect x="${x+17}" y="${y+14}" width="6" height="12" fill="#6b4a2e" stroke="${OUT}" stroke-width="1.5"/><circle cx="${x+20}" cy="${y+8}" r="13" fill="#4f8a3e" stroke="${OUT}" stroke-width="1.8"/><circle cx="${x+15}" cy="${y+4}" r="5" fill="#6fae52"/><circle cx="${x+25}" cy="${y+10}" r="2" fill="#e88a9a"/>`;
+  if(kind==='bush') return `<circle cx="${x+14}" cy="${y+14}" r="9" fill="#5a9142" stroke="${OUT}" stroke-width="1.5"/><circle cx="${x+25}" cy="${y+16}" r="8" fill="#68a04c" stroke="${OUT}" stroke-width="1.5"/><circle cx="${x+18}" cy="${y+11}" r="2.2" fill="#ffe36b"/>`;
+  if(kind==='pillar') return `<rect x="${x+12}" y="${y-6}" width="16" height="28" fill="#d8cfbd" stroke="${OUT}" stroke-width="1.6"/><rect x="${x+9}" y="${y-10}" width="22" height="6" fill="#e6dece" stroke="${OUT}" stroke-width="1.4"/><path d="M${x+16},${y-4} v24 M${x+22},${y-4} v24" stroke="#b5ab97" stroke-width="1.4"/>`;
+  if(kind==='pine') return `<path d="M${x+20},${y-14} L${x+33},${y+18} L${x+7},${y+18}Z" fill="#3d6b5a" stroke="${OUT}" stroke-width="1.6"/><path d="M${x+20},${y-14} L${x+27},${y+1} L${x+13},${y+1}Z" fill="#f4f8fb"/><rect x="${x+18}" y="${y+18}" width="4" height="6" fill="#5a3e2a"/>`;
+  if(kind==='cactus') return `<path d="M${x+20},${y+22} V${y-2} M${x+20},${y+8} H${x+12} V${y+2} M${x+20},${y+12} H${x+28} V${y+4}" stroke="${OUT}" stroke-width="8" stroke-linecap="round" fill="none"/><path d="M${x+20},${y+22} V${y-2} M${x+20},${y+8} H${x+12} V${y+2} M${x+20},${y+12} H${x+28} V${y+4}" stroke="#6f9a52" stroke-width="5" stroke-linecap="round" fill="none"/><circle cx="${x+20}" cy="${y-3}" r="2.4" fill="#ff7aa8"/>`;
+  if(kind==='deadtree') return `<path d="M${x+20},${y+24} L${x+19},${y+2} L${x+10},${y-8} M${x+19},${y+6} L${x+29},${y-6} M${x+24},${y} L${x+30},${y+2}" stroke="#151a14" stroke-width="4" stroke-linecap="round" fill="none"/>`;
+  return '';
+}
+function renderMap(M){
+  seed=7+M.key.length*13;
+  const g=M.grid;
+  let base='',walls='',dec='',over='';
+  base+=`<rect width="800" height="560" fill="${M.top}"/>`;
+  // 바닥
+  for(let r=0;r<14;r++)for(let c=0;c<20;c++){
+    const ch=g[r][c],x=c*T,y=r*T;
+    if(WALL(ch)) continue;
+    let col=rnd()<.5?M.ground:M.ground2;
+    if(ch==='~') col=M.water;
+    if(ch==='=') col=M.ford||'#9b7a52';
+    base+=`<rect x="${x}" y="${y}" width="${T+.5}" height="${T+.5}" fill="${col}"/>`;
+    if(M.tiles&&ch!=='~') base+=`<rect x="${x+1}" y="${y+1}" width="${T-2}" height="${T-2}" rx="3" fill="none" stroke="${mix(M.ground,'#000',.12)}" stroke-width="1.2"/>`;
+    if(ch==='~') base+=`<path d="M${x+6},${y+14} q5,-4 10,0 t10,0 M${x+12},${y+28} q5,-4 10,0 t10,0" stroke="${mix(M.water,'#fff',.35)}" stroke-width="1.8" fill="none"/>`;
+    if(ch==='='&&M.key==='swamp') base+=`<path d="M${x},${y+10} h40 M${x},${y+20} h40 M${x},${y+30} h40" stroke="#5a4028" stroke-width="1.6"/>`;
+    if(ch==='='&&M.key!=='swamp') base+=`<circle cx="${x+10+rnd()*20}" cy="${y+10+rnd()*20}" r="${3+rnd()*3}" fill="${mix(M.ford,'#fff',.4)}" opacity=".7"/>`;
+    if(ch==='.'&&rnd()<.35){const k=rnd(); const dx=x+6+rnd()*28, dy=y+6+rnd()*28;
+      if(M.frost) base+=`<path d="M${dx},${dy} l3,-4 l3,4" stroke="#c9d6e0" stroke-width="1.4" fill="none"/>`;
+      else if(M.key==='forest'||M.key==='ford') base+=k<.6?`<path d="M${dx},${dy} l2,-6 l2,6 l2,-5" stroke="${mix(M.ground,'#2f5a2a',.45)}" stroke-width="1.5" fill="none"/>`:`<circle cx="${dx}" cy="${dy}" r="2.6" fill="${['#fff4a8','#ffb3c6','#b9d8ff'][Math.floor(rnd()*3)]}"/>`;
+      else base+=`<ellipse cx="${dx}" cy="${dy}" rx="${3+rnd()*3}" ry="${2+rnd()*2}" fill="${mix(M.ground,'#000',.1)}"/>`;
+    }
+  }
+  // 벽 아래 그림자
+  for(let r=0;r<14;r++)for(let c=0;c<20;c++) if(!WALL(g[r][c])&&WALL(tile(g,r-1,c))) base+=`<rect x="${c*T}" y="${r*T}" width="${T}" height="16" fill="url(#wshade)"/>`;
+  // 높이 있는 벽(윗면 + 앞면)
+  const H=14;
+  for(let r=0;r<14;r++)for(let c=0;c<20;c++){
+    if(!WALL(g[r][c])) continue;
+    const x=c*T,y=r*T-H;
+    const below=WALL(tile(g,r+1,c));
+    if(!below){walls+=`<rect x="${x}" y="${y+T}" width="${T}" height="${H+1}" fill="${M.front}"/>`;
+      if(M.strata) walls+=`<path d="M${x},${y+T+5} h40 M${x},${y+T+10} h40" stroke="${mix(M.front,'#fff',.2)}" stroke-width="1.5"/>`;
+      walls+=`<path d="M${x},${y+T+H} h40" stroke="${OUT}" stroke-width="2"/>`;}
+    walls+=`<rect x="${x}" y="${y}" width="${T+.5}" height="${T+.5}" fill="${M.top}"/>`;
+    if(!WALL(tile(g,r-1,c))) walls+=`<path d="M${x},${y} h40" stroke="${OUT}" stroke-width="2"/><path d="M${x},${y+2} h40" stroke="${mix(M.top,'#fff',.3)}" stroke-width="2"/>`;
+    if(!WALL(tile(g,r,c-1))) walls+=`<path d="M${x},${y} v${T+(below?0:H)}" stroke="${OUT}" stroke-width="2"/>`;
+    if(!WALL(tile(g,r,c+1))) walls+=`<path d="M${x+T},${y} v${T+(below?0:H)}" stroke="${OUT}" stroke-width="2"/>`;
+    if(M.tiles) walls+=`<path d="M${x+4},${y+12} h14 M${x+22},${y+26} h14" stroke="${mix(M.top,'#000',.2)}" stroke-width="1.5"/>`;
+    if(g[r][c]==='*'||rnd()<.45) dec+=deco(M.deco,x,y+6);
+  }
+  // 진지·둥지
+  for(let r=0;r<14;r++)for(let c=0;c<20;c++){
+    const ch=g[r][c],x=c*T,y=r*T;
+    if(ch==='C'&&tile(g,r-1,c)!=='C') over+=`<g transform="translate(${x-6},${y-14})"><rect x="0" y="18" width="52" height="50" fill="#d9d2c4" stroke="${OUT}" stroke-width="2.4"/>${[0,13,26,39].map(k=>`<rect x="${k}" y="10" width="10" height="10" fill="#d9d2c4" stroke="${OUT}" stroke-width="2"/>`).join('')}<path d="M18,68 V48 Q26,38 34,48 V68Z" fill="#6b4a2e" stroke="${OUT}" stroke-width="2"/><path d="M26,10 V-12" stroke="${OUT}" stroke-width="2.4"/><path d="M26,-12 L44,-6 L26,0Z" fill="#e0474c" stroke="${OUT}" stroke-width="1.6"/>${M.lamp?`<circle cx="26" cy="40" r="60" fill="url(#lamp)"/>`:''}</g>`;
+    if(ch==='S') over+=`<g transform="translate(${x+20},${y+22})"><ellipse rx="19" ry="14" fill="#2a2030" stroke="${OUT}" stroke-width="2"/><ellipse rx="13" ry="9" cy="2" fill="#0d0a12"/><circle cx="-4" cy="1" r="1.8" fill="#ff5a6a"/><circle cx="3" cy="1" r="1.8" fill="#ff5a6a"/></g>`;
+  }
+  return {base,walls,dec,over};
+}
+// 진형: 각 맵에서 병사 줄(넓은 통로를 가로지름)과 적
+const SCENES={
+ forest:{team:[[0,7.5,5.4],[1,7.5,7.4],[2,6.3,6.4],[3,5.6,8.2]],enemy:[[10.5,6.5],[11.6,7.6],[12.4,5.4],[13.6,6.8],[15,7.3]],route:[[19,2.5],[15,2.5],[14,6.5],[9,7],[3,7],[1,5.8]]},
+ ford:{team:[[1,9.6,3],[0,9.6,4],[4,10.6,3.4],[5,9.6,9.4],[6,9.6,10.4]],enemy:[[12,2.6],[13,3.8],[14.4,2.9],[12.4,9.8],[14,10.6]],route:[[19,2],[9,3.5],[1,5.8]]},
+ ruin:{team:[[0,5.5,2.5],[1,5.5,3.5],[6,4.6,2.6],[3,5.5,9.4],[5,4.6,9.8]],enemy:[[10,2.3],[11.5,3.2],[13,2.6],[11,9.5],[12.6,9.2]],route:[[19,2.5],[12,2.5],[5,2.8],[1,5.8]]},
+ snow:{team:[[1,10,5.6],[0,10,6.8],[3,8.8,6.2],[4,9,2.5]],enemy:[[13,5.6],[14.2,6.6],[15.4,5.2],[13,2.4],[16,2.3]],route:[[18.5,1.5],[13,2.6],[10,6],[3,5.8],[1,5.8]]},
+ canyon:{team:[[0,7,1.6],[1,7,2.6],[6,7,7.5],[5,6,7.2],[2,6.2,2.3]],enemy:[[11,1.6],[12.6,2.5],[14,1.8],[11,7.4],[12.8,8]],route:[[19,1.5],[7,2],[2,5.5],[1,5.8]]},
+ swamp:{team:[[0,5.3,5.5],[1,5.3,6.5],[3,3.5,6.1],[2,12.6,1.6]],enemy:[[9,1.8],[14.4,1.5],[16,1.8],[13,5.8],[16.2,8.2]],route:[[18.5,1.5],[12,1.8],[12.4,5.6],[4,5.8],[1,5.8]],lamps:[[4.5,5],[12,2],[12,6.5],[17,8]]},
+};
+function scene(M){
+  const {base,walls,dec,over}=renderMap(M), S=SCENES[M.key];
+  let act='';
+  act+=`<path d="M${S.route.map(([c,r])=>`${c*T+20},${r*T+20}`).join(' L')}" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round" opacity=".75"/>`;
+  const people=[];
+  S.team.forEach(([i,c,r])=>people.push({y:r*T+30,s:put(chibi(TEAM[i]),c*T+20,r*T+30,.62)}));
+  S.enemy.forEach(([c,r])=>people.push({y:r*T+30,s:shade(c*T+20,r*T+30,1.15)}));
+  people.sort((a,b)=>a.y-b.y).forEach(p=>act+=p.s);
+  let fx='';
+  if(M.night){fx+=`<rect width="800" height="560" fill="#0b0f1e" opacity=".5"/>`;(S.lamps||[]).forEach(([c,r])=>{fx+=`<circle cx="${c*T+20}" cy="${r*T+20}" r="90" fill="url(#lamp)" style="mix-blend-mode:screen"/><path d="M${c*T+20},${r*T+26} v-22" stroke="${OUT}" stroke-width="2.4"/><rect x="${c*T+14}" y="${r*T-10}" width="12" height="14" rx="3" fill="#ffd57a" stroke="${OUT}" stroke-width="1.6" filter="url(#glow)"/>`})}
+  if(M.frost) fx+=Array.from({length:60},(_,k)=>`<circle cx="${(k*131)%800}" cy="${(k*197)%560}" r="${1+k%3}" fill="#fff" opacity=".8"/>`).join('');
+  if(M.key==='canyon') fx+=`<rect width="800" height="560" fill="#ff9a50" opacity=".08"/>`;
+  return panel(base+walls+over+dec+act+fx+`<rect width="800" height="560" fill="url(#vig)"/>`,M.title,M.sub);
+}
+function lineup(){
+  let o=`<rect width="800" height="560" fill="#2a2233"/><rect y="380" width="800" height="180" fill="#3a3044"/>`;
+  TEAM.forEach((t,i)=>{const x=70+i*111, y=i%2?470:420;o+=put(chibi(t),x,y,1.55)+`<text x="${x}" y="${y+30}" fill="#fff" font-size="14" font-weight="700" text-anchor="middle">${t.name}</text>`});
+  o+=put(chibi(TEAM[0]),640,250,2.6)+put(chibi(TEAM[1]),720,250,2.6);
+  return panel(o,'인물: 2~3등신 두건, 얼굴은 그림자','남녀는 체형·땋은 머리·꽃 장식으로 구분. 방패병(남·여) 새로 넣음. 두건 속 등불빛 눈 + 허리의 작은 등불(등불수호자 표식)');
+}
+function panel(svg,t,s){return `<div class="panel"><svg width="800" height="560" viewBox="0 0 800 560">${svg}</svg><div class="tag"><b>${t}</b><span>${s}</span></div></div>`}
+const p=new URLSearchParams(location.search).get('p');
+let html='';
+if(p==='lineup') html=lineup();
+else if(p) html=scene(MAPS.find(m=>m.key===p));
+else html=lineup()+MAPS.map(scene).join('')+`<div class="panel" style="background:#15111a"></div>`;
+document.getElementById('sheet').innerHTML=html;
+if(p) document.getElementById('sheet').style.gridTemplateColumns='800px';
+</script>
+<script>
+// ===== 다키스트 느낌 판 =====
+function torch(x,y){return `<circle cx="${x}" cy="${y}" r="160" fill="url(#torchG)" style="mix-blend-mode:screen"/><rect x="${x-3}" y="${y-4}" width="6" height="18" fill="#2a1a12" stroke="#000" stroke-width="1.5"/><path d="M${x},${y-20} Q${x+7},${y-8} ${x},${y-3} Q${x-7},${y-8} ${x},${y-20}Z" fill="#ffcf6b" filter="url(#glow)"/>`}
+function gothScene(M,lamps,title,sub){
+  GOTH=false; const {base,walls,dec,over}=renderMap(M), S=SCENES[M.key];
+  GOTH=true;
+  let act='';
+  const people=[];
+  S.team.forEach(([i,c,r])=>people.push({y:r*T+30,s:put(chibi(TEAM[i]),c*T+20,r*T+30,.66)}));
+  S.enemy.forEach(([c,r])=>people.push({y:r*T+30,s:`<g filter="url(#goth)">${shade(c*T+20,r*T+30,1.35)}</g>`}));
+  people.sort((a,b)=>a.y-b.y).forEach(p=>act+=p.s);
+  let blood='';seed=99;for(let k=0;k<14;k++){const x=rnd()*800,y=220+rnd()*300;blood+=`<ellipse cx="${x}" cy="${y}" rx="${4+rnd()*9}" ry="${2+rnd()*4}" fill="#5a0f12" opacity=".55"/>`}
+  const map=`<g filter="url(#gothMap)">${base}${blood}${walls}${over}${dec}</g><rect width="800" height="560" fill="url(#hatchP)" opacity=".13"/>`;
+  return panel(map+lamps.map(([c,r])=>torch(c*T+20,r*T+20)).join('')+act+`<rect width="800" height="560" fill="url(#vigG)"/><rect width="800" height="560" filter="url(#grain)"/>`,title,sub);
+}
+function gothLineup(){
+  GOTH=true;
+  let o=`<rect width="800" height="560" fill="#2a211c"/><rect y="400" width="800" height="160" fill="#3a2e26"/><rect width="800" height="560" fill="url(#hatchP)" opacity=".18"/>`;
+  o+=torch(400,330);
+  TEAM.forEach((t,i)=>{const x=70+i*111,y=i%2?480:430;o+=put(chibi(t),x,y,1.55)+`<text x="${x}" y="${y+30}" fill="#d9c9a8" font-size="14" font-weight="700" text-anchor="middle" font-family="serif">${t.name}</text>`});
+  o+=put(chibi(TEAM[0]),630,250,2.6)+put(chibi(TEAM[1]),715,250,2.6);
+  o+=`<rect width="800" height="560" fill="url(#vigG)" opacity=".7"/><rect width="800" height="560" filter="url(#grain)"/>`;
+  return panel(o,'인물 + 다키스트 느낌','같은 2~3등신 두건. 굵고 떨리는 먹선, 한쪽을 칼로 벤 듯한 검은 그림자, 빗금, 빛 뺀 색, 해진 망토 끝. 등불빛 눈과 허리 등불만 밝게 남김');
+}
+function compare(){
+  let o=`<rect width="800" height="560" fill="#2a2233"/><rect x="400" width="400" height="560" fill="#2a211c"/><rect x="400" width="400" height="560" fill="url(#hatchP)" opacity=".18"/>`;
+  [0,1,2].forEach((i,k)=>{GOTH=false;o+=put(chibi(TEAM[i]),70+k*120,420,2)});
+  o+=torch(600,300);
+  [0,1,2].forEach((i,k)=>{GOTH=true;o+=put(chibi(TEAM[i]),470+k*120,420,2)});
+  o+=`<rect x="400" width="400" height="560" fill="url(#vigG)" opacity=".6"/><line x1="400" y1="0" x2="400" y2="560" stroke="#fff" stroke-width="3"/>`;
+  o+=`<text x="200" y="520" fill="#fff" font-size="20" font-weight="700" text-anchor="middle">지금 시안</text><text x="600" y="520" fill="#d9c9a8" font-size="20" font-weight="700" text-anchor="middle" font-family="serif">다키스트 느낌</text>`;
+  return panel(o,'비교','왼쪽: 지금 확정 시안 · 오른쪽: 같은 그림에 고딕 먹선·그림자만 입힘');
+}
+const CRYPT={...MAPS.find(m=>m.key==='ruin'),key:'ruin',ground:'#9a8f86',ground2:'#8e837a',top:'#4e4550',front:'#2a2230',deco:'pillar'};
+const FOREST={...MAPS.find(m=>m.key==='forest'),ground:'#8a7356',ground2:'#7d684d',top:'#3f5236',front:'#1f2a1b'};
+function toonScene(M,lamps,title,sub){
+  GOTH=false; const {base,walls,dec,over}=renderMap(M), S=SCENES[M.key];
+  GOTH='toon';
+  const people=[];let act='';
+  S.team.forEach(([i,c,r])=>people.push({y:r*T+30,s:put(chibi(TEAM[i]),c*T+20,r*T+30,.66)}));
+  S.enemy.forEach(([c,r])=>people.push({y:r*T+30,s:`<g filter="url(#toonGoth)">${shade(c*T+20,r*T+30,1.35)}</g>`}));
+  people.sort((a,b)=>a.y-b.y).forEach(p=>act+=p.s);
+  let crack='';seed=42;for(let k=0;k<16;k++){const x=rnd()*800,y=60+rnd()*480;crack+=`<path d="M${x},${y} l${6+rnd()*8},${-3+rnd()*6} l${4+rnd()*6},${-4+rnd()*8}" stroke="#2a1e26" stroke-width="1.6" fill="none" opacity=".55"/>`}
+  const map=`<g filter="url(#toonMap)">${base}${crack}${walls}${over}${dec}</g><rect width="800" height="560" fill="url(#hatchP)" opacity=".06"/>`;
+  return panel(map+lamps.map(([c,r])=>torch(c*T+20,r*T+20)).join('')+act+`<rect width="800" height="560" fill="url(#vigT)"/><rect width="800" height="560" filter="url(#grain)" opacity=".6"/>`,title,sub);
+}
+function toonLineup(){
+  GOTH='toon';
+  let o=`<rect width="800" height="560" fill="#3a2f3f"/><rect y="400" width="800" height="160" fill="#4a3c46"/><rect width="800" height="560" fill="url(#hatchP)" opacity=".08"/>`;
+  o+=torch(400,330);
+  TEAM.forEach((t,i)=>{const x=70+i*111,y=i%2?480:430;o+=put(chibi(t),x,y,1.55)+`<text x="${x}" y="${y+30}" fill="#f2e2c2" font-size="14" font-weight="700" text-anchor="middle">${t.name}</text>`});
+  o+=put(chibi(TEAM[0]),630,250,2.6)+put(chibi(TEAM[1]),715,250,2.6);
+  o+=`<rect width="800" height="560" fill="url(#vigT)"/><rect width="800" height="560" filter="url(#grain)" opacity=".6"/>`;
+  return panel(o,'인물: 카툰 + 다키스트','색은 거의 살리고, 깔끔한 굵은 선 + 보랏빛 셀 그림자 + 그림자 끝에만 빗금 + 약한 테두리 빛 + 따뜻하고 귀여운 등불빛 눈. 해진 망토 끝은 유지');
+}
+function compare3(){
+  const cols=[[false,'#2a2233','지금 시안'],['toon','#3a2f3f','카툰 + 다키스트'],[true,'#2a211c','다키스트']];
+  let o='';
+  cols.forEach(([m,bg,lab],k)=>{o+=`<rect x="${k*267}" width="267" height="560" fill="${bg}"/>`;if(m) o+=torch(k*267+133,300);GOTH=m;o+=put(chibi(TEAM[1]),k*267+85,420,2.1)+put(chibi(TEAM[2]),k*267+190,420,2.1);
+    o+=`<text x="${k*267+133}" y="510" fill="#fff" font-size="18" font-weight="700" text-anchor="middle">${lab}</text>`;if(k)o+=`<line x1="${k*267}" y1="0" x2="${k*267}" y2="560" stroke="#fff" stroke-width="3"/>`});
+  return panel(o,'세 가지 나란히','가운데가 이번 예시');
+}
+const q=new URLSearchParams(location.search).get('p');
+if(q&&q.startsWith('t')){
+  let h='';
+  if(q==='t'||q==='tL') h+=toonLineup();
+  if(q==='t'||q==='tC') h+=compare3();
+  if(q==='t'||q==='t3') h+=toonScene(MAPS.find(m=>m.key==='ruin'),[[4.5,1.5],[13.5,1.5],[4.5,10],[13.5,10],[0.5,4]],'3 폐허 성채: 카툰 + 다키스트','맵은 원래 밝기 그대로. 먹선 떨림·바닥 금·횃불 빛만 더함');
+  if(q==='t'||q==='t1') h+=toonScene(MAPS.find(m=>m.key==='forest'),[[1.5,3.8],[8.5,6.5],[15,3],[9,11]],'1 숲 협곡: 카툰 + 다키스트','맵은 원래 밝기 그대로. 병사는 카툰+다키스트');
+  document.getElementById('sheet').innerHTML=h;
+  if(q!=='t') document.getElementById('sheet').style.gridTemplateColumns='800px';
+}
+if(q&&q.startsWith('g')){
+  let h='';
+  if(q==='g'||q==='gL') h+=gothLineup();
+  if(q==='g'||q==='gC') h+=compare();
+  if(q==='g'||q==='g3') h+=gothScene(CRYPT,[[4.5,1.5],[13.5,1.5],[4.5,10],[13.5,10],[0.5,4]],'3 폐허 성채 + 다키스트 느낌','돌바닥이 지하 묘지처럼. 횃불 근처만 따뜻하고 나머지는 어둠과 빗금');
+  if(q==='g'||q==='g1') h+=gothScene(FOREST,[[1.5,3.8],[8.5,6.5],[15,3],[9,11]],'1 숲 협곡 + 다키스트 느낌','같은 맵 구조에 색을 빼고 먹선을 떨리게. 숲이 저주받은 숲처럼');
+  document.getElementById('sheet').innerHTML=h;
+  if(q!=='g') document.getElementById('sheet').style.gridTemplateColumns='800px';
+}
+</script></body></html>
