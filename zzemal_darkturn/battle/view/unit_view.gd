@@ -1,34 +1,29 @@
 extends Node3D
-## 유닛 로우폴리 모델 표현. unit.pos/facing을 따라가고, 시그널을 받아 걷기·예비 동작·공격·피격·사망을 연출한다.
-## weak_query: Callable(unit) -> int (0 닫힘 / 1 곧 열림 / 2 열림). battle_scene이 넣어 준다.
+## 유닛 로우폴리 모델 표현. 고정 자리(unit.pos)에 서서 시그널을 받아 예비 동작·공격·피격·사망을 연출한다.
+## 매복·소환으로 나온 유닛은 땅속에서 솟아오른다(emerge).
 
 const Models = preload("res://battle/view/models.gd")
 const Vfx = preload("res://fx/vfx.gd")
 
 const WALK_SPEED := 9.0
-const DASH_SPEED := 30.0
 
 var unit
-var weak_query: Callable
 var _model: Node3D
 var _body: Node3D
 var _flash_mat := StandardMaterial3D.new()
-var _weak_mat := StandardMaterial3D.new()
 var _glow := OmniLight3D.new()
-var _sparkle: CPUParticles3D
 var _phase := randf() * TAU
 var _t := 0.0
 var _dead := false
 var _speed := WALK_SPEED
 var _moving := 0.0
 var _lean := 0.0
-var _weak_prev := 0
 var _shown_status: Array = []
 const STATUS_TEXT := {"staggered": ["비틀거림", Color(1, 0.85, 0.35)], "rooted": ["속박", Color(0.6, 0.8, 1)],
 	"barrier": ["방벽", Color(0.6, 0.85, 1)], "marked": ["표식", Color(1, 0.6, 0.3)]}
 
 
-func setup(u) -> void:
+func setup(u, emerge: bool = false) -> void:
 	unit = u
 	add_to_group("unit_view_%d" % u.get_instance_id())
 	position = _target_pos()
@@ -37,24 +32,56 @@ func setup(u) -> void:
 	add_child(_model)
 	_model.rotation.y = _facing_angle()
 	_body = _model.get_node("Body")
-	for m in [_flash_mat, _weak_mat]:
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color = Color(1, 1, 1, 0)
+	_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_flash_mat.albedo_color = Color(1, 1, 1, 0)
 	_set_overlay(_flash_mat)
 	_glow.light_energy = 0.0
 	_glow.omni_range = 3.0
 	_glow.position = Vector3(0, 1.4, 0)
 	add_child(_glow)
-	_sparkle = Vfx.sparkle(self, Vector3(0, 1.3 * u.scale, 0))
 	EventBus.unit_damaged.connect(_on_damaged)
 	EventBus.unit_healed.connect(_on_healed)
 	EventBus.unit_died.connect(_on_died)
 	EventBus.action_started.connect(_on_action_started)
 	EventBus.action_resolved.connect(_on_resolved)
-	EventBus.action_cancelled.connect(_on_cancelled)
 	EventBus.status_changed.connect(_on_status_changed)
-	EventBus.dodge_result.connect(_on_dodge)
+	EventBus.timing_judged.connect(_on_judged)
+	EventBus.ambush_started.connect(_flinch)
+	if emerge:
+		_emerge()
+
+
+## 땅속에서 기어 나온다(매복·소환): 땅 밑에서 떨며 천천히 올라오고, 다 올라오면 몸을 젖혀 포효한다.
+## 매복으로 나온 놈은 한 치수 더 크게 보인다(모델만).
+func _emerge() -> void:
+	var big := 1.15
+	_model.position.y = -2.4
+	_model.scale = Vector3.ONE * unit.scale * big
+	_flash_mat.albedo_color = Color(0.05, 0.0, 0.0, 0.9)
+	_glow.light_color = Color(1, 0.1, 0.05)
+	var tw := create_tween()
+	tw.tween_property(_model, "position:y", -0.9, 0.5).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(_model, "position:y", -0.6, 0.35)
+	tw.tween_property(_model, "position:y", 0.0, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func(): _lean = 22.0)
+	tw.tween_property(_glow, "light_energy", 7.0, 0.08)
+	tw.parallel().tween_property(_model, "scale", Vector3.ONE * unit.scale * big * 1.18, 0.12)
+	tw.tween_property(_model, "scale", Vector3.ONE * unit.scale * big, 0.5)
+	tw.parallel().tween_property(self, "_lean", 0.0, 0.6)
+	tw.parallel().tween_property(_glow, "light_energy", 0.0, 0.9)
+	tw.parallel().tween_property(_flash_mat, "albedo_color:a", 0.0, 0.9)
+	Vfx.burst(get_parent(), global_position + Vector3(0, 0.3, 0), Color(0.3, 0.06, 0.04), 50, 3.0)
+
+
+## 매복 직전: 아군이 움찔 물러선다.
+func _flinch(_spots: Array) -> void:
+	if not unit.is_ally or _dead:
+		return
+	var tw := create_tween()
+	tw.tween_property(self, "_lean", 14.0, 0.25)
+	tw.tween_interval(1.6)
+	tw.tween_property(self, "_lean", 0.0, 0.6)
 
 
 func _target_pos() -> Vector3:
@@ -86,61 +113,54 @@ func _process(delta: float) -> void:
 	var step := absf(sin(_t * 11.0)) * 0.09 * _moving
 	_body.position.y = sin(_t * 2.0 + _phase) * 0.025 * (1.0 - _moving) + step + hover
 	_body.rotation_degrees.x = sin(_t * 1.3 + _phase) * 1.5 + _moving * 8.0 + _lean
-	_update_weak()
 
 
-## 약점: 곧 열림 = 옅은 금빛 맥동 / 열림 = 밝은 금빛 깜빡임 + 입자 + 바닥 고리 + 소리.
-func _update_weak() -> void:
-	var st: int = weak_query.call(unit) if weak_query.is_valid() else 0
-	var a := 0.0
-	if st == 2:
-		a = 0.6 + 0.25 * sin(_t * 40.0)
-	elif st == 1:
-		a = 0.12 + 0.1 * sin(_t * 25.0)
-	if (a > 0.0) != (_weak_mat.albedo_color.a > 0.0):
-		_set_overlay(_weak_mat if a > 0.0 else _flash_mat)
-	_weak_mat.albedo_color = Color(1, 0.85, 0.35, a)
-	_sparkle.emitting = st == 2
-	if st == 2 and _weak_prev != 2:
-		Vfx.ring(get_parent(), global_position + Vector3(0, 0.08, 0), Color(1, 0.85, 0.35))
-		Sfx.play("tick", -2)
-	_weak_prev = st
+## 타이밍 완벽 판정: 맞을 대상이 금빛으로 번쩍인다.
+func _on_judged(targets: Array, result: String) -> void:
+	if not unit in targets or result != "perfect":
+		return
+	_flash_mat.albedo_color = Color(1, 0.85, 0.35, 0.8)
+	create_tween().tween_property(_flash_mat, "albedo_color:a", 0.0, 0.25)
+	Vfx.ring(get_parent(), global_position + Vector3(0, 0.08, 0), Color(1, 0.85, 0.35))
 
 
-func _on_action_started(actor, _skill_id: String, _targets: Array, windup_ms: float, _crits: Dictionary) -> void:
+func _on_action_started(actor, skill_id: String, targets: Array, windup_ms: float, _crits: Dictionary) -> void:
 	if actor != unit:
 		return
 	var s := windup_ms / 1000.0
+	_lunge(skill_id, targets, s)
 	_glow.light_color = Color(1, 0.25, 0.1) if not unit.is_ally else Color(1, 0.75, 0.35)
 	var tw := create_tween()
 	tw.tween_property(_glow, "light_energy", 6.0 if not unit.is_ally else 2.5, s)
 	tw.parallel().tween_property(self, "_lean", -16.0, s).set_trans(Tween.TRANS_SINE)
 
 
-func _on_resolved(actor, skill_id: String, results: Array) -> void:
+## 근접 단일 공격: 예비 동작 동안 대상 앞까지 다가갔다가, 명중 뒤 제자리로 돌아온다(모델만, 자리는 그대로).
+func _lunge(skill_id: String, targets: Array, seconds: float) -> void:
+	var sk: Dictionary = DataDB.skill(skill_id)
+	if targets.is_empty() or targets[0] == unit or sk.has("area") or sk.get("aoe", false) or float(sk.get("range", 1.8)) > 2.5:
+		return
+	var d: Vector2 = targets[0].pos - unit.pos
+	var reach := maxf(0.0, d.length() - 1.5 * (unit.scale + targets[0].scale) * 0.5 - 0.4)
+	var to := Vector3(d.x, 0, d.y).normalized() * reach
+	var tw := create_tween()
+	tw.tween_property(_model, "position", to, minf(seconds * 0.6, 0.3)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func _on_resolved(actor, _skill_id: String, results: Array) -> void:
 	if actor != unit:
 		return
 	_glow.light_energy = 0.0
 	_lean = 0.0
-	if skill_id == "dash":
-		_speed = DASH_SPEED
-		Vfx.ring(get_parent(), global_position + Vector3(0, 0.2, 0), Color(1, 0.8, 0.4))
+	if _model.position.length() > 0.05:
+		var back := create_tween()
+		back.tween_interval(0.18)
+		back.tween_property(_model, "position", Vector3.ZERO, 0.22).set_trans(Tween.TRANS_SINE)
 	if results.any(func(r): return r["kind"] == "damage"):
 		var tw := create_tween()
 		tw.tween_property(_body, "position:z", -0.6, 0.07).set_trans(Tween.TRANS_BACK)
 		tw.tween_property(_body, "position:z", 0.0, 0.25).set_trans(Tween.TRANS_SINE)
 		tw.parallel().tween_property(self, "_lean", 0.0, 0.1)
-
-
-func _on_cancelled(actor, _reason: String) -> void:
-	if actor != unit:
-		return
-	_glow.light_energy = 0.0
-	_flash_mat.albedo_color = Color(0.4, 0.4, 0.5, 0.6)
-	var tw := create_tween()
-	tw.tween_interval(0.35)
-	tw.tween_property(_flash_mat, "albedo_color:a", 0.0, 0.2)
-	tw.parallel().tween_property(self, "_lean", 0.0, 0.3)
 
 
 func _on_damaged(u, amount: int, crit: bool) -> void:
@@ -181,17 +201,6 @@ func _on_status_changed(u) -> void:
 	_shown_status = unit.statuses.keys()
 
 
-## 회피 성공: 옆으로 짧게 뛴다(모델만).
-func _on_dodge(targets: Array, result: String) -> void:
-	if not unit in targets or result != "success":
-		return
-	_spawn_number("회피!", Color(0.6, 0.9, 1), 1.2)
-	var side := Vector3(randf_range(-1, 1), 0, 1).normalized() * 0.6
-	var tw := create_tween()
-	tw.tween_property(_model, "position", side, 0.08)
-	tw.tween_property(_model, "position", Vector3.ZERO, 0.3).set_delay(0.25)
-
-
 func _spawn_number(text: String, color: Color, size: float) -> void:
 	var l := Label3D.new()
 	l.text = text
@@ -212,12 +221,11 @@ func _on_died(u) -> void:
 	if u != unit:
 		return
 	_dead = true
-	_sparkle.emitting = false
 	_set_overlay(_flash_mat)
 	var tw := create_tween()
 	tw.tween_property(_body, "rotation_degrees:x", -85.0, 0.5).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(_body, "position:y", -0.2, 0.5)
-	Vfx.burst(get_parent(), global_position + Vector3(0, 0.4, 0), Color(0.5, 0.48, 0.45), 30, 2.0)
+	Vfx.burst(get_parent(), global_position + Vector3(0, 0.4, 0), Color(0.32, 0.04, 0.04) if not unit.is_ally else Color(0.5, 0.48, 0.45), 36, 2.0)
 	_flash_mat.albedo_color = Color(0, 0, 0, 0)
 	tw.tween_property(_flash_mat, "albedo_color:a", 0.65, 0.6)
 	tw.tween_interval(0.6)

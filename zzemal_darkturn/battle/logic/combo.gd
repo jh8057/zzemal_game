@@ -1,7 +1,6 @@
 extends RefCounted
-## 평타 연타. 기본 공격 스킬에 "combo": [배율…]이 있으면 한 차례에 그 횟수만큼 칠 수 있다(행동권과 별개).
-## 마지막 타는 마무리: "finisher"의 효과를 더한다(sweep = 사거리 안 적 전부, stagger, mark).
-## 연타를 끝까지 친 뒤 같은 차례에 쓰는 공격 스킬은 연계 피해(config.combo.chain_mult).
+## 평타 연타. 기본 공격 스킬에 "combo": [배율…]이 있으면 평타 한 번에 그 횟수만큼 친다(타격마다 타이밍 판정).
+## 마지막 타는 마무리: "finisher"의 효과를 더한다(sweep = 적 전부, stagger, mark). 마지막 타를 빗나가면 마무리 효과 없음.
 
 
 static func is_basic(s: Dictionary) -> bool:
@@ -18,20 +17,16 @@ static func next_is_finisher(st, s: Dictionary) -> bool:
 
 
 ## resolve 직전: 이번 타에 맞게 스킬 사본을 만든다. 반환: {skill, tags}
-static func prepare(st, actor, s: Dictionary) -> Dictionary:
+static func prepare(st, actor, s: Dictionary, timing: String = "") -> Dictionary:
 	var out := s.duplicate(true)
 	var tags := {}
-	if not actor.is_ally:
+	if not actor.is_ally or not is_basic(s):
 		return {"skill": out, "tags": tags}
-	if is_basic(s):
-		var step: int = st.combo
-		st.combo += 1
-		out["power"] = float(s.get("power", 1.0)) * float(s["combo"][mini(step, max_hits(s) - 1)])
-		tags["combo"] = step + 1
-		if st.combo >= max_hits(s):
-			out.merge(s.get("finisher", {}), true)
-			tags["finisher"] = true
-	elif not s.get("extra", false) and s.get("effect", "damage") == "damage" and st.combo > 0 and st.combo_done(actor):
-		out["power"] = float(s.get("power", 1.0)) * float(st.config.get("combo", {}).get("chain_mult", 1.25))
-		tags["chain"] = true
+	var step: int = st.combo
+	st.combo += 1
+	out["power"] = float(s.get("power", 1.0)) * float(s["combo"][mini(step, max_hits(s) - 1)])
+	tags["combo"] = step + 1
+	if st.combo >= max_hits(s) and timing != "miss":
+		out.merge(s.get("finisher", {}), true)
+		tags["finisher"] = true
 	return {"skill": out, "tags": tags}

@@ -18,22 +18,14 @@ var color: Color = Color.GRAY
 var scale: float = 1.0
 var statuses: Dictionary = {}
 var next_time: float = 0.0
-var pos := Vector2.ZERO        # 전장 위치 (x, z)
-var facing := Vector2.RIGHT    # 바라보는 방향 (x, z), 길이 1
-var move_speed: float = 4.0    # 아군: 초당 이동 거리
-var move_dist: float = 3.0     # 적: 한 턴 이동 거리
+var pos := Vector2.ZERO        # 전장 고정 자리 (x, z). 순수 턴제라 전투 중 바뀌지 않는다
+var facing := Vector2.RIGHT    # 바라보는 방향 (x, z), 길이 1 (모델 방향용)
 var cooldowns: Dictionary = {} # skill_id → 남은 자기 턴 수
 var intent: Dictionary = {}    # 적: 다음 차례에 할 행동 {skill, target} (아군 차례에 미리 보여 줌)
-var weak_period: float = 2000.0
-var weak_phase: float = 0.0
-var ai: String = "melee"       # 적 행동 방식: melee / kite / skirmish
-var keep_away: float = 0.0     # kite: 이 거리 안으로 아군이 오면 물러남
-var retreat_dist: float = 0.0  # skirmish: 공격 후 물러나는 거리
+var enrage := false            # 적: HP가 config.enrage.hp_pct 아래로 떨어지면 공격력이 오른다
 var burst_damage: int = 0     # 쓰러질 때 터져 burst_radius 안 모두에게 주는 피해(부푼 시체)
 var burst_radius: float = 0.0
 var desc: String = ""
-var role: String = ""          # 아군 역할: tank (방패 막기·진형용)
-var line: String = ""          # 진형: front(전열: 협공) / back(후열: 안전하면 강화)
 
 
 static func from_data(unit_id: String, data: Dictionary, ally: bool, unit_slot: int = 1):
@@ -51,17 +43,11 @@ static func from_data(unit_id: String, data: Dictionary, ally: bool, unit_slot: 
 	u.telegraph_ms = int(data.get("telegraph_ms", 0))
 	u.model = data.get("model", unit_id)
 	u.scale = float(data.get("scale", 1.0))
-	u.move_speed = float(data.get("move_speed", 4.0))
-	u.move_dist = float(data.get("move", 3.0))
 	u.facing = Vector2.RIGHT if ally else Vector2.LEFT
-	u.ai = data.get("ai", "melee")
-	u.keep_away = float(data.get("keep_away", 0))
-	u.retreat_dist = float(data.get("retreat", 0))
+	u.enrage = bool(data.get("enrage", false))
 	u.burst_damage = int(data.get("burst_damage", 0))
 	u.burst_radius = float(data.get("burst_radius", 0))
 	u.desc = data.get("desc", "")
-	u.role = data.get("role", "")
-	u.line = data.get("line", "")
 	var c: Array = data.get("color", [0.5, 0.5, 0.5])
 	u.color = Color(c[0], c[1], c[2])
 	return u

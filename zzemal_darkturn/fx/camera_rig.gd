@@ -9,6 +9,7 @@ var _follow_weight := 0.35
 var _offset := Vector3.ZERO
 var _trauma := 0.0
 var _t := 0.0
+var _rumble := 0.0   # 남은 땅울림 시간(초): 약하게 계속 흔들린다
 
 
 func set_base(pos: Vector3, look: Vector3, field_of_view: float = 46.0) -> void:
@@ -21,6 +22,8 @@ func set_base(pos: Vector3, look: Vector3, field_of_view: float = 46.0) -> void:
 func _ready() -> void:
 	EventBus.turn_started.connect(_on_turn_started)
 	EventBus.unit_damaged.connect(_on_damaged)
+	EventBus.ambush_started.connect(func(_s): _rumble = 2.4)
+	EventBus.unit_spawned.connect(func(_u): shake(0.95))
 
 
 func _on_turn_started(actor, _preview) -> void:
@@ -49,6 +52,9 @@ func hit_stop(seconds: float) -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_trauma = maxf(0.0, _trauma - delta * 1.8)
+	if _rumble > 0.0:
+		_rumble -= delta
+		_trauma = maxf(_trauma, 0.32 + 0.1 * (2.4 - _rumble))
 	var want := Vector3.ZERO
 	if is_instance_valid(_follow):
 		want = (_follow.global_position - _base_look) * _follow_weight

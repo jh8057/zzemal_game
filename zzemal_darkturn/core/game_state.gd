@@ -8,6 +8,7 @@ const MapGenerator = preload("res://map/map_generator.gd")
 const Rewards = preload("res://map/rewards.gd")
 const UnitFactory = preload("res://actors/unit_factory.gd")
 const RelicEffects = preload("res://battle/logic/relic_effects.gd")
+const Ambush = preload("res://battle/logic/ambush.gd")
 
 var meta
 var run
@@ -99,11 +100,17 @@ func choose_node(id: String) -> void:
 			var ids: Array = DataDB.table("events").keys()
 			goto("event", {"event_id": ids[rng.randi() % ids.size()]})
 		"rest":
+			if rng.randf() < float(cfg("surprise").get("rest_ambush_chance", 0)):
+				goto("message", {"title": "습격", "body": "모닥불에 손을 뻗는 순간, 어둠이 먼저 움직였다.\n불은 짓밟혀 꺼졌다.", "next": "battle", "next_params": {"kind": "ambush"}})
+				return
 			var pct := float(cfg("rest").get("heal_pct", 0.3))
 			run.heal_pct(pct)
-			goto("message", {"title": "휴식", "body": "모닥불 곁에서 숨을 고른다.\n파티 HP %d%% 회복." % roundi(pct * 100), "next": "map"})
+			goto("message", {"title": "휴식", "body": "꺼져 가는 모닥불 곁에서 숨을 고른다.\n벽 너머에서 무언가 긁는 소리가 멎지 않는다.\n파티 HP %d%% 회복." % roundi(pct * 100), "next": "map"})
 		"treasure":
-			_offer_reward("treasure", "보물 상자", "녹슨 상자 안에서 무언가 빛난다.")
+			if rng.randf() < float(cfg("surprise").get("mimic_chance", 0)):
+				goto("message", {"title": "상자가 입을 벌렸다", "body": "자물쇠에 손이 닿자 뚜껑 안쪽에서 이빨이 드러났다.", "next": "battle", "next_params": {"kind": "mimic"}})
+				return
+			_offer_reward("treasure", "보물 상자", "녹슨 상자 안에서 무언가 빛난다. 손에 묻은 것은 녹이 아니었다.")
 
 
 ## 전투 씬이 호출: 현재 노드에 맞는 아군/적 Unit 생성.
@@ -115,9 +122,12 @@ func build_battle(kind: String) -> Dictionary:
 		var uid: String = run.party[i]
 		allies.append(UnitFactory.build_ally(meta.members[uid], DataDB.table("units"), DataDB.table("items"), mods, i + 1, int(run.hp[uid])))
 	var depth := int(run.node(run.current).get("depth", 0))
+	if kind in ["ambush", "mimic"]:
+		mods["enemy_first"] = 1.0
 	var sc := cfg("scaling")
-	mods["enemy_hp_mult"] = 1.0 + float(sc.get("hp_per_row", 0)) * depth
-	mods["enemy_atk_mult"] = 1.0 + float(sc.get("atk_per_row", 0)) * depth + float(sc.get("curse_atk", 0)) * run.curse
+	var sd := mini(depth, int(sc.get("max_depth", 99)))
+	mods["enemy_hp_mult"] = 1.0 + float(sc.get("hp_per_row", 0)) * sd
+	mods["enemy_atk_mult"] = 1.0 + float(sc.get("atk_per_row", 0)) * sd + float(sc.get("curse_atk", 0)) * run.curse
 	var key := Rewards.encounter_key(kind, depth, int(cfg("map").get("normal2_from", 3)))
 	var pool: Array = DataDB.table("encounters").get(key, [["ghoul"]])
 	var group: Array = pool[rng.randi() % pool.size()]
@@ -125,7 +135,8 @@ func build_battle(kind: String) -> Dictionary:
 	for i in group.size():
 		enemies.append(UnitFactory.build_enemy(group[i], DataDB.table("enemies"), i + 1, mods))
 	_battle_allies = allies
-	return {"allies": allies, "enemies": enemies, "mods": mods}
+	var ambush := Ambush.roll(kind, depth, DataDB.config(), DataDB.table("encounters"), rng)
+	return {"allies": allies, "enemies": enemies, "mods": mods, "ambush": ambush}
 
 
 func _on_battle_ended(victory: bool) -> void:

@@ -135,5 +135,69 @@
         "effects": {}
       }
     ]
+  },
+  "hanging_man": {
+    "title": "매달린 자",
+    "text": "천장에 매달린 시체가 천천히 돈다. 허리춤의 열쇠 꾸러미가 짤랑거린다. 발끝이 아직 젖어 있다.",
+    "options": [
+      {
+        "label": "열쇠를 끊어 낸다 (40%: 시체가 깨어나 습격 / 60%: 유물)",
+        "effects": {
+          "risk": 0.4,
+          "then": {
+            "battle": "ambush"
+          },
+          "else": {
+            "relic": 1
+          }
+        }
+      },
+      {
+        "label": "눈을 마주치지 않고 지나간다",
+        "effects": {}
+      }
+    ]
+  },
+  "cold_feast": {
+    "title": "식은 잔치",
+    "text": "긴 식탁 위의 고기가 아직 미지근하다. 무슨 고기인지는 묻지 않는 게 좋겠다. 의자는 모두 이쪽을 향해 있다.",
+    "options": [
+      {
+        "label": "먹는다 (전원 HP +20, 저주: 적 공격력 증가)",
+        "effects": {
+          "hp": 20,
+          "curse": 1
+        }
+      },
+      {
+        "label": "손대지 않는다",
+        "effects": {}
+      }
+    ]
+  },
+  "black_mirror": {
+    "title": "검은 거울",
+    "text": "거울 속의 내가 먼저 웃었다.",
+    "options": [
+      {
+        "label": "들여다본다 (50%: 거울 속 것이 기어 나옴 / 50%: 유물)",
+        "effects": {
+          "risk": 0.5,
+          "then": {
+            "battle": "ambush"
+          },
+          "else": {
+            "relic": 1
+          }
+        }
+      },
+      {
+        "label": "깨뜨린다 (전원 HP -8, 골드 +20)",
+        "effects": {
+          "hp": -8,
+          "gold": 20
+        }
+      }
+    ]
   }
 }

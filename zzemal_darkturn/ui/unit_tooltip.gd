@@ -1,9 +1,10 @@
 extends PanelContainer
-## 마우스를 유닛 위에 올리면 정보(HP·공격·방어·이동·스킬·상태·설명)를 보여 준다.
+## 마우스를 유닛 위에 올리면 정보(HP·공격·방어·속도·스킬·상태·설명)를 보여 준다.
 ## locate: Callable(unit) -> Vector2 (머리 위 화면 좌표), state: battle_state.
 
 const ThemeSetup = preload("res://ui/theme_setup.gd")
-const STATUS_NAMES := {"taunt": "도발", "blessed": "축복", "staggered": "비틀거림", "marked": "표식", "barrier": "방벽", "rooted": "속박"}
+const STATUS_NAMES := {"taunt": "도발", "blessed": "축복", "staggered": "비틀거림", "marked": "표식", "barrier": "방벽",
+	"guard": "방어", "evade": "회피 자세", "enraged": "광폭"}
 
 var locate: Callable
 var state
@@ -42,13 +43,12 @@ func _process(_delta: float) -> void:
 
 
 func _describe(u) -> String:
-	var lines: Array = ["%s   HP %d/%d" % [u.name, u.hp, u.max_hp], "공격 %d · 방어 %d · %s" % [u.atk, u.def,
-		("이동 %.1f m/s" % u.move_speed) if u.is_ally else ("한 턴 이동 %.1fm" % u.move_dist)]]
+	var lines: Array = ["%s   HP %d/%d" % [u.name, u.hp, u.max_hp], "공격 %d · 방어 %d · 속도 %.1f" % [u.atk, u.def, u.speed]]
 	var sk: Array = []
 	for id in u.skills:
 		var s: Dictionary = state.skill(id)
 		var cd := int(u.cooldowns.get(id, 0))
-		sk.append("%s(%.1fm%s)" % [s.get("name", id), state.reach_of(id), (", %d턴" % cd) if cd > 0 else ""])
+		sk.append("%s%s" % [s.get("name", id), (" (%d턴 뒤)" % cd) if cd > 0 else ""])
 	lines.append("스킬: " + ", ".join(sk))
 	var st: Array = []
 	for k in u.statuses:

@@ -1,13 +1,11 @@
 {
   "ghoul": {
     "name": "구울",
-    "hp": 90,
+    "hp": 80,
     "atk": 15,
     "def": 2,
     "speed": 9,
-    "move": 3.5,
     "telegraph_ms": 650,
-    "ai": "melee",
     "skills": [
       "claw"
     ],
@@ -17,18 +15,15 @@
       0.45,
       0.35
     ],
-    "desc": "곧장 달려든다."
+    "desc": "굶주린 시체. 약한 쪽을 노린다."
   },
   "skeleton": {
     "name": "해골 궁수",
-    "hp": 65,
+    "hp": 60,
     "atk": 14,
     "def": 1,
     "speed": 11,
-    "move": 2.5,
     "telegraph_ms": 700,
-    "ai": "kite",
-    "keep_away": 3.0,
     "skills": [
       "bone_arrow"
     ],
@@ -38,18 +33,15 @@
       0.75,
       0.66
     ],
-    "desc": "가까이 오면 물러나며 쏜다."
+    "desc": "뼈 화살을 쏜다."
   },
   "cultist": {
     "name": "광신도",
-    "hp": 70,
-    "atk": 16,
+    "hp": 65,
+    "atk": 15,
     "def": 1,
     "speed": 8,
-    "move": 2.5,
     "telegraph_ms": 650,
-    "ai": "kite",
-    "keep_away": 2.5,
     "skills": [
       "dark_bolt",
       "summon"
@@ -64,14 +56,11 @@
   },
   "wraith": {
     "name": "망령",
-    "hp": 55,
+    "hp": 50,
     "atk": 13,
     "def": 0,
     "speed": 15,
-    "move": 4.5,
     "telegraph_ms": 500,
-    "ai": "skirmish",
-    "retreat": 2.5,
     "skills": [
       "claw"
     ],
@@ -81,7 +70,7 @@
       0.5,
       0.6
     ],
-    "desc": "치고 빠진다."
+    "desc": "빠르다. 자주 할퀸다."
   },
   "blood_ghoul": {
     "name": "피 빠는 구울",
@@ -89,10 +78,7 @@
     "atk": 14,
     "def": 1,
     "speed": 10,
-    "move": 4.0,
     "telegraph_ms": 600,
-    "ai": "skirmish",
-    "retreat": 2.0,
     "skills": [
       "blood_bite"
     ],
@@ -102,7 +88,7 @@
       0.12,
       0.12
     ],
-    "desc": "물어 피를 빨고 물러난다. 빨리 잡지 않으면 체력을 되찾는다."
+    "desc": "물어 피를 빤다. 빨리 잡지 않으면 체력을 되찾는다."
   },
   "bloater": {
     "name": "부푼 시체",
@@ -110,9 +96,7 @@
     "atk": 12,
     "def": 0,
     "speed": 7,
-    "move": 3.0,
     "telegraph_ms": 750,
-    "ai": "melee",
     "skills": [
       "claw"
     ],
@@ -125,17 +109,15 @@
       0.25
     ],
     "scale": 1.2,
-    "desc": "쓰러지면 터져 주변 모두(적 포함)에게 피해를 준다. 멀리서 잡거나 적 무리 곁에서 터뜨려라."
+    "desc": "쓰러지면 터져 곁의 적들에게 피해를 준다. 적 무리 곁에서 터뜨려라."
   },
   "bone_knight": {
     "name": "해골 기사",
-    "hp": 175,
-    "atk": 19,
+    "hp": 150,
+    "atk": 18,
     "def": 5,
     "speed": 7,
-    "move": 2.5,
     "telegraph_ms": 850,
-    "ai": "melee",
     "skills": [
       "rend",
       "sweep"
@@ -146,17 +128,16 @@
       0.67,
       0.58
     ],
-    "desc": "느리지만 휩쓸기가 넓다."
+    "desc": "휩쓸기가 넓다. HP가 줄면 광폭해진다.",
+    "enrage": true
   },
   "hollow_king": {
     "name": "텅 빈 왕",
-    "hp": 450,
-    "atk": 21,
+    "hp": 260,
+    "atk": 17,
     "def": 5,
     "speed": 9,
-    "move": 3.0,
     "telegraph_ms": 800,
-    "ai": "melee",
     "skills": [
       "crush",
       "sweep",
@@ -170,6 +151,64 @@
       0.28
     ],
     "scale": 1.5,
-    "desc": "분쇄, 암흑 파동, 해골 소환."
+    "desc": "분쇄, 암흑 파동, 해골 소환. HP가 줄면 광폭해진다.",
+    "enrage": true
+  },
+  "mimic": {
+    "name": "미믹",
+    "hp": 130,
+    "atk": 17,
+    "def": 4,
+    "speed": 10,
+    "telegraph_ms": 600,
+    "skills": [
+      "mimic_bite",
+      "claw"
+    ],
+    "model": "mimic",
+    "color": [
+      0.38,
+      0.24,
+      0.12
+    ],
+    "enrage": true,
+    "desc": "보물 상자인 척 기다렸다. 삼키기는 아프다."
+  },
+  "weeper": {
+    "name": "통곡하는 시체",
+    "hp": 70,
+    "atk": 12,
+    "def": 1,
+    "speed": 9,
+    "telegraph_ms": 700,
+    "skills": [
+      "scream",
+      "drain"
+    ],
+    "model": "weeper",
+    "color": [
+      0.5,
+      0.55,
+      0.6
+    ],
+    "desc": "비명으로 모두를 할퀸다."
+  },
+  "risen": {
+    "name": "되살아난 시체",
+    "hp": 40,
+    "atk": 12,
+    "def": 0,
+    "speed": 8,
+    "telegraph_ms": 650,
+    "skills": [
+      "claw"
+    ],
+    "model": "ghoul",
+    "color": [
+      0.3,
+      0.3,
+      0.26
+    ],
+    "desc": "불려 나온 시체. 약하지만 계속 늘어난다."
   }
 }

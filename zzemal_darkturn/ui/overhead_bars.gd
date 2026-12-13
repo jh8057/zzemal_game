@@ -4,14 +4,12 @@ extends Control
 ## locate: Callable(unit) -> Vector2 (머리 위 화면 좌표), state: battle_state(유닛 목록 조회).
 
 const ThemeSetup = preload("res://ui/theme_setup.gd")
-const EnemyAI = preload("res://battle/logic/enemy_ai.gd")
-const Formation = preload("res://battle/logic/formation.gd")
 
-const STATUS_NAMES := {"taunt": "도발", "blessed": "축복", "staggered": "비틀거림", "marked": "표식", "barrier": "방벽", "rooted": "속박"}
+const STATUS_NAMES := {"taunt": "도발", "blessed": "축복", "staggered": "비틀거림", "marked": "표식", "barrier": "방벽",
+	"guard": "방어", "evade": "회피 자세", "enraged": "광폭"}
 
 var locate: Callable
 var state
-var threat_query: Callable   # Callable(enemy) -> bool: 현재 아군 자리를 노릴 수 있는 적
 var _actor
 var _font: Font
 
@@ -48,11 +46,6 @@ func _draw() -> void:
 		elif not u.is_ally and mine:
 			tag = _intent_text(u, order)
 			aimed = u.intent.get("target") == _actor and u.intent.get("skill", "") != ""
-			if threat_query.is_valid() and threat_query.call(u):
-				tag += "  사정권!"
-		var form := _formation_tag(u)
-		if form != "":
-			tag += ("  " if tag != "" else "") + form
 		for key in STATUS_NAMES:
 			if u.statuses.has(key):
 				tag += ("  " if tag != "" else "") + STATUS_NAMES[key]
@@ -62,9 +55,7 @@ func _draw() -> void:
 			var pos := p + Vector2(-tw / 2, -5)
 			draw_string_outline(_font, pos, tag, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, Color.BLACK)
 			var col := ThemeSetup.ACCENT if u == _actor else Color(1, 0.55, 0.35)
-			if form != "" and u != _actor:
-				col = Color(0.55, 0.8, 1)
-			elif aimed:
+			if aimed:
 				col = Color(1, 0.3, 0.22)
 			draw_string(_font, pos, tag, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
@@ -92,22 +83,3 @@ func _enemy_order() -> Array:
 			out.append(u)
 	return out
 
-
-## 아군 진형 표시: 후열(안전) / 엄호(방패병 뒤).
-func _formation_tag(u) -> String:
-	if not u.is_ally or u.role == "tank":
-		return ""
-	var words: Array = []
-	if _covered_from_all(u):
-		words.append("엄호")
-	if Formation.backline_safe(state, u):
-		words.append("후열")
-	return " ".join(words)
-
-
-## 살아 있는 모든 적에게서 방패병 뒤에 가려져 있는가(방패 막기 구역).
-func _covered_from_all(ally) -> bool:
-	for e in state.enemies:
-		if e.is_alive() and not EnemyAI.is_covered(e, ally, state):
-			return false
-	return true

@@ -37,9 +37,15 @@ func add(unit) -> void:
 	_units.append(unit)
 
 
-## 행동이 끝난 유닛의 다음 시간을 예약한다.
-func advance(unit) -> void:
-	unit.next_time += action_cost / unit.speed
+## 행동이 끝난 유닛의 다음 시간을 예약한다. mult < 1이면 다음 차례가 빨리 온다(질풍 걸음·사신의 낫).
+func advance(unit, mult: float = 1.0) -> void:
+	unit.next_time += action_cost / unit.speed * mult
+
+
+## 전투 시작 때 한쪽의 첫 차례를 늦추거나(>1) 당긴다(<1). 매복당함·선제공격.
+func delay(units: Array, mult: float) -> void:
+	for u in units:
+		u.next_time *= mult
 
 
 ## 다음 count번의 행동 순서를 시뮬레이션해 돌려준다(상태 변경 없음).

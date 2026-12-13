@@ -8,17 +8,18 @@ signal meta_changed
 # 전투 흐름
 signal battle_started(allies: Array, enemies: Array)
 signal turn_started(actor, preview: Array)
-signal player_turn_started(actor, total_ms: float)    # 아군 차례: 이동·행동 입력 시작
-signal turn_time_changed(remaining_ms: float, total_ms: float, running: bool)
+signal player_turn_started(actor)                     # 아군 차례: 대상·행동 고르기 시작
+signal focus_changed(unit)                            # 아군이 고른 대상 적
+signal timing_started(targets: Array, ring)           # 타이밍 고리 시작 (ring: timing_ring.gd)
+signal timing_judged(targets: Array, result: String)  # perfect / good / miss
+signal ambush_started(spots: Array)                   # 매복: 곧 적이 튀어나올 자리들(Vector2)
+signal ambush_finished                                # 매복 연출 끝
 signal skills_changed(actor)                          # 쿨다운·행동권 변화 → 스킬 칸 갱신
 signal action_started(actor, skill_id: String, targets: Array, windup_ms: float, crits: Dictionary)
 signal action_resolved(actor, skill_id: String, results: Array)
-signal action_cancelled(actor, reason: String)        # 시간 초과 등으로 무산
-signal action_denied(actor, reason: String)           # 쓸 수 없음(사거리 밖 등)
+signal action_denied(actor, reason: String)           # 쓸 수 없음(재사용 대기 등)
 signal enemy_waited(actor)
-signal dodge_result(targets: Array, result: String)   # success / early / locked
-signal unit_spawned(unit)                             # 소환 등으로 전투 중 합류
-signal turn_time_added(ms: float)                     # 질풍 걸음·유물로 차례 시간 증가
+signal unit_spawned(unit)                             # 소환·매복으로 전투 중 합류
 signal unit_damaged(unit, amount: int, crit: bool)
 signal unit_healed(unit, amount: int)
 signal unit_died(unit)

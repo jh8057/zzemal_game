@@ -85,6 +85,12 @@ func _run() -> void:
 	else:
 		check(join_text.contains("골드"), "자리 없음 → 골드")
 
+	# 의외성(2026-12-13): 미믹 상자·매복 전투는 적이 먼저 움직이고, 매복 계획이 붙는다
+	var bm: Dictionary = gs.build_battle("mimic")
+	check(bm["enemies"][0].id == "mimic" and float(bm["mods"].get("enemy_first", 0)) > 0 and bm.has("ambush"), "미믹 전투: 미믹·적 선공")
+	var bb: Dictionary = gs.build_battle("boss")
+	check(not bb["ambush"].is_empty(), "보스전은 언제나 매복이 있다")
+
 	# 저장 파일 반영
 	var saved: Dictionary = load("res://hub/save_system.gd").load_meta(gs.save_path)
 	check(int(saved.get("clears", 0)) == 1, "저장 파일에 정복 기록")

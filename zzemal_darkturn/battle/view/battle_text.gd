@@ -1,5 +1,5 @@
 extends Control
-## 화면 글자 연출: 약점 포착·배후, 행동 불가 사유, 시간 초과·추가, 회피 판정, 대기, 승리/전멸 배너. 시그널만 받는다.
+## 화면 글자 연출: 타이밍 판정, 연타·마무리, 행동 불가 사유, 회피, 대기, 광폭, 승리/전멸 배너. 시그널만 받는다.
 ## locate: Callable(unit) -> Vector2 (유닛 머리 위 화면 좌표).
 
 const ThemeSetup = preload("res://ui/theme_setup.gd")
@@ -18,52 +18,51 @@ func _ready() -> void:
 	add_child(_banner)
 	EventBus.action_started.connect(_on_action_started)
 	EventBus.action_denied.connect(func(a, reason): _float(a, reason, Color(0.8, 0.75, 0.7), 18))
-	EventBus.action_cancelled.connect(func(a, reason): _float(a, reason, Color(0.95, 0.4, 0.3), 24))
 	EventBus.enemy_waited.connect(func(a): _float(a, "대기", Color(0.7, 0.7, 0.7), 18))
 	EventBus.battle_ended.connect(_on_battle_ended)
 	EventBus.action_resolved.connect(_on_resolved)
-	EventBus.dodge_result.connect(_on_dodge)
-	EventBus.turn_time_added.connect(func(ms): _float(null, "+%.1f초" % (ms / 1000.0), Color(1, 0.85, 0.4), 22))
-	EventBus.unit_spawned.connect(func(u): _float(u, "소환됨", Color(0.8, 0.5, 1), 18))
+	EventBus.timing_judged.connect(_on_judged)
+	EventBus.unit_spawned.connect(func(u): _float(u, u.name, Color(0.75, 0.12, 0.1), 22))
+	EventBus.status_changed.connect(func(u):
+		if u.statuses.get("enraged", false) and not u.has_meta("enrage_shown"):
+			u.set_meta("enrage_shown", true)
+			_float(u, "광폭해졌다!", Color(1, 0.2, 0.15), 24))
 
 
 ## 한 번의 행동 결과에서 연타·마무리·연계·진형 효과를 모아 한 줄로 띄운다.
 func _on_resolved(actor, _skill_id: String, results: Array) -> void:
 	if results.is_empty():
 		return
-	# 회피 반격: 헛친 적 머리 위에 반격 기회를 알린다
-	if not actor.is_ally and results[0]["kind"] == "dodge" and actor.statuses.has("staggered"):
-		_float(actor, "비틀! 반격 기회", Color(1, 0.85, 0.3), 22)
 	var words: Array = []
 	var first: Dictionary = results[0]
 	if first.get("finisher", false):
 		words.append("마무리!")
 	elif int(first.get("combo", 0)) > 0:
 		words.append("%d연타" % int(first["combo"]))
-	if first.get("chain", false):
-		words.append("연계!")
-	for key in ["back", "flank", "backline"]:
-		if results.any(func(r): return r.get(key, false)):
-			words.append({"back": "배후", "flank": "협공", "backline": "후열"}[key])
 	if not words.is_empty() and actor.is_ally:
 		_float(results[0]["unit"], " · ".join(words), Color(1, 0.7, 0.35), 20 if first.get("finisher", false) else 17)
 	for r in results:
 		if r.get("guard", false):
-			_float(r["unit"], "방패 막기!", Color(0.55, 0.8, 1), 22)
+			_float(r["unit"], "막았다", Color(0.55, 0.8, 1), 20)
+		elif r["kind"] == "dodge":
+			_float(r["unit"], "피했다!", Color(0.6, 0.9, 1), 22)
 
 
-func _on_dodge(targets: Array, result: String) -> void:
-	if result == "early":
-		_float(targets[0] if not targets.is_empty() else null, "너무 이름", Color(0.7, 0.7, 0.7), 18)
+const JUDGE := {"perfect": ["완벽!", Color(1, 0.82, 0.3), 30], "good": ["좋음", Color(0.9, 0.88, 0.8), 22],
+	"miss": ["빗나감", Color(0.6, 0.55, 0.55), 22]}
 
 
-func _on_action_started(actor, skill_id: String, targets: Array, _windup: float, crits: Dictionary) -> void:
-	if not actor.is_ally:
+func _on_judged(targets: Array, result: String) -> void:
+	var j: Array = JUDGE.get(result, JUDGE["miss"])
+	_float(targets[0] if not targets.is_empty() else null, j[0], j[1], j[2])
+
+
+
+
+func _on_action_started(actor, skill_id: String, targets: Array, _windup: float, _crits: Dictionary) -> void:
+	if not actor.is_ally and not targets.is_empty():
 		var who: String = "전체" if targets.size() > 1 else targets[0].name
 		_float(actor, "%s → %s" % [DataDB.skill(skill_id).get("name", skill_id), who], Color(1, 0.45, 0.35), 18)
-		return
-	if not crits.is_empty():
-		_float(actor, "약점 포착!", Color(1, 0.82, 0.3), 26)
 
 
 func _on_battle_ended(victory: bool) -> void:

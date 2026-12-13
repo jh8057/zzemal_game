@@ -4,17 +4,18 @@ extends RefCounted
 const L = preload("res://fx/lowpoly.gd")
 const Flicker = preload("res://fx/flicker_light.gd")
 const CameraRig = preload("res://fx/camera_rig.gd")
+const Grim = preload("res://fx/grim_props.gd")
 
 const STONE := Color(0.16, 0.15, 0.15)
 
 
-static func environment(fog_color: Color, fog_density: float) -> WorldEnvironment:
+static func environment(fog_color: Color, fog_density: float, ambient: float = 0.45, saturation: float = 0.8) -> WorldEnvironment:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.01, 0.01, 0.015)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.22, 0.22, 0.32)
-	env.ambient_light_energy = 0.45
+	env.ambient_light_energy = ambient
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.1
 	env.glow_enabled = true
@@ -29,7 +30,7 @@ static func environment(fog_color: Color, fog_density: float) -> WorldEnvironmen
 	env.volumetric_fog_emission = fog_color * 0.05
 	env.volumetric_fog_length = 40.0
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 0.8
+	env.adjustment_saturation = saturation
 	env.adjustment_contrast = 1.1
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -37,11 +38,13 @@ static func environment(fog_color: Color, fog_density: float) -> WorldEnvironmen
 
 
 static func build_battle(root: Node3D) -> Camera3D:
-	root.add_child(environment(Color(0.35, 0.36, 0.45), 0.03))
-	_moon(root, 0.85)
+	root.add_child(environment(Color(0.32, 0.17, 0.17), 0.05, 0.22, 0.62))
+	_moon(root, 0.45)
 	_floor(root, 22, 18)
-	for x in [-5.0, 0.0, 5.0]:
-		_light(root, Vector3(x, 3.2, 1.2), Color(0.95, 0.6, 0.35), 1.1, 7.5)
+	for x in [-3.6, 3.6]:
+		_light(root, Vector3(x, 3.2, 1.2), Color(0.95, 0.55, 0.3), 0.75, 6.5)
+	_light(root, Vector3(0, 2.6, 0.2), Color(0.8, 0.12, 0.08), 0.9, 6.0)
+	Grim.decorate(root)
 	for x in [-8.5, -4.2, 0.0, 4.2, 8.5]:
 		_pillar(root, Vector3(x, 0, -4.8), x == -4.2 or x == 4.2)
 	for x in [-8.6, 8.6]:
@@ -53,7 +56,7 @@ static func build_battle(root: Node3D) -> Camera3D:
 	_dust(root)
 	var cam = CameraRig.new()
 	root.add_child(cam)
-	cam.set_base(Vector3(0, 11.0, 8.2), Vector3(0, 0, -0.2), 50.0)
+	cam.set_base(Vector3(0, 8.2, 7.6), Vector3(0, 0.3, 0.3), 46.0)
 	return cam
 
 

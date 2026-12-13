@@ -63,48 +63,31 @@ func _screen():
 	return main.get_child(main.get_child_count() - 1)
 
 
-## 가장 가까운 적에게 걸어가 사거리에 들면 공격(가끔 스킬), 행동 후에는 턴 넘기기.
+## 아군 차례: 가끔 대상을 바꾸고 평타(가끔 스킬·방어). 타이밍 고리가 뜨면 겹칠 때쯤 누른다.
 func _drive_battle(flow) -> void:
-	for a in ["move_left", "move_right", "move_up", "move_down"]:
-		Input.action_release(a)
-	if flow.phase == flow.Phase.ENEMY_WINDUP and flow.dodge != null and flow.dodge.result == "pending":
-		if flow.now_ms() >= flow.dodge.hit_ms - 120:
-			_shot("dodge")
-			_press("dodge")
+	if flow.ring != null:
+		if flow.ring.progress(flow.now_ms()) > 0.6:
+			_shot("timing")
+		if flow.now_ms() >= flow.ring.hit_ms - 30 and flow.ring.result == "":
+			_press("confirm")
 		return
-	if flow.phase != flow.Phase.MOVE or flow.actor == null or not flow.actor.is_ally:
+	if flow.phase == flow.Phase.ENEMY:
+		_shot("enemy")
+	if not flow.my_turn():
+		return
+	_shot("select")
+	if _frames % 10 != 0:
 		return
 	var me = flow.actor
-	_shot("move")
-	for e in flow.state.enemies:
-		if flow.weak_visible(e):
-			_shot("weak")
-	var basic_ok: bool = flow.state.can_use(me, me.skills[0])
-	if flow.state.action_used and not basic_ok:
-		if _frames % 30 == 0:
-			_press("end_turn")
-		return
-	var target = null
-	for e in flow.state.enemies:
-		if e.is_alive() and (target == null or e.pos.distance_to(me.pos) < target.pos.distance_to(me.pos)):
-			target = e
-	if target == null:
-		return
-	if me.pos.distance_to(target.pos) <= flow.attack_range(me) - 0.2:
-		if _frames % 6 == 0:
-			_shot("attack")
-			if basic_ok:
-				_press("confirm")
-			elif flow.state.can_use(me, me.skills[1]) and me.skills[1] != "taunt":
-				_press("skill_1")
-			elif _frames % 30 == 0:
-				_press("end_turn")
-		return
-	var d: Vector2 = target.pos - me.pos
-	if absf(d.x) > 0.1:
-		Input.action_press("move_right" if d.x > 0 else "move_left", minf(1.0, absf(d.x)))
-	if absf(d.y) > 0.1:
-		Input.action_press("move_down" if d.y > 0 else "move_up", minf(1.0, absf(d.y)))
+	var r := _frames % 7
+	if r == 0:
+		_press("move_down")
+	elif r == 3 and flow.state.can_use(me, me.skills[1]):
+		_press("skill_1")
+	elif r == 5:
+		_press("end_turn")
+	else:
+		_press("confirm")
 
 
 func _press(action: String) -> void:

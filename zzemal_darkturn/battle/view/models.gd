@@ -25,6 +25,8 @@ static func build(model_id: String, color: Color) -> Node3D:
 		"cultist": _cultist(body, color)
 		"wraith": _wraith(body, color)
 		"hollow_king": _king(body, color)
+		"mimic": _mimic(body, color)
+		"weeper": _weeper(body, color)
 		_: L.part(body, L.cyl(0.35, 0.35, 1.6), color, Vector3(0, 0.8, 0))
 	return root
 
@@ -139,3 +141,29 @@ static func _king(b: Node3D, c: Color) -> void:
 		L.part(b, L.prism(0.08, 0.2, 0.04), Color(0.75, 0.6, 0.2), Vector3(cos(a) * 0.18, 2.55, sin(a) * 0.18), Vector3(0, -rad_to_deg(a) + 90, 0), 0.9)
 	L.part(b, L.box(0.14, 2.0, 0.05), STEEL.darkened(0.3), Vector3(0.65, 1.2, -0.25), Vector3(-5, 0, -5), 0.7)
 	L.part(b, L.box(0.5, 0.06, 0.08), Color(0.75, 0.6, 0.2), Vector3(0.65, 0.55, -0.25), Vector3.ZERO, 0.9)
+
+
+## 미믹: 이빨 달린 보물 상자. 벌어진 뚜껑 안에서 붉은 눈과 혀가 보인다.
+static func _mimic(b: Node3D, c: Color) -> void:
+	L.part(b, L.box(1.0, 0.55, 0.7), c, Vector3(0, 0.3, 0))
+	L.part(b, L.box(1.04, 0.08, 0.74), Color(0.55, 0.45, 0.2), Vector3(0, 0.58, 0), Vector3.ZERO, 0.6)
+	L.part(b, L.box(1.0, 0.25, 0.7), c.darkened(0.1), Vector3(0, 0.95, 0.12), Vector3(-38, 0, 0))
+	L.part(b, L.box(0.8, 0.05, 0.5), Color(0.35, 0.02, 0.03), Vector3(0, 0.62, -0.05))
+	for i in 7:
+		var x := -0.42 + i * 0.14
+		L.part(b, L.prism(0.09, 0.16, 0.05), BONE, Vector3(x, 0.68, -0.33))
+		L.part(b, L.prism(0.09, 0.16, 0.05), BONE, Vector3(x, 0.86, -0.22), Vector3(180, 0, 0))
+	L.part(b, L.box(0.18, 0.04, 0.45), Color(0.7, 0.1, 0.12), Vector3(0.1, 0.62, -0.45), Vector3(0, 15, 0))
+	_eyes(b, 0.78, -0.3, 0.2)
+
+
+## 통곡하는 시체: 길게 늘어진 팔, 젖혀진 머리, 벌어진 입.
+static func _weeper(b: Node3D, c: Color) -> void:
+	L.part(b, L.box(0.16, 0.7, 0.18), c.darkened(0.25), Vector3(-0.14, 0.35, 0))
+	L.part(b, L.box(0.16, 0.7, 0.18), c.darkened(0.25), Vector3(0.14, 0.35, 0))
+	L.part(b, L.cyl(0.22, 0.28, 0.75, 6), c, Vector3(0, 1.05, 0), Vector3(10, 0, 0))
+	L.part(b, L.ball(0.2, 5, 4), c.lightened(0.15), Vector3(0, 1.62, 0.05))
+	L.part(b, L.cyl(0.07, 0.05, 0.12, 6), DARK, Vector3(0, 1.55, -0.14), Vector3(90, 0, 0))
+	_eyes(b, 1.68, -0.15, 0.07, Color(0.6, 0.8, 1.0))
+	for s in [-1, 1]:
+		L.part(b, L.box(0.08, 1.1, 0.09), c.darkened(0.1), Vector3(0.33 * s, 0.85, -0.05), Vector3(0, 0, 8 * s))

@@ -25,4 +25,6 @@ static func encounter_key(kind: String, depth: int, normal2_from: int = 3) -> St
 			return "elite"
 		"boss":
 			return "boss"
+		"mimic":
+			return "mimic"
 	return "normal_1" if depth < normal2_from else "normal_2"
