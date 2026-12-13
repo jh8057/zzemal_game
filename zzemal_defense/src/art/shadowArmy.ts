@@ -1,5 +1,6 @@
-// 그림자 군단(2026-12-13 그림 방향 A, 사용자 선택): 적은 빛을 잃은 그림자다.
-// 실루엣을 어둡게 채우고, 왼쪽 위 가장자리에만 빛 테두리를 남기고, 눈만 빛난다. 병사(밝은 카툰)와 대비가 크게 나도록.
+// 그림자 군단(2026-12-13 그림 방향 7차, 사용자 선택): 적은 빛을 잃은 그림자다.
+// 그림 방향 8차(잉크 고딕): 빛바랜 어두운 몸에 굵은 먹선과 빗금 명암, 눈만 빛난다.
+// 움직임은 8프레임 걸음(다리는 엉덩이 축 회전, 몸은 내려앉고 기울기, 팔·꼬리는 반대·늦게).
 // 모양은 100×100 상자, 왼쪽을 본다, 땅은 y=88. 부위에 무리(group)를 붙이면 프레임마다 다리·날개가 움직인다.
 import { ENEMIES, type EnemyKind } from '../config';
 
@@ -110,8 +111,8 @@ const LOOKS: Record<string, Look> = {
   // 그림자 졸병: 두건 쓴 구부정한 창병
   grunt: {
     parts: [
-      ...legs([[40, 74], [48, 74], [47, 88], [38, 88]], [[54, 74], [62, 74], [65, 88], [56, 88]]),
-      { p: smooth([[36, 42], [52, 32], [66, 40], [72, 66], [68, 80], [36, 80], [30, 64]], 0.45) },
+      ...legs([[39, 62], [49, 62], [47, 88], [38, 88]], [[53, 62], [63, 62], [65, 88], [56, 88]]),
+      { p: smooth([[36, 42], [52, 32], [66, 40], [72, 62], [68, 72], [36, 72], [30, 60]], 0.45) },
       { p: smooth([[28, 34], [36, 20], [50, 16], [64, 22], [76, 14], [68, 30], [58, 40], [38, 42]], 0.45) },
       { p: stick(10, 44, 62, 70, 3.2), g: 'arm' },
       { p: poly([[4, 40], [16, 43], [11, 50]]), g: 'arm' },
@@ -512,93 +513,229 @@ export function shadowLookFlies(kind: EnemyKind): boolean {
   return !!LOOKS[LOOK_OF[kind].look].fly;
 }
 
-/** 프레임 f(0~3)에 맞게 부위를 움직인다 */
-function framePath(part: Part, f: number): Path2D {
-  const step = [0, 1, 0, -1][f];
-  const flap = [0, 1, 2, 1][f];
-  const m = new DOMMatrix();
-  switch (part.g) {
-    case 'legA':
-      m.translateSelf(step * 3, step > 0 ? -2 : 0);
-      break;
-    case 'legB':
-      m.translateSelf(-step * 3, step < 0 ? -2 : 0);
-      break;
-    case 'arm':
-      m.translateSelf(step * 1.2, -Math.abs(step));
-      break;
-    case 'tail':
-      m.translateSelf(0, step * 1.5);
-      break;
-    case 'wing':
-      // 날개 뿌리(가운데 아래)를 기준으로 위아래로 접었다 편다
-      m.translateSelf(0, 50).scaleSelf(1, 1 - flap * 0.45).translateSelf(0, -50);
-      break;
-    case 'wingB':
-      m.translateSelf(0, 50).scaleSelf(1, 1 - flap * 0.35).translateSelf(0, -50);
-      break;
+/** 걸음 한 바퀴의 프레임 수 */
+export const ENEMY_FRAMES = 8;
+
+type Gait = 'walk' | 'blob' | 'fly' | 'swim' | 'glide';
+interface Rig {
+  gait: Gait;
+  /** 무리별 회전 중심과 크기 */
+  pivot: Partial<Record<Group, { x: number; y: number; h: number; w: number }>>;
+}
+const RIGS = new WeakMap<Look, Rig>();
+let probe: Ctx | null = null;
+
+/** 부위 묶음의 둘레 상자(점 찍어 재기, 한 번만) */
+function bounds(paths: Path2D[]): { x0: number; y0: number; x1: number; y1: number } {
+  if (!probe) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 4;
+    probe = c.getContext('2d')!;
   }
+  let x0 = 999, y0 = 999, x1 = -999, y1 = -999;
+  for (let y = -10; y <= 104; y += 1)
+    for (let x = -4; x <= 104; x += 1)
+      if (paths.some((p) => probe!.isPointInPath(p, x, y))) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+  return { x0, y0, x1, y1 };
+}
+
+function rigOf(L: Look, name: string): Rig {
+  let r = RIGS.get(L);
+  if (r) return r;
+  const groups = new Set(L.parts.map((q) => q.g).filter(Boolean) as Group[]);
+  const gait: Gait = L.fly ? 'fly' : name === 'splitter' || name === 'shard' ? 'blob' : name === 'catfish' ? 'swim' : groups.has('legA') && groups.has('legB') ? 'walk' : 'glide';
+  const pivot: Rig['pivot'] = {};
+  for (const g of groups) {
+    const b = bounds(L.parts.filter((q) => q.g === g).map((q) => q.p));
+    const w = b.x1 - b.x0;
+    const h = b.y1 - b.y0;
+    // 다리·팔은 위 가운데(엉덩이·어깨), 꼬리·망토는 몸 쪽(왼쪽) 가운데, 날개는 뿌리(y=50)
+    if (g === 'legA' || g === 'legB' || g === 'arm') pivot[g] = { x: (b.x0 + b.x1) / 2, y: b.y0, w, h };
+    else if (g === 'tail') pivot[g] = { x: b.x0, y: (b.y0 + b.y1) / 2, w, h };
+    else pivot[g] = { x: 50, y: 50, w, h };
+  }
+  r = { gait, pivot };
+  RIGS.set(L, r);
+  return r;
+}
+
+function rotAbout(m: DOMMatrix, x: number, y: number, rad: number): DOMMatrix {
+  return m.translateSelf(x, y).rotateSelf((rad * 180) / Math.PI).translateSelf(-x, -y);
+}
+
+/** 프레임 f(0~7)의 몸 전체 변환과 부위별 변환.
+ *  걷기: 다리가 엉덩이를 축으로 앞뒤로 흔들리고, 다리가 벌어질수록 몸이 내려앉고(두 걸음에 두 번), 몸은 앞으로 기운다.
+ *  팔은 다리와 반대로, 꼬리·망토는 반 박자 늦게 따라온다. 덩어리는 눌렸다 늘어나고, 새는 날개를 내려친다. */
+function pose(L: Look, name: string, f: number): { body: DOMMatrix; part: (q: Part) => DOMMatrix } {
+  const rig = rigOf(L, name);
+  const th = (f / ENEMY_FRAMES) * Math.PI * 2;
+  const body = new DOMMatrix();
+  const legAmp = 0.42;
+  const legH = rig.pivot.legA?.h ?? 14;
+  if (rig.gait === 'walk') {
+    const a = legAmp * Math.sin(th);
+    const drop = legH * (1 - Math.cos(a)); // 다리가 벌어지면 몸이 내려앉는다
+    body.translateSelf(0, drop - 1.2);
+    rotAbout(body, 50, 88, -0.05 - 0.035 * Math.cos(2 * th)); // 앞으로 기울고 걸음마다 끄덕
+  } else if (rig.gait === 'blob') {
+    const sq = Math.sin(th);
+    body.translateSelf(50, 88).scaleSelf(1 - 0.1 * sq, 1 + 0.12 * sq).skewXSelf(-6 * Math.cos(th)).translateSelf(-50, -88);
+  } else if (rig.gait === 'glide') {
+    body.translateSelf(0, -1.5 + 1.5 * Math.cos(th));
+    rotAbout(body, 50, 88, -0.04 + 0.035 * Math.sin(th));
+  } else if (rig.gait === 'swim') {
+    body.translateSelf(0, 2 * Math.sin(th));
+    rotAbout(body, 50, 60, 0.06 * Math.sin(th));
+  } else {
+    // 날개를 내려칠 때 몸이 살짝 솟는다
+    body.translateSelf(0, -3 * Math.sin(th));
+    rotAbout(body, 50, 50, 0.05 * Math.cos(th));
+  }
+  const part = (q: Part): DOMMatrix => {
+    const m = new DOMMatrix();
+    const pv = q.g ? rig.pivot[q.g] : undefined;
+    if (!q.g || !pv) return m;
+    switch (q.g) {
+      case 'legA':
+      case 'legB': {
+        const ph = q.g === 'legA' ? th : th + Math.PI;
+        const a = (rig.gait === 'walk' ? legAmp : 0.25) * Math.sin(ph);
+        // 앞으로 내딛는 다리만 들어 올린다
+        const lift = Math.max(0, Math.cos(ph)) * Math.min(5, pv.h * 0.22);
+        m.translateSelf(0, -lift);
+        rotAbout(m, pv.x, pv.y, a);
+        break;
+      }
+      case 'arm':
+        rotAbout(m, pv.x, pv.y, -0.16 * Math.sin(th) + (rig.gait === 'walk' ? 0.03 * Math.cos(2 * th) : 0));
+        break;
+      case 'tail':
+        rotAbout(m, pv.x, pv.y, (rig.gait === 'swim' ? 0.3 : 0.16) * Math.sin(th - 1.1));
+        break;
+      case 'wing':
+      case 'wingB': {
+        // 위로 펼쳤다가 몸 아래까지 내려친다
+        const s = q.g === 'wing' ? 0.25 + 0.75 * Math.cos(th) : 0.3 + 0.6 * Math.cos(th - 0.3);
+        m.translateSelf(0, 50).scaleSelf(1, s).translateSelf(0, -50);
+        break;
+      }
+    }
+    return m;
+  };
+  return { body, part };
+}
+
+function moved(q: Part, body: DOMMatrix, part: (q: Part) => DOMMatrix): Path2D {
   const p = new Path2D();
-  p.addPath(part.p, m);
+  p.addPath(q.p, body.multiply(part(q)));
   return p;
 }
 
-/** 100×100 상자(땅 y=88)에 그림자 하나를 그린다 */
-function drawShadowLook(ctx: Ctx, L: Look, rim: string, eye: string, f: number, boss: boolean): void {
-  const paths = L.parts.map((q) => framePath(q, f));
+function hexRgb(h: string): [number, number, number] {
+  const n = parseInt(h.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function mixHex(a: string, b: string, t: number): string {
+  const [r1, g1, b1] = hexRgb(a);
+  const [r2, g2, b2] = hexRgb(b);
+  const c = (x: number, y: number) => Math.round(x + (y - x) * t);
+  return `rgb(${c(r1, r2)},${c(g1, g2)},${c(b1, b2)})`;
+}
+
+const INK = '#0b0807';
+
+/** 100×100 상자(땅 y=88)에 그림자 하나를 잉크 고딕으로 그린다(그림 방향 8차):
+ *  빛바랜 어두운 몸 + 빗금 명암 + 굵은 먹선 + 빛나는 눈. 무리 색은 몸빛에 은은하게만 섞는다 */
+function drawShadowLook(ctx: Ctx, L: Look, name: string, rim: string, eye: string, f: number, boss: boolean): void {
+  const { body, part } = pose(L, name, f);
+  const paths = L.parts.map((q) => moved(q, body, part));
   if (!L.fly) {
-    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    // 땅에 번진 먹 그림자
+    ctx.fillStyle = 'rgba(8,4,4,0.42)';
     ctx.beginPath();
-    ctx.ellipse(50, 89, 32, 5.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(50, 89, 30, 5, 0, 0, Math.PI * 2);
     ctx.fill();
-    // 발밑에서 피어오르는 그림자 연기(프레임마다 살짝 흔들린다)
-    for (let i = 0; i < 7; i++) {
-      const wob = Math.sin((f + i) * 1.7) * 1.5;
-      ctx.fillStyle = 'rgba(26,16,40,0.38)';
+    ctx.fillStyle = 'rgba(8,4,4,0.3)';
+    for (let i = 0; i < 5; i++) {
       ctx.beginPath();
-      ctx.arc(24 + i * 9 + wob, 86 - (i % 2) * 3, 5 + ((i + f) % 3) * 1.6, 0, Math.PI * 2);
+      ctx.arc(26 + i * 12 + Math.sin(f + i) * 2, 88 + (i % 2), 2 + ((i + f) % 3), 0, Math.PI * 2);
       ctx.fill();
     }
   }
-  // 몸: 위가 조금 밝은 어둠
-  const g = ctx.createLinearGradient(0, 0, 0, 90);
-  g.addColorStop(0, boss ? '#47263a' : '#3b2f52');
-  g.addColorStop(1, boss ? '#160810' : '#120c1c');
-  // 테두리 빛: 부위를 빛 색으로 칠하고, 오른쪽 아래로 민 몸 전체로 덮어 왼쪽 위 가장자리만 남긴다
+  // 몸빛: 위가 조금 밝은 빛바랜 어둠, 무리 색을 은은히
+  const top = mixHex(rim, boss ? '#3a1612' : '#2a2226', 0.72);
+  const g = ctx.createLinearGradient(0, 0, 0, 92);
+  g.addColorStop(0, top);
+  g.addColorStop(1, boss ? '#1c0a08' : '#151013');
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  // 바깥 먹선(두껍게) → 부위마다 칠하고 안쪽 먹선
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 5.2;
+  for (const p of paths) ctx.stroke(p);
   for (const p of paths) {
-    ctx.save();
-    ctx.clip(p);
-    ctx.fillStyle = rim;
-    ctx.fill(p);
-    ctx.translate(2.2, 2.6);
     ctx.fillStyle = g;
-    for (const q of paths) ctx.fill(q);
-    ctx.restore();
+    ctx.fill(p);
+    ctx.lineWidth = 2.2;
+    ctx.stroke(p);
   }
+  // 빗금 명암: 오른쪽 아래일수록 촘촘한 먹 빗금
+  const all = new Path2D();
+  for (const p of paths) all.addPath(p);
+  ctx.save();
+  ctx.clip(all);
+  ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+  ctx.lineWidth = 1.1;
+  for (let k = -60; k < 160; k += 4) {
+    ctx.beginPath();
+    ctx.moveTo(k + 40, 20);
+    ctx.lineTo(k - 20, 110);
+    ctx.stroke();
+  }
+  // 왼쪽 위만 빗금을 걷어 낸 듯 밝게(빛이 닿는 면)
+  const hl = ctx.createLinearGradient(10, 10, 70, 80);
+  hl.addColorStop(0, mixHex(rim, '#2a2226', 0.45));
+  hl.addColorStop(0.35, 'rgba(0,0,0,0)');
+  ctx.globalAlpha = 0.55;
+  ctx.fillStyle = hl;
+  ctx.fillRect(-10, -10, 120, 120);
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  // 다시 안쪽 먹선(빗금 위로)
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2;
+  for (const p of paths) ctx.stroke(p);
   // 등불·수정 같은 빛
   for (const gl of L.glow ?? []) {
-    const rg = ctx.createRadialGradient(gl.x, gl.y, 0, gl.x, gl.y, gl.r);
+    const c = body.transformPoint(new DOMPoint(gl.x, gl.y));
+    const rg = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, gl.r);
     rg.addColorStop(0, gl.color);
     rg.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.globalAlpha = 0.55 + 0.15 * Math.sin(f * 1.6);
+    ctx.globalAlpha = 0.6 + 0.15 * Math.sin((f / ENEMY_FRAMES) * Math.PI * 4);
     ctx.fillStyle = rg;
     ctx.beginPath();
-    ctx.arc(gl.x, gl.y, gl.r, 0, Math.PI * 2);
+    ctx.arc(c.x, c.y, gl.r, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
   }
-  // 빛나는 눈
+  // 빛나는 눈(몸과 함께 움직인다)
   for (const [x, y, r] of L.eyes) {
-    const rg = ctx.createRadialGradient(x, y, 0, x, y, r * 4.5);
+    const c = body.transformPoint(new DOMPoint(x, y));
+    const rg = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, r * 4);
     rg.addColorStop(0, eye);
     rg.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = rg;
     ctx.beginPath();
-    ctx.arc(x, y, r * 4.5, 0, Math.PI * 2);
+    ctx.arc(c.x, c.y, r * 4, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#fff8e0';
+    ctx.fillStyle = '#fff4d0';
     ctx.beginPath();
-    ctx.ellipse(x, y, r * 0.9, r * 0.6, 0, 0, Math.PI * 2);
+    ctx.ellipse(c.x, c.y, r * 0.9, r * 0.55, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 }
@@ -613,24 +750,24 @@ export function drawShadowEnemy(kind: EnemyKind, frame: number, size: number): H
   const o = LOOK_OF[kind];
   const L = LOOKS[o.look];
   const boss = !!def.boss;
-  // 테두리 빛 때문에 가장자리가 잘리지 않게 92%로 줄여 가운데 둔다
-  const k = (size / 100) * 0.92;
+  // 먹선과 걸음 움직임이 가장자리에서 잘리지 않게 88%로 줄여 가운데 둔다
+  const k = (size / 100) * 0.88;
   ctx.translate(size / 2, (84 / 100) * size);
   ctx.scale(k, k);
   ctx.translate(-50, -88);
   if (boss) {
     // 보스: 뒤에 붉은 기운
     const rg = ctx.createRadialGradient(50, 52, 8, 50, 52, 56);
-    rg.addColorStop(0, 'rgba(255,70,70,0.32)');
+    rg.addColorStop(0, 'rgba(200,40,30,0.28)');
     rg.addColorStop(1, 'rgba(255,70,70,0)');
     ctx.fillStyle = rg;
     ctx.fillRect(-10, -10, 120, 120);
   }
-  drawShadowLook(ctx, L, o.rim ?? L.rim, o.eye ?? L.eye, frame % 4, boss);
+  drawShadowLook(ctx, L, o.look, o.rim ?? L.rim, o.eye ?? L.eye, frame % ENEMY_FRAMES, boss);
   return cv;
 }
 
 /** 이 적의 실루엣(첫 프레임 부위들, 100×100 상자·땅 y=88). 작전 지도 말에 새길 때 쓴다 */
 export function shadowLookPaths(kind: EnemyKind): Path2D[] {
-  return LOOKS[LOOK_OF[kind].look].parts.map((q) => framePath(q, 0));
+  return LOOKS[LOOK_OF[kind].look].parts.map((q) => q.p);
 }

@@ -10,6 +10,9 @@ import {
   soldierTitle,
   type Soldier,
   BRIDGE_SLOW,
+  BLOCK,
+  enemyAtk,
+  soldierMaxHp,
   shapeTiles,
   AIMED,
   AIM_MODES,
@@ -47,7 +50,7 @@ import {
   type TowerKind,
   type TowerLevel,
 } from '../config';
-import { key, parseMap, type ParsedMap, type Point } from './grid';
+import { DIRS, key, parseMap, type ParsedMap, type Point } from './grid';
 import { buildWave, type Spawn } from './waves';
 
 export type Phase = 'build' | 'wave' | 'won' | 'lost';
@@ -66,17 +69,36 @@ export interface Tower {
   aim?: AimMode;
   /** 이번 판에 실제로 깎은 적 체력(넘친 피해·북 버프 몫은 빼지 않는다, 독 포함) */
   dealt?: number;
+  /** 길막 체력(27차). 적에게 맞아 0이 되면 쓰러져 쉬러 간다 */
+  hp: number;
+  maxHp: number;
+}
+
+/** 쓰러져 쉬는 병사(27차): left초 뒤 같은 단계로 다시 세울 수 있다(골드 없이) */
+export interface Resting {
+  soldier: string;
+  kind: TowerKind;
+  level: number;
+  invested: number;
+  left: number;
 }
 
 export interface Enemy {
   id: number;
   kind: EnemyKind;
-  lane: number;
+  /** 나온 둥지 번호(map.nests의 순서) */
+  nest: number;
   hp: number;
   maxHp: number;
+  /** 지금까지 걸은 거리(타일) */
   dist: number;
   x: number; // 타일 단위 실수 좌표
   y: number;
+  /** 지금 향하는 칸(땅 위 적). 그 칸에 병사가 서 있으면 멈춰서 때린다 */
+  tx: number;
+  ty: number;
+  /** 지금 때리고 있는 병사 id(0이면 걷는 중) */
+  attacking: number;
   slowFactor: number;
   slowUntil: number;
   /** 강(다리)을 건너 젖어 있는 시각까지. 젖은 적은 서리에 더 느려진다 */
@@ -118,7 +140,8 @@ export type GameEvent =
   | { type: 'rain'; x: number; y: number; radius: number }
   | { type: 'breath'; frozen: { x: number; y: number }[] }
   | { type: 'kill'; x: number; y: number; gold: number; kind: EnemyKind }
-  | { type: 'leak'; amount: number; kind: EnemyKind };
+  | { type: 'leak'; amount: number; kind: EnemyKind }
+  | { type: 'fall'; x: number; y: number; name: string };
 
 export interface Result {
   ok: boolean;
@@ -137,23 +160,11 @@ export interface Leak {
   amount: number;
 }
 
-interface Lane {
-  /** 이 길이 시작하는 둥지 번호 */
-  nest: number;
-  pts: Point[]; // 둥지 중심 → 길 칸 중심들 → 야영지 중심
-  cum: number[];
-  length: number;
-}
-
 export class World {
   readonly chapter: Chapter;
   readonly map: ParsedMap;
-  /** 모든 길(갈림길이 있으면 갈래마다 하나). 적의 lane은 이 배열의 번호다 */
-  lanes: Lane[] = [];
   /** 지금 라운드의 사건(전투 중에만) */
   event: RoundEventKind | null = null;
-  /** 둥지마다 다음 적이 고를 갈림길 차례 */
-  private laneTurn: number[] = [];
   gold: number;
   campHp = CAMP_HP;
   round = 0; // 시작한 라운드 수
@@ -162,6 +173,8 @@ export class World {
   phase: Phase = 'build';
   time = 0;
   towers: Tower[] = [];
+  /** 쓰러져 쉬는 병사 */
+  resting: Resting[] = [];
   enemies: Enemy[] = [];
   projectiles: Projectile[] = [];
   /** 이번 챕터에 들고 온 병사 id(최대 DECK_SIZE). 병사마다 한 명씩만 세울 수 있다 */
@@ -186,6 +199,8 @@ export class World {
   private spawnQueue: Spawn[] = [];
   /** 지금 라운드의 마지막 적이 나오는 시각(world.time 기준) */
   private lastSpawnAt = 0;
+  /** 마지막으로 라운드를 시작한 때(연달아 부르기 막기) */
+  private lastStartAt = -Infinity;
   private nextId = 1;
 
   constructor(chapter: Chapter = CHAPTERS[0], rows: string[] = chapter.map, deck?: string[]) {
@@ -194,30 +209,117 @@ export class World {
     this.deck = deck ? World.validDeck(chapter, deck) : defaultDeck(chapter);
     this.map = parseMap(rows);
     this.pathKeys = new Set(this.map.pathTiles.map(key));
-    this.rebuildLanes();
+    this.trails = this.map.nests.map((_, i) => new Set((this.map.paths[i] ?? []).map(key)));
+    this.flows = [];
+    this.refreshFlow();
   }
 
-  /** 갈래마다 걷는 길을 만든다 */
-  private rebuildLanes(): void {
-    const { nests, camp, routes } = this.map;
-    this.lanes = routes.map((r) => {
-        const pts = [nests[r.nest], ...r.path, camp].map((p) => ({ x: p.x + 0.5, y: p.y + 0.5 }));
-        const cum = [0];
-        for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y));
-        return { nest: r.nest, pts, cum, length: cum[cum.length - 1] };
-      });
-    this.laneTurn = nests.map(() => 0);
+  // ---------- 열린 전장 길찾기(27차) ----------
+
+  /** 둥지마다, 칸마다 진지까지 가는 값(병사가 선 칸은 BLOCK.detour만큼 비싸다). 병사가 바뀔 때마다 다시 잰다 */
+  private flows: number[][];
+  /** 둥지마다 제 무리가 다니던 옛길 칸(맵에 그려진 길). 적은 제 옛길을 가장 좋아한다 */
+  private trails: Set<string>[];
+
+  /** 땅 위 적이 밟을 수 있는 칸: 나무·바위·낭떠러지·물(다리 빼고)·용암·샘은 못 지나간다 */
+  walkable(p: Point): boolean {
+    if (!this.inBounds(p)) return false;
+    const t = this.terrainAt(p);
+    if (t === 'tree' || t === 'rock' || t === 'void' || t === 'lava' || t === 'spring') return false;
+    if (t === 'water' && !this.isPath(p)) return false;
+    return true;
   }
 
-  /** 둥지에서 나오는 적이 탈 길(갈림길이 열려 있으면 번갈아 고른다) */
-  private pickLane(nest: number): number {
-    const mine = this.lanes.map((l, i) => (l.nest === nest ? i : -1)).filter((i) => i >= 0);
-    if (mine.length === 0) return 0;
-    const i = mine[this.laneTurn[nest] % mine.length];
-    this.laneTurn[nest]++;
-    return i;
+  private idx(p: Point): number {
+    return p.y * this.map.width + p.x;
   }
 
+  /** 진지까지의 값 다시 재기(다익스트라, 칸이 적어 단순하게) */
+  refreshFlow(): void {
+    this.flows = this.map.nests.map((_, i) => this.flowField(i));
+  }
+
+  private flowField(nest: number): number[] {
+    const { width: W, height: H, camp } = this.map;
+    const dist = new Array(W * H).fill(Infinity);
+    const done = new Array(W * H).fill(false);
+    const blocked = new Set(this.towers.map((t) => this.idx(t)));
+    const trail = this.trails[nest] ?? new Set<string>();
+    dist[this.idx(camp)] = 0;
+    for (;;) {
+      let best = -1;
+      for (let i = 0; i < dist.length; i++) if (!done[i] && dist[i] < Infinity && (best < 0 || dist[i] < dist[best])) best = i;
+      if (best < 0) break;
+      done[best] = true;
+      const bx = best % W;
+      const by = Math.floor(best / W);
+      // 이 칸(best)에 들어오는 이웃 n: n의 값 = n을 밟는 값 + best의 값
+      for (const d of DIRS) {
+        const n = { x: bx + d.x, y: by + d.y };
+        if (!this.walkable(n)) continue;
+        const ni = this.idx(n);
+        // 적은 제 무리의 옛길을 가장 좋아한다(1). 다른 무리의 흙길은 BLOCK.otherRoad, 길 밖 땅은 BLOCK.offRoad.
+        // 병사가 선 칸은 BLOCK.detour만큼 더 비싸다
+        const ground = trail.has(key(n)) ? 1 : this.offRoad(n) ? BLOCK.offRoad : BLOCK.otherRoad;
+        const enter = ground + (blocked.has(ni) ? BLOCK.detour : 0);
+        if (dist[best] + enter < dist[ni]) dist[ni] = dist[best] + enter;
+      }
+    }
+    return dist;
+  }
+
+  /** 흙길·진지·둥지가 아닌 땅(풀밭·언덕·늪 등): 적이 꺼리고 느리게 걷는다 */
+  offRoad(p: Point): boolean {
+    if (this.isPath(p)) return false;
+    const t = this.terrainAt(p);
+    return t !== 'camp' && t !== 'nest';
+  }
+
+  /** 그 둥지 무리에게 칸의 진지까지 값(못 가는 칸은 Infinity) */
+  flowAt(p: Point, nest = 0): number {
+    const f = this.flows[nest] ?? this.flows[0];
+    return this.inBounds(p) && f ? f[this.idx(p)] : Infinity;
+  }
+
+  /** 이 칸에서 다음에 밟을 칸(값이 가장 작은 이웃). 같은 값이면 지금 방향을 이어 간다 */
+  private nextTile(p: Point, nest: number, prefer?: Point): Point | null {
+    let best: Point | null = null;
+    let bv = this.flowAt(p, nest);
+    const dirs = prefer ? [prefer, ...DIRS.filter((d) => d.x !== prefer.x || d.y !== prefer.y)] : DIRS;
+    for (const d of dirs) {
+      const n = { x: p.x + d.x, y: p.y + d.y };
+      if (!this.walkable(n) && !(n.x === this.map.camp.x && n.y === this.map.camp.y)) continue;
+      const v = this.flowAt(n, nest);
+      if (v < bv) {
+        bv = v;
+        best = n;
+      }
+    }
+    return best;
+  }
+
+  /** 둥지에서 진지까지 적이 지금 갈 길(칸 순서). 화면의 예상 경로·봇이 쓴다 */
+  routeFrom(nest: number): Point[] {
+    const out: Point[] = [];
+    let cur: Point = { ...this.map.nests[nest] };
+    let dir: Point | undefined;
+    for (let k = 0; k < this.map.width * this.map.height; k++) {
+      const n = this.nextTile(cur, nest, dir);
+      if (!n) break;
+      dir = { x: n.x - cur.x, y: n.y - cur.y };
+      out.push(n);
+      cur = n;
+      if (n.x === this.map.camp.x && n.y === this.map.camp.y) break;
+    }
+    return out;
+  }
+
+  /** 모든 둥지의 지금 경로 칸(겹치지 않게) */
+  routeTiles(): Point[] {
+    const seen = new Map<string, Point>();
+    this.map.nests.forEach((_, i) => this.routeFrom(i).forEach((p) => seen.set(key(p), p)));
+    return [...seen.values()];
+  }
 
   // ---------- 조회 ----------
 
@@ -255,7 +357,10 @@ export class World {
 
   /** 적이 야영지까지 남은 거리(타일) */
   distanceLeft(e: Enemy): number {
-    return this.lanes[e.lane].length - e.dist;
+    const { camp } = this.map;
+    if (ENEMIES[e.kind].flying) return Math.hypot(camp.x + 0.5 - e.x, camp.y + 0.5 - e.y);
+    // 향하는 칸의 값 + 그 칸까지 남은 거리
+    return this.flowAt({ x: e.tx, y: e.ty }, e.nest) + Math.hypot(e.tx + 0.5 - e.x, e.ty + 0.5 - e.y);
   }
 
   /** 고를 수 있는 병사 중에서만, 겹치지 않게, DECK_SIZE까지 남긴다 */
@@ -282,9 +387,14 @@ export class World {
     return this.towers.some((t) => t.soldier === id);
   }
 
-  /** 덱에서 아직 세우지 않은 이 병과의 첫 병사 */
+  /** 쓰러져 쉬는 중이면 남은 초, 아니면 0 */
+  restLeft(id: string): number {
+    return this.resting.find((r) => r.soldier === id)?.left ?? 0;
+  }
+
+  /** 덱에서 지금 세울 수 있는 이 병과의 첫 병사(서 있거나 쉬는 병사 빼고) */
   readySoldier(kind: TowerKind): Soldier | undefined {
-    return this.deckSoldiers().find((x) => x.cls === kind && !this.deployed(x.id));
+    return this.deckSoldiers().find((x) => x.cls === kind && !this.deployed(x.id) && this.restLeft(x.id) <= 0);
   }
 
   /** 덱에 든 병과(카드 순서대로, 겹치지 않게). 봇·도감용 */
@@ -460,27 +570,26 @@ export class World {
   checkSoldier(id: string, p: Point): Result {
     if (!this.deck.includes(id)) return fail('덱에 없는 병사예요');
     if (this.deployed(id)) return fail('이미 배치한 병사예요');
-    return this.checkSpot(soldierById(id).cls, p);
+    const rest = this.restLeft(id);
+    if (rest > 0) return fail(`쓰러져 쉬는 중이에요(${Math.ceil(rest)}초 뒤 다시 나설 수 있어요)`);
+    // 쉬고 돌아온 병사는 골드 없이 같은 단계로 다시 선다
+    const back = this.resting.find((r) => r.soldier === id);
+    return this.checkSpot(soldierById(id).cls, p, back ? 0 : undefined);
   }
 
-  /** 자리·골드만 따진다 */
-  private checkSpot(kind: TowerKind, p: Point): Result {
+  /** 자리·골드만 따진다. 열린 전장(27차): 적이 지나갈 수 있는 칸이면 어디든 선다(진지·둥지·동굴·적이 있는 칸 빼고) */
+  private checkSpot(kind: TowerKind, p: Point, cost = TOWERS[kind].levels[0].cost): Result {
     if (this.phase === 'won' || this.phase === 'lost') return fail('게임이 끝났어요');
     if (!this.inBounds(p)) return fail('맵 밖이에요');
-    if (kind === 'vine') {
-      // 덫꾼만 길 위에 선다(동굴 안은 안 됨)
-      if (!this.isPath(p)) return fail('덫꾼은 길 위에만 세울 수 있어요');
-      if (this.terrainAt(p) === 'tunnel') return fail('동굴 안에는 세울 수 없어요');
-      if (this.towerAt(p)) return fail('이미 병사가 있어요');
-      if (this.gold < TOWERS[kind].levels[0].cost) return fail('골드가 부족해요');
-      return OK;
-    }
-    if (this.isPath(p)) return fail('길 위에는 세울 수 없어요');
     const t = this.terrainAt(p);
-    if (t === 'water') return fail('물 위에는 세울 수 없어요');
-    if (t !== 'grass' && t !== 'flower' && t !== 'hill' && t !== 'crystal' && t !== 'pedestal') return fail('여기에는 세울 수 없어요');
+    if (t === 'camp') return fail('진지 위에는 세울 수 없어요');
+    if (t === 'nest') return fail('둥지 위에는 세울 수 없어요');
+    if (t === 'tunnel') return fail('동굴 안에는 세울 수 없어요');
+    if (t === 'water' && this.isPath(p)) return fail('다리 위에는 세울 수 없어요');
+    if (!this.walkable(p)) return fail(t === 'water' ? '물 위에는 세울 수 없어요' : '여기에는 세울 수 없어요');
     if (this.towerAt(p)) return fail('이미 병사가 있어요');
-    if (this.gold < TOWERS[kind].levels[0].cost) return fail('골드가 부족해요');
+    if (this.enemies.some((e) => !ENEMIES[e.kind].flying && Math.floor(e.x) === p.x && Math.floor(e.y) === p.y)) return fail('적이 있는 칸에는 세울 수 없어요');
+    if (this.gold < cost) return fail('골드가 부족해요');
     return OK;
   }
 
@@ -499,15 +608,38 @@ export class World {
   placeSoldier(id: string, p: Point): Result {
     const c = this.checkSoldier(id, p);
     if (!c.ok) return c;
+    const back = this.resting.findIndex((r) => r.soldier === id);
+    if (back >= 0) {
+      // 쉬고 돌아온 병사: 같은 단계, 골드 없이, 체력 가득
+      const r = this.resting.splice(back, 1)[0];
+      return this.addTower(id, r.kind, p, r.level, 0, r.invested);
+    }
     return this.addTower(id, soldierById(id).cls, p);
   }
 
-  private addTower(soldier: string, kind: TowerKind, p: Point): Result {
-    const cost = TOWERS[kind].levels[0].cost;
+  private addTower(soldier: string, kind: TowerKind, p: Point, level = 1, cost = TOWERS[kind].levels[0].cost, invested = cost): Result {
     this.gold -= cost;
-    this.towers.push({ id: this.nextId++, soldier, kind, x: p.x, y: p.y, level: 1, cooldown: 0, invested: cost });
+    const hp = soldierMaxHp(kind, level);
+    this.towers.push({ id: this.nextId++, soldier, kind, x: p.x, y: p.y, level, cooldown: 0, invested, hp, maxHp: hp });
     this.record.peakTowers = Math.max(this.record.peakTowers, this.towers.length);
+    this.refreshFlow();
     return OK;
+  }
+
+  /** 병사가 쓰러진다: 맵에서 내려가 BLOCK.rest초 쉰다(시험장 병사는 그냥 사라진다) */
+  private fall(t: Tower): void {
+    this.towers = this.towers.filter((x) => x !== t);
+    if (t.soldier) this.resting.push({ soldier: t.soldier, kind: t.kind, level: t.level, invested: t.invested, left: BLOCK.rest });
+    const name = this.unitName(t);
+    this.events.push({ type: 'fall', x: t.x + 0.5, y: t.y + 0.5, name });
+    this.emit(`${name}${josaIGa(name)} 쓰러졌다! ${BLOCK.rest}초 쉬면 다시 나설 수 있다`);
+    for (const e of this.enemies) if (e.attacking === t.id) e.attacking = 0;
+    this.refreshFlow();
+  }
+
+  /** 쉬는 시간 흐르기(정비 중에도 흐른다) */
+  private tickRest(dt: number): void {
+    for (const r of this.resting) r.left = Math.max(0, r.left - dt);
   }
 
   // ---------- 공격 범위 모양(23차) ----------
@@ -537,6 +669,10 @@ export class World {
     this.gold -= cost;
     t.invested += cost;
     t.level++;
+    // 강화하면 늘어난 만큼 체력도 찬다
+    const maxHp = soldierMaxHp(t.kind, t.level);
+    t.hp += maxHp - t.maxHp;
+    t.maxHp = maxHp;
     if (hero) {
       this.record.heroes++;
       const name = this.unitName(t);
@@ -552,6 +688,7 @@ export class World {
     this.gold += Math.floor(this.towers[i].invested * SELL_RATE);
     this.towers.splice(i, 1);
     this.record.sold++;
+    this.refreshFlow();
     return OK;
   }
 
@@ -630,14 +767,16 @@ export class World {
   /** 다음 라운드를 지금 부를 수 있는지: 정비 중이거나, 전투 중 이번 라운드 마지막 적이 callWindow초 안에 나올 때 */
   canCallNext(): boolean {
     if (!this.endless && this.round >= this.finalRound) return false;
+    if (this.time - this.lastStartAt < NEXT_ROUND.callCooldown) return false; // 연달아 부르기 막기
     if (this.phase === 'build') return true;
     return this.phase === 'wave' && this.lastSpawnAt - this.time <= NEXT_ROUND.callWindow;
   }
 
-  /** 전투 중 미리 부르기가 열리기까지 남은 초(이미 열렸거나 정비 중이면 0) */
+  /** 미리 부르기가 열리기까지 남은 초(라운드 시작 직후 대기, 전투 중이면 마지막 적 20초 전까지. 열렸으면 0) */
   callOpensIn(): number {
-    if (this.phase !== 'wave') return 0;
-    return Math.max(0, this.lastSpawnAt - this.time - NEXT_ROUND.callWindow);
+    const cool = Math.max(0, NEXT_ROUND.callCooldown - (this.time - this.lastStartAt));
+    if (this.phase !== 'wave') return cool;
+    return Math.max(cool, this.lastSpawnAt - this.time - NEXT_ROUND.callWindow);
   }
 
   /** 지금 다음 라운드를 부르면 받는 골드(1라운드 전·저절로 시작은 0) */
@@ -665,6 +804,7 @@ export class World {
     this.round++;
     this.phase = 'wave';
     this.nextIn = null;
+    this.lastStartAt = this.time;
     const wave = buildWave(this.chapter, this.round, this.map.nests.length).map((s) => ({ ...s, at: s.at + this.time }));
     this.spawnQueue = [...this.spawnQueue, ...wave].sort((a, b) => a.at - b.at);
     this.lastSpawnAt = Math.max(this.time, ...wave.map((s) => s.at));
@@ -674,6 +814,7 @@ export class World {
   }
 
   step(dt: number): void {
+    if (this.phase === 'build' || this.phase === 'wave') this.tickRest(dt);
     if (this.phase === 'build') {
       // 라운드를 막고 나면 autoDelay초 뒤 저절로 다음 라운드
       if (this.nextIn !== null) {
@@ -691,7 +832,8 @@ export class World {
 
     while (this.spawnQueue.length && this.spawnQueue[0].at <= this.time) {
       const s = this.spawnQueue.shift()!;
-      this.spawnEnemy(s.kind, this.pickLane(s.lane), 0, undefined, s.elite);
+      const nest = this.map.nests[Math.min(s.lane, this.map.nests.length - 1)];
+      this.spawnEnemy(s.kind, Math.min(s.lane, this.map.nests.length - 1), { x: nest.x + 0.5, y: nest.y + 0.5 }, undefined, s.elite);
     }
 
     this.moveEnemies(dt);
@@ -723,31 +865,41 @@ export class World {
     this.events.push({ type: 'message', text });
   }
 
-  private posAt(lane: number, d: number): Point {
-    const { cum, pts } = this.lanes[lane];
-    for (let i = 1; i < cum.length; i++) {
-      if (cum[i] >= d) {
-        const t = (d - cum[i - 1]) / (cum[i] - cum[i - 1] || 1);
-        const a = pts[i - 1];
-        const b = pts[i];
-        return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-      }
-    }
-    return { ...pts[pts.length - 1] };
-  }
-
   /** 이번 라운드 일반 적의 체력 배율 */
   private roundScale(): number {
     const w = this.chapter.wave;
     return w.hpScale * (1 + w.hpGrowth * (this.round - 1));
   }
 
-  private spawnEnemy(kind: EnemyKind, lane: number, dist = 0, scaleOverride?: number, elite = false): void {
+  /** 적을 내보낸다. at이 숫자면 둥지에서 지금 경로를 따라 그만큼 걸어간 자리(테스트·분열용) */
+  private spawnEnemy(kind: EnemyKind, nest: number, at: { x: number; y: number } | number, scaleOverride?: number, elite = false): void {
     const def = ENEMIES[kind];
     const scale = scaleOverride ?? (def.boss ? 1 : this.roundScale());
     const hp = Math.round(def.hp * scale * (elite ? ELITE_HP : 1));
-    const p = this.posAt(lane, dist);
-    this.enemies.push({ id: this.nextId++, kind, lane, hp, maxHp: hp, dist, x: p.x, y: p.y, slowFactor: 1, slowUntil: 0, wetUntil: 0, poisonDps: 0, poisonUntil: 0, poisonBy: 0, elite, armorBonus: this.event === 'armored' && !def.boss ? ARMORED_BONUS : 0, scale });
+    let p: { x: number; y: number };
+    let tile: Point;
+    let dist = 0;
+    if (typeof at === 'number') {
+      // 숫자 자리: 둥지에서 옛길(맵에 그려진 흙길)을 따라 그만큼 간 자리(테스트에서 위치를 정확히 잡기 위해)
+      const n0 = this.map.nests[nest];
+      const pts = [n0, ...this.map.paths[nest], this.map.camp];
+      dist = at;
+      let i = 1;
+      let left = at;
+      while (i < pts.length - 1 && left >= 1) {
+        left -= 1;
+        i++;
+      }
+      const a = pts[i - 1];
+      const b = pts[Math.min(i, pts.length - 1)];
+      const f = Math.min(1, left);
+      p = { x: a.x + 0.5 + (b.x - a.x) * f, y: a.y + 0.5 + (b.y - a.y) * f };
+      tile = { x: b.x, y: b.y };
+    } else {
+      p = at;
+      tile = { x: Math.floor(at.x), y: Math.floor(at.y) };
+    }
+    this.enemies.push({ id: this.nextId++, kind, nest, hp, maxHp: hp, dist, x: p.x, y: p.y, tx: tile.x, ty: tile.y, attacking: 0, slowFactor: 1, slowUntil: 0, wetUntil: 0, poisonDps: 0, poisonUntil: 0, poisonBy: 0, elite, armorBonus: this.event === 'armored' && !def.boss ? ARMORED_BONUS : 0, scale });
     if (def.boss) {
       this.emit(`${def.name}이(가) 나타났다!`);
       if (def.lore) this.emit(def.lore);
@@ -758,8 +910,9 @@ export class World {
     let f = e.slowUntil > this.time ? e.slowFactor : 1;
     if (this.event === 'rush' && !ENEMIES[e.kind].boss) f *= RUSH_SPEED;
     const tile = { x: Math.floor(e.x), y: Math.floor(e.y) };
-    if (this.inBounds(tile) && this.isPath(tile)) {
+    if (this.inBounds(tile) && !ENEMIES[e.kind].flying) {
       const t = this.terrainAt(tile);
+      if (this.offRoad(tile)) f *= BLOCK.offRoadSlow;
       if (t === 'swamp') f *= SWAMP_SLOW;
       else if (t === 'ice') f *= ICE_FAST;
       else if (t === 'water' && !ENEMIES[e.kind].flying) {
@@ -770,34 +923,83 @@ export class World {
     return f;
   }
 
+  /** 적 걷기(27차 열린 전장): 땅 위 적은 칸에서 칸으로, 진지까지 값이 가장 작은 이웃 칸을 고른다.
+   *  가려는 칸에 병사가 서 있으면 멈춰서 때린다. 날개 달린 적은 모든 것을 넘어 진지로 곧장 난다 */
   private moveEnemies(dt: number): void {
     const survivors: Enemy[] = [];
+    const { camp } = this.map;
     for (const e of this.enemies) {
-      e.dist += ENEMIES[e.kind].speed * this.speedFactor(e) * dt;
+      const def = ENEMIES[e.kind];
+      let step = def.speed * this.speedFactor(e) * dt;
+      let leaked = false;
+      if (def.flying) {
+        const dx = camp.x + 0.5 - e.x;
+        const dy = camp.y + 0.5 - e.y;
+        const d = Math.hypot(dx, dy);
+        if (d <= step) leaked = true;
+        else {
+          e.x += (dx / d) * step;
+          e.y += (dy / d) * step;
+          e.dist += step;
+        }
+      } else {
+        e.attacking = 0;
+        for (let guard = 0; step > 1e-6 && guard < 8; guard++) {
+          const blocker = this.towerAt({ x: e.tx, y: e.ty });
+          if (blocker) {
+            // 길을 막은 병사를 때린다(얼면 못 때린다)
+            e.attacking = blocker.id;
+            if (e.slowFactor > 0 || e.slowUntil <= this.time) blocker.hp -= enemyAtk(e.kind) * dt;
+            break;
+          }
+          const cx = e.tx + 0.5;
+          const cy = e.ty + 0.5;
+          const d = Math.hypot(cx - e.x, cy - e.y);
+          if (d > step) {
+            e.x += ((cx - e.x) / d) * step;
+            e.y += ((cy - e.y) / d) * step;
+            e.dist += step;
+            break;
+          }
+          // 칸 가운데 도착
+          e.x = cx;
+          e.y = cy;
+          e.dist += d;
+          step -= d;
+          if (e.tx === camp.x && e.ty === camp.y) {
+            leaked = true;
+            break;
+          }
+          const here = { x: e.tx, y: e.ty };
+          const n = this.nextTile(here, e.nest);
+          if (!n) break;
+          e.tx = n.x;
+          e.ty = n.y;
+        }
+      }
       // 불탄 길: 방어와 상관없이 화상 피해
       const tile = { x: Math.floor(e.x), y: Math.floor(e.y) };
-      if (this.inBounds(tile) && this.isPath(tile) && this.terrainAt(tile) === 'scorch') e.hp -= SCORCH_DPS * dt;
+      if (this.inBounds(tile) && this.terrainAt(tile) === 'scorch' && !def.flying) e.hp -= SCORCH_DPS * dt;
       // 독: 방어와 상관없이 초마다 깎인다
       if (e.poisonUntil > this.time) this.wound(e, e.poisonDps * dt, e.poisonBy);
       // 치유 오라: 주변 적(자신 포함)의 체력을 채운다
-      const aura = ENEMIES[e.kind].healAura;
+      const aura = def.healAura;
       if (aura && e.hp > 0)
         for (const o of this.enemies)
           if (o.hp > 0 && Math.hypot(o.x - e.x, o.y - e.y) <= aura.radius) o.hp = Math.min(o.maxHp, o.hp + o.maxHp * aura.perSec * dt);
-      if (e.dist >= this.lanes[e.lane].length) {
-        const leak = ENEMIES[e.kind].leak;
+      if (leaked) {
+        const leak = def.leak;
         this.campHp = Math.max(0, this.campHp - leak);
         this.events.push({ type: 'leak', amount: leak, kind: e.kind });
         if (!this.record.leakedRounds.includes(this.round)) this.record.leakedRounds.push(this.round);
-        this.record.leaks.push({ kind: e.kind, nest: this.lanes[e.lane].nest, amount: leak });
+        this.record.leaks.push({ kind: e.kind, nest: e.nest, amount: leak });
         continue;
       }
-      const p = this.posAt(e.lane, e.dist);
-      e.x = p.x;
-      e.y = p.y;
       survivors.push(e);
     }
     this.enemies = survivors;
+    // 체력이 다한 병사는 쓰러진다
+    for (const t of [...this.towers]) if (t.hp <= 0) this.fall(t);
     if (this.campHp <= 0) {
       this.phase = 'lost';
       this.emit('진지가 무너졌다…');
@@ -943,7 +1145,12 @@ export class World {
       if (def.split) {
         // 쓰러진 자리에서 나뉜다(보스가 낳은 적은 이번 라운드 일반 적 체력)
         const childScale = def.boss ? this.roundScale() : e.scale;
-        for (let k = 0; k < def.split.count; k++) this.spawnEnemy(def.split.kind, e.lane, Math.max(0, e.dist - 0.25 * k), childScale);
+        for (let k = 0; k < def.split.count; k++) {
+          this.spawnEnemy(def.split.kind, e.nest, { x: e.x + (k - (def.split.count - 1) / 2) * 0.15, y: e.y }, childScale);
+          const c = this.enemies[this.enemies.length - 1];
+          c.tx = e.tx;
+          c.ty = e.ty;
+        }
       }
       this.events.push({ type: 'kill', x: e.x, y: e.y, gold, kind: e.kind });
       if (ENEMIES[e.kind].boss) this.emit(`${ENEMIES[e.kind].name}을(를) 물리쳤다!`);
@@ -954,6 +1161,8 @@ export class World {
   private endRound(): void {
     this.projectiles = [];
     this.event = null;
+    // 라운드를 막으면 서 있는 병사의 체력이 다시 찬다
+    for (const t of this.towers) t.hp = t.maxHp;
     if (!this.endless && this.round >= this.finalRound) {
       this.phase = 'won';
       return;

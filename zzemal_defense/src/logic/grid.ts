@@ -15,7 +15,7 @@ export interface ParsedMap {
   camp: Point;
   /** 둥지. 맵 문자열에서 위→아래, 왼→오른 순서 */
   nests: Point[];
-  /** 둥지마다 적이 걷는 가장 짧은 길. 둥지 다음 칸부터 야영지 옆 칸까지 순서대로 */
+  /** 둥지마다 옛길(흙길)로 진지 옆까지 가는 가장 짧은 길(없으면 빈 배열). 27차부터 적은 이 길에 묶이지 않는다 */
   paths: Point[][];
   /** 갈림길까지 포함한 모든 길(둥지 번호와 칸 순서). 갈림길이 없으면 paths와 같다 */
   routes: { nest: number; path: Point[] }[];
@@ -115,8 +115,9 @@ export function parseMap(rows: string[]): ParsedMap {
   const used = new Set<string>();
   const routes: { nest: number; path: Point[] }[] = [];
   const paths = nests.map((nest, ni) => {
+    // 27차 열린 전장: 흙길(옛길)은 그림·지형일 뿐이라 둥지에서 진지까지 이어지지 않아도 된다
     const main = shortest(nest, new Set());
-    if (!main) throw new Error(`둥지 (${nest.x},${nest.y})에서 야영지까지 길이 이어지지 않는다`);
+    if (!main) return [];
     // 갈림길: 가장 짧은 길의 칸을 하나씩 막아 보며 다른 길을 찾는다(조금 더 길어도 된다)
     const mine: Point[][] = [main];
     const sig = (p: Point[]) => p.map(key).join('|');
@@ -131,7 +132,6 @@ export function parseMap(rows: string[]): ParsedMap {
     }
     return main;
   });
-  if (used.size !== pathSet.size) throw new Error('둥지에서 야영지로 가는 길에 쓰이지 않는 길 칸이 있다');
 
   return { width, height, terrain, camp: campP, nests, paths, routes, pathTiles };
 }

@@ -115,14 +115,14 @@ export class UiKit {
     this.hits.push({ x, y, w, h, fn });
   }
 
-  /** 둥근 판(진한 바깥선 → 금빛 테두리 → 바탕, 위쪽은 살짝 밝게). 2026-12-13 카툰 그림에 맞춰 둥글게 */
+  /** 판(먹선 → 바랜 청동 테두리 → 바탕). 2026-12-13 잉크 고딕: 모서리를 거의 각지게 */
   frame(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, fill: number = UI.panel, border: number = UI.bronze): void {
-    const r = Math.min(16, h / 4, w / 4);
+    const r = Math.min(5, h / 4, w / 4);
     const ir = Math.max(2, r - 3);
     g.fillStyle(UI.frameDark, 1).fillRoundedRect(x, y, w, h, r);
     g.fillStyle(border, 1).fillRoundedRect(x + 2, y + 2, w - 4, h - 4, r - 1);
     g.fillStyle(fill, 1).fillRoundedRect(x + 5, y + 5, w - 10, h - 10, ir);
-    g.fillStyle(0xffffff, 0.05).fillRoundedRect(x + 5, y + 5, w - 10, Math.min(28, h / 3), { tl: ir, tr: ir, bl: 0, br: 0 });
+    g.fillStyle(0xffffff, 0.03).fillRoundedRect(x + 5, y + 5, w - 10, Math.min(28, h / 3), { tl: ir, tr: ir, bl: 0, br: 0 });
   }
 
   button(
@@ -137,13 +137,13 @@ export class UiKit {
   ): void {
     const state = opt.state ?? 'normal';
     const fill = state === 'danger' ? UI.blood : state === 'on' ? UI.panel2 : state === 'off' ? UI.inset : UI.panel;
-    const border = state === 'danger' ? UI.bloodLight : state === 'on' ? UI.bronzeLight : state === 'off' ? 0x4a4060 : UI.bronze;
-    const r = Math.min(12, h / 2);
+    const border = state === 'danger' ? UI.bloodLight : state === 'on' ? UI.bronzeLight : state === 'off' ? 0x3a3028 : UI.bronze;
+    const r = Math.min(4, h / 2);
     const ir = Math.max(2, r - 3);
     g.fillStyle(UI.frameDark, 1).fillRoundedRect(x, y + 2, w, h, r);
     g.fillStyle(border, 1).fillRoundedRect(x, y, w, h - 1, r);
     g.fillStyle(fill, 1).fillRoundedRect(x + 3, y + 3, w - 6, h - 7, ir);
-    g.fillStyle(0xffffff, state === 'off' ? 0 : 0.1).fillRoundedRect(x + 3, y + 3, w - 6, (h - 7) / 2, { tl: ir, tr: ir, bl: 0, br: 0 });
+    g.fillStyle(0xffffff, state === 'off' ? 0 : 0.05).fillRoundedRect(x + 3, y + 3, w - 6, (h - 7) / 2, { tl: ir, tr: ir, bl: 0, br: 0 });
     this.label(x + w / 2, y + h / 2, text, { size: opt.size ?? 11, color: state === 'off' ? UI.faint : UI.bone, ox: 0.5, oy: 0.5, depth: opt.depth ?? 3, align: 'center' });
     if (fn && state !== 'off') this.hit(x, y, w, h, fn);
   }

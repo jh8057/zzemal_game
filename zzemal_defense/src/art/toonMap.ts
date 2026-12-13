@@ -6,7 +6,7 @@ import { mapPalette, skyBands, type MapPalette } from '../pixel/mapArt';
 import { TOON_TILE, tone } from './toon';
 
 const T = TOON_TILE;
-const LINE = '#3d2a3e';
+const LINE = '#120c0a';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -378,6 +378,7 @@ export function renderToonMap(w: World, theme = 'forest'): HTMLCanvasElement {
     fillStroke(ctx, flag, '#e8506a', 3);
   }
 
+  inkWash(ctx, W * T, H * T);
   return cv;
 }
 
@@ -426,4 +427,48 @@ function drawTree(ctx: Ctx, cx: number, by: number, theme: string, r0: number): 
     ctx.fillStyle = theme === 'meadow' ? '#ff8fb8' : '#e84a4a';
     for (const [dx, dy] of [[-20, -48], [16, -62], [4, -84]]) ctx.fill(ell(cx + dx * s, by + dy * s, 4, 4));
   }
+}
+
+/** 잉크 고딕 마감(그림 방향 8차): 색을 빼고 낡은 종이빛을 곱하고, 먹 빗금과 얼룩, 가장자리 어둡게.
+ *  카툰 맵 그림을 그대로 두고 한 번에 같은 분위기로 바꾼다(10챕터 테마 공통) */
+function inkWash(ctx: Ctx, w: number, h: number): void {
+  ctx.save();
+  // 채도 낮추기
+  ctx.globalCompositeOperation = 'saturation';
+  ctx.globalAlpha = 0.55;
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, w, h);
+  // 낡은 종이빛
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#d8c4a0';
+  ctx.fillRect(0, 0, w, h);
+  // 먹 빗금(아주 옅게, 전체 결)
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.strokeStyle = 'rgba(20,12,8,0.07)';
+  ctx.lineWidth = 1.5;
+  for (let k = -h; k < w; k += 9) {
+    ctx.beginPath();
+    ctx.moveTo(k, 0);
+    ctx.lineTo(k + h * 0.6, h);
+    ctx.stroke();
+  }
+  // 먹 얼룩
+  for (let i = 0; i < 40; i++) {
+    const x = rnd(i, 91) * w;
+    const y = rnd(i, 92) * h;
+    const r = 30 + rnd(i, 93) * 90;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(30,18,10,0.1)');
+    g.addColorStop(1, 'rgba(30,18,10,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  // 가장자리 어둡게
+  const v = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.72);
+  v.addColorStop(0, 'rgba(0,0,0,0)');
+  v.addColorStop(1, 'rgba(10,6,4,0.55)');
+  ctx.fillStyle = v;
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
 }

@@ -74,14 +74,14 @@ function coverage(bot: BotKind, w: World, weight: Map<string, number>, kind: Tow
   const shape = w.shapeOfTower({ kind, level, x: p.x, y: p.y });
   if (shape) {
     let s = 0;
-    for (const q of shape) if (w.isPath(q) && w.terrainAt(q) !== 'tunnel') s += weight.get(key(q)) ?? 1;
+    for (const q of shape) if (weight.has(key(q)) && w.terrainAt(q) !== 'tunnel') s += weight.get(key(q)) ?? 1;
     return s;
   }
   // 단순 봇은 언덕·받침돌 사거리 보너스를 모르고 기본 사거리로 판단한다
   const r = bot === 'naive' ? TOWERS[kind].levels[level - 1].range : w.rangeAt(kind, level, p);
   const min = TOWERS[kind].levels[level - 1].minRange ?? 0;
   let s = 0;
-  for (const t of w.map.pathTiles) {
+  for (const t of w.routeTiles()) {
     if (w.terrainAt(t) === 'tunnel') continue; // 동굴 안은 못 맞힌다
     const d = Math.hypot(t.x - p.x, t.y - p.y);
     if (d <= r && d >= min) s += weight.get(key(t)) ?? 1;
@@ -111,9 +111,9 @@ function smartWeight(w: World, base: Map<string, number>): Map<string, number> {
   const next = w.round + 1;
   // 다음 보스(중간 보스를 넘기면 최종 보스)가 지나는 길
   const boss = w.chapter.bosses.find((b) => b.round >= next);
-  const bossTiles = new Set(boss ? w.map.routes.filter((r) => r.nest === boss.lane).flatMap((r) => r.path.map(key)) : []);
+  const bossTiles = new Set(boss ? w.routeFrom(Math.min(boss.lane, w.map.nests.length - 1)).map(key) : []);
   const out = new Map<string, number>();
-  for (const p of w.map.pathTiles) {
+  for (const p of w.routeTiles()) {
     const t = w.terrainAt(p);
     let v = (base.get(key(p)) ?? 1) * (t === 'swamp' ? 1 / SWAMP_SLOW : t === 'ice' ? 1 / ICE_FAST : t === 'water' ? 1 / BRIDGE_SLOW : 1);
     if (bossTiles.has(key(p))) v *= 3;
@@ -122,10 +122,21 @@ function smartWeight(w: World, base: Map<string, number>): Map<string, number> {
   return out;
 }
 
-function buildPhase(bot: BotKind, w: World, baseWeight: Map<string, number>): void {
+/** 27차 열린 전장: 지금 적이 올 길(둥지마다)의 칸 가치. 여러 둥지 길이 겹치는 칸은 더 값지다 */
+export function routeWeight(w: World): Map<string, number> {
+  const weight = new Map<string, number>();
+  w.map.nests.forEach((_, i) => {
+    for (const p of w.routeFrom(i)) weight.set(key(p), (weight.get(key(p)) ?? 0) + 1);
+  });
+  return weight;
+}
+
+function buildPhase(bot: BotKind, w: World, _base: Map<string, number>): void {
   const th = threats(w.chapter, w.round + 1);
-  const weight = bot === 'smart' ? smartWeight(w, baseWeight) : baseWeight;
   for (let guard = 0; guard < 40; guard++) {
+    // 병사를 세울 때마다 적의 길이 바뀌므로 매번 다시 잰다
+    const baseWeight = routeWeight(w);
+    const weight = bot === 'smart' ? smartWeight(w, baseWeight) : baseWeight;
     const kinds = w.chapterTowers().filter((k) => w.towerUnlocked(k) && (bot !== 'arrow' || k === 'arrow'));
     const counts: Record<string, number> = {};
     w.towers.forEach((t) => (counts[t.kind] = (counts[t.kind] ?? 0) + 1));
@@ -135,7 +146,10 @@ function buildPhase(bot: BotKind, w: World, baseWeight: Map<string, number>): vo
     };
     for (const kind of kinds) {
       const cost = TOWERS[kind].levels[0].cost;
-      if (w.gold < cost) continue;
+      // 쉬고 돌아온 병사는 골드 없이 선다
+      const ready = w.readySoldier(kind);
+      const free = !!ready && w.resting.some((r) => r.soldier === ready.id);
+      if (!free && w.gold < cost) continue;
       let spot: Point | null = null;
       let cov = 0;
       for (let y = 0; y < w.map.height; y++)
@@ -150,7 +164,7 @@ function buildPhase(bot: BotKind, w: World, baseWeight: Map<string, number>): vo
         }
       if (spot) {
         const s = spot;
-        consider((kind === 'drum' ? cov : cov * power(bot, kind, 1, th)) / cost, () => w.placeTower(kind, s));
+        consider((kind === 'drum' ? cov : cov * power(bot, kind, 1, th)) / (free ? 1 : cost), () => w.placeTower(kind, s));
       }
     }
     for (const t of w.towers) {
@@ -201,8 +215,7 @@ export function play(ch: Chapter, bot: BotKind, deck: string[] = botDeck(ch, bot
   const log: string[] = [];
   const boss: string[] = [];
   // 여러 둥지의 길이 겹치는 칸은 그만큼 가치가 크다
-  const weight = new Map<string, number>();
-  for (const { path } of w.map.routes) for (const p of path) weight.set(key(p), (weight.get(key(p)) ?? 0) + 1);
+  const weight = routeWeight(w);
   while (w.phase === 'build') {
     buildPhase(bot, w, weight);
     w.startRound();
@@ -214,6 +227,8 @@ export function play(ch: Chapter, bot: BotKind, deck: string[] = botDeck(ch, bot
       const before = new Set(w.enemies.map((e) => e.id));
       w.step(1 / 30);
       t += 1 / 30;
+      // 27차: 쓰러졌다 다 쉰 병사는 전투 중에도 곧바로 다시 세운다(1초마다 확인)
+      if (Math.round(t * 30) % 30 === 0 && w.resting.some((r) => r.left <= 0)) buildPhase(bot, w, weight);
       for (const e of w.enemies) if (ENEMIES[e.kind].boss) bossHp.set(e.id, `${e.kind} ${Math.round((100 * e.hp) / e.maxHp)}%`);
       const now = new Set(w.enemies.map((e) => e.id));
       for (const id of before) if (!now.has(id) && bossHp.has(id)) {

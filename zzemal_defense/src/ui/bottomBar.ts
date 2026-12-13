@@ -51,9 +51,12 @@ export function drawBottomBar(ui: UiKit, g: Phaser.GameObjects.Graphics, h: Bott
   const cy = y0 + 8;
   const cards: CardRect[] = [];
   deck.forEach((sd, i) => {
-    const placed = w.deployed(sd.id);
+    const rest = w.restLeft(sd.id);
+    const back = w.resting.some((r) => r.soldier === sd.id);
+    // 서 있거나 쉬는 중이면 흐리게
+    const placed = w.deployed(sd.id) || rest > 0;
     const active = h.activeSoldier === sd.id;
-    const cost = TOWERS[sd.cls].levels[0].cost;
+    const cost = back ? 0 : TOWERS[sd.cls].levels[0].cost;
     const afford = w.gold >= cost;
     g.fillStyle(UI.frameDark, 1).fillRoundedRect(x, cy, cw, ch, 12);
     g.fillStyle(placed ? UI.inset : active ? UI.panel2 : UI.panel, 1).fillRoundedRect(x + 3, cy + 3, cw - 6, ch - 6, 10);
@@ -63,7 +66,9 @@ export function drawBottomBar(ui: UiKit, g: Phaser.GameObjects.Graphics, h: Bott
     const key = h.soldierKey(sd.id, sd.cls, 1);
     ui.icon(x + cw / 2, cy + 50, key, { scale: h.fitScale(key, 52, 1), ox: 0.5, oy: 1, alpha: placed ? 0.4 : afford ? 1 : 0.6 });
     ui.label(x + cw / 2, cy + 48, sd.name, { ox: 0.5, color: placed ? UI.faint : UI.bone });
-    if (placed) ui.label(x + cw / 2, cy + 70, '배치됨', { ox: 0.5, oy: 0.5, color: UI.faint });
+    if (rest > 0) ui.label(x + cw / 2, cy + 70, `휴식 ${Math.ceil(rest)}초`, { ox: 0.5, oy: 0.5, color: UI.red });
+    else if (placed) ui.label(x + cw / 2, cy + 70, '배치됨', { ox: 0.5, oy: 0.5, color: UI.faint });
+    else if (back) ui.label(x + cw / 2, cy + 70, '다시 출전', { ox: 0.5, oy: 0.5, color: UI.goldText });
     else {
       ui.icon(x + cw / 2 - 14, cy + 70, 'icon-coin', { scale: 0.6 });
       ui.label(x + cw / 2 - 4, cy + 70, `${cost}`, { oy: 0.5, color: afford ? UI.goldText : UI.red });

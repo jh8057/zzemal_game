@@ -125,11 +125,12 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
     projectileSpeed: 0,
     slowDuration: 0.6,
     levels: [
-      { cost: 60, damage: 7, range: 0.7, cooldown: 0.4, splash: 0, slow: 0.6 },
-      { cost: 50, damage: 12, range: 0.7, cooldown: 0.4, splash: 0, slow: 0.5 },
-      { cost: 90, damage: 18, range: 1.2, cooldown: 0.4, splash: 0, slow: 0.45 },
+      // 27차 길막: 막아선 적은 한 칸 앞에 멈추므로 사거리를 한 칸 넘게(가시로 앞을 막는 병사)
+      { cost: 60, damage: 7, range: 1.2, cooldown: 0.4, splash: 0, slow: 0.6 },
+      { cost: 50, damage: 12, range: 1.3, cooldown: 0.4, splash: 0, slow: 0.5 },
+      { cost: 90, damage: 18, range: 1.5, cooldown: 0.4, splash: 0, slow: 0.45 },
     ],
-    hero: { name: '영웅 덫꾼', level: { cost: 180, damage: 30, range: 1.6, cooldown: 0.35, splash: 0, slow: 0.35 } },
+    hero: { name: '영웅 덫꾼', level: { cost: 180, damage: 30, range: 1.8, cooldown: 0.35, splash: 0, slow: 0.35 } },
   },
   // 투석 타워: 아주 멀리 넓게 맞히지만 가까운 적은 못 맞힌다
   catapult: {
@@ -165,6 +166,40 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
     hero: { name: '영웅 독술사', level: { cost: 230, damage: 0, range: 2.8, cooldown: 1.2, splash: 0, dot: 40, dotTime: 3.5 } },
   },
 };
+// ---------- 길막(2026-12-13 컨셉 방향 27차, 사용자 확정: 길 없는 열린 전장 · 적에게 맞아 체력이 깎임 · 쓰러지면 쉬었다가 다시 배치) ----------
+// 적은 정해진 길 없이 진지까지 가장 싼 길로 온다. 흙길(옛길)을 좋아하고 길 밖 땅은 비싸게 여기며 느리게 걷는다.
+// 병사가 선 칸은 '돌아가는 값'이 붙어, 돌아갈 길이 짧으면 돌아가고 길이 막혔거나 너무 멀면 병사를 때려 뚫는다.
+// 아래 수치는 모두 AI 가안이다.
+export const BLOCK = {
+  /** 병사가 선 칸을 지나는 값(칸 수). 이보다 짧게 돌아갈 수 있으면 돌아간다 */
+  detour: 10,
+  /** 다른 둥지 무리의 흙길을 밟는 값(제 무리 옛길 1) */
+  otherRoad: 2,
+  /** 흙길 밖 땅(풀밭·언덕·늪 등)을 밟는 값 */
+  offRoad: 6,
+  /** 흙길 밖에서 걷는 빠르기 배율 */
+  offRoadSlow: 0.75,
+  /** 쓰러진 병사가 다시 나설 수 있을 때까지 쉬는 초 */
+  rest: 12,
+  /** 병과별 기본 체력(단계마다 levelHp배) */
+  hp: { arrow: 120, frost: 110, oven: 120, drum: 160, vine: 240, catapult: 150, storm: 100, poison: 110 } as Record<TowerKind, number>,
+  /** 1~3단계·영웅 체력 배율 */
+  levelHp: [1, 1.4, 1.8, 2.6],
+  /** 적이 병사를 때리는 초당 피해 = base + 진지 피해(leak) × perLeak */
+  atkBase: 4,
+  atkPerLeak: 3,
+};
+
+/** 적이 길을 막은 병사를 때리는 초당 피해 */
+export function enemyAtk(kind: EnemyKind): number {
+  return BLOCK.atkBase + ENEMIES[kind].leak * BLOCK.atkPerLeak;
+}
+
+/** 병사 최대 체력 */
+export function soldierMaxHp(kind: TowerKind, level: number): number {
+  return Math.round(BLOCK.hp[kind] * BLOCK.levelHp[Math.min(level, BLOCK.levelHp.length) - 1]);
+}
+
 export const MAX_LEVEL = 3;
 /** 영웅 단계(4단계) */
 export const HERO_LEVEL = 4;
@@ -361,7 +396,9 @@ export function defaultDeck(ch: Chapter): string[] {
 // 라운드를 막으면 autoDelay초 뒤에 다음 라운드가 저절로 시작한다. 그 전에 부르면 남은 초만큼 골드를 더 준다.
 // 이번 라운드의 마지막 적이 callWindow초 안에 나올 때부터는 전투 중에도 다음 라운드를 미리 부를 수 있다(이때는 최대 보너스).
 // 1라운드는 저절로 시작하지 않는다(덱을 고르고 병사를 세울 시간). 20초는 사용자 제시, 보너스 수치는 AI 가안.
-export const NEXT_ROUND = { autoDelay: 20, callWindow: 20, goldPerSec: 2 };
+/** 다음 라운드: 저절로 시작까지(초), 전투 중 미리 부르기가 열리는 때(마지막 적 나오기 전 초), 아낀 1초당 골드,
+ *  라운드를 시작한 뒤 다시 부를 수 있을 때까지(초, 2026-12-13 사용자 피드백: 미리 시작 연타 막기) */
+export const NEXT_ROUND = { autoDelay: 20, callWindow: 20, goldPerSec: 2, callCooldown: 10 };
 
 // ---------- 이야기 ----------
 // 전제(AI 가안, 보관함 03-Projects/인디 디펜스 게임/스토리 설계안.md):

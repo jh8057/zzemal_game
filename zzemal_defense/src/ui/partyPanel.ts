@@ -38,8 +38,17 @@ export function drawPartyPanel(ui: UiKit, g: Phaser.GameObjects.Graphics, h: Par
     ui.icon(10 + box / 2, y + box - 2, key, { scale: h.fitScale(h.soldierKey(sd.id, sd.cls, 1), box + 6, 1), ox: 0.5, oy: 1 });
     const tx = 10 + box + 6;
     ui.label(tx, y + 3, `${sd.name} · ${CLASS_NAME[sd.cls]}`, { color: UI.bone });
-    const st = t ? (t.level >= HERO_LEVEL ? '영웅' : '★'.repeat(t.level)) : `대기 · ${TOWERS[sd.cls].levels[0].cost}G`;
-    ui.label(tx, y + (box >= 40 ? 21 : 17), st, { color: t ? UI.goldText : UI.dim });
+    const rest = w.restLeft(sd.id);
+    const back = w.resting.find((r) => r.soldier === sd.id);
+    // 쓰러져 쉬는 병사: 남은 초, 다 쉬었으면 골드 없이 다시 나설 수 있다
+    const st = t
+      ? `${t.level >= HERO_LEVEL ? '영웅' : '★'.repeat(t.level)} · 체력 ${Math.ceil(Math.max(0, t.hp))}`
+      : rest > 0
+        ? `쓰러짐 · ${Math.ceil(rest)}초 휴식`
+        : back
+          ? '다시 출전 가능(무료)'
+          : `대기 · ${TOWERS[sd.cls].levels[0].cost}G`;
+    ui.label(tx, y + (box >= 40 ? 21 : 17), st, { color: rest > 0 ? UI.red : t || back ? UI.goldText : UI.dim });
     ui.hit(10, y, MAP_X - 20, box, () => h.onPick(sd.id));
   });
 

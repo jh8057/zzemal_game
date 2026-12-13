@@ -10,9 +10,15 @@ describe('샌 적 기록', () => {
     w.phase = 'wave';
     const spawn = (w as unknown as { spawnEnemy: (k: string, l: number, d: number) => void }).spawnEnemy.bind(w);
     spawn('turtle', 0, 0);
-    w.enemies[0].dist = w.lanes[0].length - 0.01;
+    // 진지 바로 앞에 세운다
+    const e = w.enemies[0];
+    const { camp } = w.map;
+    e.x = camp.x + 0.5 + 0.01;
+    e.y = camp.y + 0.5;
+    e.tx = camp.x;
+    e.ty = camp.y;
     w.step(1 / 10);
-    expect(w.record.leaks).toEqual([{ kind: 'turtle', nest: w.lanes[0].nest, amount: 2 }]);
+    expect(w.record.leaks).toEqual([{ kind: 'turtle', nest: 0, amount: 2 }]);
   });
 });
 

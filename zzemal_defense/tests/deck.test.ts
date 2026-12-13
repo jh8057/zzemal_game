@@ -110,8 +110,15 @@ describe('다음 라운드: 자동 시작과 미리 부르기', () => {
     const w = new World(CH1);
     w.campHp = 999;
     w.startRound();
-    // 1챕터 1라운드는 9마리 × 1.2초 간격이라 마지막 적이 9.6초 → 처음부터 창이 열려 있다
+    // 1챕터 1라운드는 마지막 적이 9.6초라 창은 열려 있지만, 라운드를 막 시작했으니 callCooldown초 동안은 못 부른다(연타 막기)
+    expect(w.canCallNext()).toBe(false);
+    expect(w.callOpensIn()).toBeCloseTo(NEXT_ROUND.callCooldown);
+    for (let t = 0; t < NEXT_ROUND.callCooldown; t += 0.5) w.step(0.5);
     expect(w.canCallNext()).toBe(true);
+    expect(w.callNextRound().ok).toBe(true);
+    // 부르자마자 다시 부를 수 없다
+    expect(w.canCallNext()).toBe(false);
+    expect(w.callNextRound().ok).toBe(false);
     // 적이 오래 나오는 라운드라면 처음에는 닫혀 있다
     const long = new World({ ...CH1, wave: { ...CH1.wave, baseCount: 40, firstInterval: 1.2 } });
     long.startRound();

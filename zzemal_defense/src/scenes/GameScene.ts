@@ -56,6 +56,7 @@ import { ENEMY_COLOR, ENEMY_MOTION } from '../pixel/sprites';
 import { TOON_ICONS, TOON_PREFIX, buildToonSprites } from '../art/toon';
 import { renderToonMap } from '../art/toonMap';
 import { WAR_SPOTS, drawWarMap, drawWarToken } from '../art/warMap';
+import { ENEMY_FRAMES } from '../art/shadowArmy';
 import { UiKit, type ButtonOpt, type IconOpt, type LabelOpt } from '../ui/kit';
 import { drawBottomBar, type CardRect } from '../ui/bottomBar';
 import { drawPartyPanel } from '../ui/partyPanel';
@@ -89,6 +90,8 @@ type Tone = 'info' | 'warn' | 'good';
 /** 작전 지도 크기와 말 테 색(지금 챕터 금색, 깬 챕터 파랑, 남은 챕터 빨강) */
 const WAR_MAP_W = 940;
 const WAR_MAP_H = 430;
+/** 화면에서 깡충 뛰는 덩어리 적 */
+const BLOB_KINDS = new Set<EnemyKind>(['jelly', 'jellet', 'jellyking']);
 const WAR_RINGS = { now: '#e0b040', won: '#2f6fb3', foe: '#b8382c' } as const;
 
 export class GameScene extends Phaser.Scene {
@@ -595,7 +598,7 @@ export class GameScene extends Phaser.Scene {
     for (const ev of w.events) {
       switch (ev.type) {
         case 'message': {
-          const tone: Tone = ev.text.includes('합류') || ev.text.includes('달려왔다') || ev.text.includes(': "') || ev.text.includes('물리쳤다') || ev.text.includes('막아 냈다') ? 'good' : ev.text.includes('나타났다') || ev.text.includes('무너졌다') ? 'warn' : 'info';
+          const tone: Tone = ev.text.includes('쓰러졌다') ? 'warn' : ev.text.includes('합류') || ev.text.includes('달려왔다') || ev.text.includes(': "') || ev.text.includes('물리쳤다') || ev.text.includes('막아 냈다') ? 'good' : ev.text.includes('나타났다') || ev.text.includes('무너졌다') ? 'warn' : 'info';
           this.pushMessage(ev.text.replace('🤝 ', ''), tone);
           break;
         }
@@ -638,6 +641,21 @@ export class GameScene extends Phaser.Scene {
           this.sfx.play('leak');
           this.cameras.main.shake(140, 0.005);
           break;
+        case 'fall': {
+          // 병사가 쓰러짐: 먼지가 일고 쓰러졌다는 글자
+          const bits = Array.from({ length: 10 }, (_, k) => {
+            const a = (k / 10) * Math.PI * 2;
+            return { vx: Math.cos(a) * 70, vy: Math.sin(a) * 40 - 30, size: 4 };
+          });
+          this.effects.push({ kind: 'poof', x: ev.x, y: ev.y, radius: 0, life: 0.6, max: 0.6, bits, color: 0xbcae96 });
+          const t = this.add
+            .text(MAP_X + ev.x * TILE, TOP + ev.y * TILE - 20, '쓰러짐!', { ...pf(11), color: UI.red, stroke: '#000000', strokeThickness: 3 })
+            .setOrigin(0.5)
+            .setDepth(4);
+          this.floaters.push({ text: t, life: 1.2 });
+          this.sfx.play('leak');
+          break;
+        }
       }
     }
     w.events = [];
@@ -673,13 +691,13 @@ export class GameScene extends Phaser.Scene {
     this.intro?.sprite.destroy();
     this.intro = null;
     const w = this.world;
-    const path = w.map.paths[0];
-    if (!path?.length) {
+    const path = w.routeFrom(0);
+    if (!path.length) {
       this.banner = banner;
       return;
     }
-    // 야영지 앞 마지막 여섯 칸 + 야영지
-    const tiles = [...path.slice(-6), w.map.camp];
+    // 진지 앞 마지막 여섯 칸 + 진지(지금 적이 올 길을 따라)
+    const tiles = path.slice(-7);
     const route = tiles.map((p) => ({ x: MAP_X + (p.x + 0.5) * TILE, y: TOP + (p.y + 0.8) * TILE }));
     const sprite = this.add.image(route[0].x, route[0].y, `${this.prefix}-herald-${this.world.chapter.id}-0`).setOrigin(0.5, 1).setScale(this.pxScale).setDepth(1.9);
     this.intro = { route, start: this.time.now, sprite, banner };
@@ -851,22 +869,31 @@ export class GameScene extends Phaser.Scene {
       const age = (now - s.born) / 250;
       {
         const motion = ENEMY_MOTION[e.kind] ?? { fps: 6, style: 'plod' };
+        // 걸음 한 바퀴 = 예전 4프레임 시간. 그림이 8프레임으로 걷고 내려앉으므로 화면 흔들기는 덩어리 깡충·공중 둥실만 남긴다
         const phase = ((now / 1000) * motion.fps * slow * this.speed + e.id * 0.37) % 4;
-        const frame = Math.floor(phase);
-        // 성격별 움직임: 깡충(포물선) · 종종(잔떨림) · 느릿(좌우 흔들) · 쿵쿵(내려찍기) · 둥실(사인)
+        const frame = Math.floor(phase * (ENEMY_FRAMES / 4)) % ENEMY_FRAMES;
         const t = phase / 4;
         let dy = 0;
-        let dx = 0;
-        // 움직임 크기(화면 픽셀). 부드러운 그림이라 사인 곡선으로 이어 준다
-        const MU = 3;
-        const wave = Math.sin(t * Math.PI * 2);
-        if (motion.style === 'hop') dy = -Math.abs(Math.sin(t * Math.PI * 2)) * 4 * MU;
-        else if (motion.style === 'scurry') dy = -Math.abs(Math.sin(t * Math.PI * 4)) * MU;
-        else if (motion.style === 'plod') dx = wave * MU * 0.7;
-        else if (motion.style === 'stomp') dy = -Math.abs(Math.sin(t * Math.PI * 4)) * MU;
-        else dy = wave * 2 * MU;
-        const sx = MAP_X + e.x * TILE + (s.flip ? -dx : dx);
-        const sy = TOP + e.y * TILE + dy;
+        const dx = 0;
+        if (BLOB_KINDS.has(e.kind)) dy = -Math.abs(Math.sin(t * Math.PI * 2)) * 9;
+        else if (motion.style === 'float') dy = Math.sin(t * Math.PI * 2) * 4;
+        let lx = 0;
+        let ly = 0;
+        if (e.attacking) {
+          // 병사를 때릴 때: 앞으로 찌르듯 들썩인다
+          const tw = w.towers.find((t) => t.id === e.attacking);
+          if (tw) {
+            const ax = tw.x + 0.5 - e.x;
+            const ay = tw.y + 0.5 - e.y;
+            const al = Math.hypot(ax, ay) || 1;
+            const hitT = Math.max(0, Math.sin((now / 1000) * 9 + e.id));
+            lx = (ax / al) * hitT * 10;
+            ly = (ay / al) * hitT * 10;
+            s.flip = ax < 0;
+          }
+        }
+        const sx = MAP_X + e.x * TILE + (s.flip ? -dx : dx) + lx;
+        const sy = TOP + e.y * TILE + dy + ly;
         s.img
           .setTexture(this.enemyKey(e.kind, frame))
           .setFlipX(s.flip)
@@ -962,6 +989,18 @@ export class GameScene extends Phaser.Scene {
       g.fillRect(bx + 3, by + 3, fill, 3);
     }
 
+    // 길막 병사 체력(27차): 맞고 있으면 머리 위에 막대(낮으면 붉게)
+    for (const t of w.towers) {
+      if (t.hp >= t.maxHp) continue;
+      const bw = 40;
+      const bx = t.x * TILE + TILE / 2 - bw / 2;
+      const by = TOP + t.y * TILE - 6;
+      const ratio = Math.max(0, t.hp / t.maxHp);
+      g.fillStyle(0x0b0807, 1).fillRect(bx, by, bw, 8);
+      g.fillStyle(0x3a2a20, 1).fillRect(bx + 2, by + 2, bw - 4, 4);
+      g.fillStyle(ratio > 0.5 ? 0xe8c070 : ratio > 0.25 ? 0xe09040 : 0xd04030, 1).fillRect(bx + 2, by + 2, (bw - 4) * ratio, 4);
+    }
+
     for (const p of w.projectiles) {
       // 픽셀 투사체: 3픽셀 격자에 맞춘 사각형
       const px = Math.round((p.x * TILE) / 3) * 3;
@@ -988,18 +1027,19 @@ export class GameScene extends Phaser.Scene {
       return fl.life > 0;
     });
 
-    // 갈림길이 있는 맵: 전투 전에는 적이 갈 두 갈래를 점선으로 보여 준다
-    if (w.phase === 'build' && w.map.routes.length > w.map.nests.length) {
-      const dash = (this.time.now / 120) % 1;
-      for (const l of w.lanes)
-        for (let i = 1; i < l.pts.length; i++)
-          for (let k = 0; k < 2; k++) {
-            const f = (k + dash) / 2;
-            const x = (l.pts[i - 1].x + (l.pts[i].x - l.pts[i - 1].x) * f) * TILE;
-            const y = TOP + (l.pts[i - 1].y + (l.pts[i].y - l.pts[i - 1].y) * f) * TILE;
-            g.fillStyle(0x2a1e2e, 0.6).fillCircle(x, y, 5);
-            g.fillStyle(0xffe07a, 0.6).fillCircle(x, y, 3.5);
-          }
+    // 열린 전장(27차): 둥지마다 적이 지금 올 길을 흐르는 점선으로 보여 준다. 병사를 세우면 바로 바뀐다
+    {
+      const flowT = (this.time.now / 600) % 1;
+      w.map.nests.forEach((n, ni) => {
+        const pts = [n, ...w.routeFrom(ni)].map((p) => ({ x: (p.x + 0.5) * TILE, y: TOP + (p.y + 0.5) * TILE }));
+        for (let i = 1; i < pts.length; i++) {
+          const f = flowT;
+          const x = pts[i - 1].x + (pts[i].x - pts[i - 1].x) * f;
+          const y = pts[i - 1].y + (pts[i].y - pts[i - 1].y) * f;
+          g.fillStyle(0x0b0807, w.phase === 'build' ? 0.55 : 0.3).fillCircle(x, y, 4.5);
+          g.fillStyle(0xd8a050, w.phase === 'build' ? 0.75 : 0.35).fillCircle(x, y, 3);
+        }
+      });
     }
 
     // 타워 모드: 지을 수 있는 칸을 옅게 표시
@@ -1061,9 +1101,9 @@ export class GameScene extends Phaser.Scene {
 
   /** 칸 모양 범위를 칸마다 칠한다(길 칸은 더 진하게: 실제로 적이 지나가는 곳) */
   private drawShape(g: Phaser.GameObjects.Graphics, tiles: { x: number; y: number }[], color: number, alpha: number): void {
-    const w = this.world;
+    const route = new Set(this.world.routeTiles().map((p) => `${p.x},${p.y}`));
     for (const q of tiles) {
-      const onPath = w.isPath(q);
+      const onPath = route.has(`${q.x},${q.y}`);
       g.fillStyle(color, alpha * (onPath ? 1.6 : 0.7)).fillRect(q.x * TILE + 2, TOP + q.y * TILE + 2, TILE - 4, TILE - 4);
       g.lineStyle(1, color, Math.min(1, alpha * 3)).strokeRect(q.x * TILE + 2, TOP + q.y * TILE + 2, TILE - 4, TILE - 4);
     }
@@ -1148,7 +1188,7 @@ export class GameScene extends Phaser.Scene {
     this.label(x0 + 14, TOP + 14, fighting ? `${r}라운드 전투 중` : `다음: ${r}라운드`, { size: 14, color: UI.goldText });
     if (fighting) this.label(x0 + 14, TOP + 36, `남은 적 ${w.enemies.length}`, { color: UI.red });
 
-    const wave = buildWave(w.chapter, r, w.lanes.length);
+    const wave = buildWave(w.chapter, r, w.map.nests.length);
     const counts = new Map<EnemyKind, number>();
     for (const s of wave) counts.set(s.kind, (counts.get(s.kind) ?? 0) + 1);
     let y = TOP + 62;
@@ -1169,7 +1209,7 @@ export class GameScene extends Phaser.Scene {
       const def = ENEMIES[kind];
       // 그림자 군단은 어두워서 밝은 칸 위에 보인다(보스는 붉은 칸)
       g.fillStyle(UI.frameDark, 1).fillRoundedRect(x0 + 12, y, 30, 30, 6);
-      g.fillStyle(def.boss ? 0xe8a090 : 0xd8cfe6, 1).fillRoundedRect(x0 + 13, y + 1, 28, 28, 5);
+      g.fillStyle(def.boss ? 0xc08a70 : 0xcfc0a0, 1).fillRoundedRect(x0 + 13, y + 1, 28, 28, 5);
       const ek = this.enemyKey(kind, 0);
       if (this.textures.exists(ek)) this.icon(x0 + 27, y + 15, ek, { scale: this.fitScale(ek, 30, 1) });
       else this.icon(x0 + 27, y + 15, 'icon-skull', { scale: 0.85, tint: def.boss ? 0xff8a7a : 0xcfc4ad });
@@ -1458,7 +1498,7 @@ export class GameScene extends Phaser.Scene {
     const py = HEIGHT / 2 - ph / 2;
     this.frame(g, px, py, pw, ph, UI.panel, UI.bronzeLight);
     this.label(px + pw / 2, py + 30, `${w.chapter.title} — 출전할 병사 고르기`, { size: 22, ox: 0.5, oy: 0.5, color: UI.goldText, depth: 11 });
-    this.label(px + pw / 2, py + 62, `병사는 이 챕터에서 한 명씩만 배치할 수 있어요. 최대 ${DECK_SIZE}명을 데려갑니다.`, { ox: 0.5, oy: 0.5, color: UI.dim, depth: 11 });
+    this.label(px + pw / 2, py + 62, `병사는 길을 막고 버팁니다. 쓰러지면 잠시 쉬었다가 다시 설 수 있어요. 최대 ${DECK_SIZE}명을 데려갑니다.`, { ox: 0.5, oy: 0.5, color: UI.dim, depth: 11 });
     this.label(px + pw / 2, py + 84, `고른 병사 ${pick.length} / ${DECK_SIZE}`, { size: 14, ox: 0.5, oy: 0.5, color: pick.length ? UI.bone : UI.red, depth: 11 });
     const gx = px + pw / 2 - (cols * (cell + gap) - gap) / 2;
     roster.forEach((sd, i) => {
@@ -1572,7 +1612,7 @@ export class GameScene extends Phaser.Scene {
     this.button(g, px + 378, py + 18, 120, 30, '병사', () => this.openCodex('tower'), { state: enemyTab ? 'normal' : 'on', depth: 11 });
     this.button(g, px + pw - 150, py + 18, 120, 30, '메뉴로 (Esc)', () => (this.codex = null), { depth: 11 });
     g.fillStyle(UI.bronze, 1).fillRect(px + 20, py + 60, pw - 40, 1);
-    const frame = Math.floor(this.time.now / 220) % 4;
+    const frame = Math.floor(this.time.now / 110) % ENEMY_FRAMES;
     const style = this.prefix;
 
     if (enemyTab) {
@@ -1589,7 +1629,7 @@ export class GameScene extends Phaser.Scene {
         const sel = i === this.codexSel;
         // 그림자 군단은 어두워서 밝은 칸 위에 둔다(보스는 붉은 칸)
         g.fillStyle(UI.frameDark, 1).fillRoundedRect(cx, cy, cell, cell, 8);
-        g.fillStyle(sel ? 0xf1e7ff : def.boss ? 0xe8a090 : 0xcfc5de, 1).fillRoundedRect(cx + 2, cy + 2, cell - 4, cell - 4, 7);
+        g.fillStyle(sel ? 0xe8dcc0 : def.boss ? 0xc08a70 : 0xc4b494, 1).fillRoundedRect(cx + 2, cy + 2, cell - 4, cell - 4, 7);
         if (sel) g.lineStyle(3, UI.gold, 1).strokeRoundedRect(cx - 1, cy - 1, cell + 2, cell + 2, 9);
         const key = `${style}-${e.kind}-${sel ? frame : 0}`;
         this.icon(cx + cell / 2, cy + cell / 2 + 4, key, { scale: this.fitScale(key, cell - 14, 2), depth: 11 });
@@ -1604,7 +1644,7 @@ export class GameScene extends Phaser.Scene {
       const dx = px + 420;
       const dy = py + 80;
       g.fillStyle(UI.frameDark, 1).fillRoundedRect(dx, dy, 170, 170, 12);
-      g.fillStyle(def.boss ? 0xe8a090 : 0xd8cfe6, 1).fillRoundedRect(dx + 3, dy + 3, 164, 164, 10);
+      g.fillStyle(def.boss ? 0xc08a70 : 0xcfc0a0, 1).fillRoundedRect(dx + 3, dy + 3, 164, 164, 10);
       const big = `${style}-${sel.kind}-${frame}`;
       this.icon(dx + 85, dy + 92, big, { scale: this.fitScale(big, 140, 5), depth: 11 });
       const tx = dx + 190;

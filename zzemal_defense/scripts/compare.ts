@@ -14,10 +14,13 @@ for (const kind of Object.keys(TOWERS) as TowerKind[]) {
   // 길이 가장 많이 지나는 빈 칸(사거리 2.5 기준)에 하나 짓는다
   let best: { x: number; y: number } | null = null;
   let bestN = -1;
+  // 27차 열린 전장: 병사가 없을 때 적이 오는 길을 기준으로, 그 길 옆(길 위는 덩굴만)에 짓는다
+  const route = w.routeTiles();
+  const onRoute = (q: { x: number; y: number }) => route.some((r) => r.x === q.x && r.y === q.y);
   for (let y = 0; y < w.map.height; y++)
     for (let x = 0; x < w.map.width; x++) {
-      const n = w.map.pathTiles.filter((p) => Math.hypot(p.x - x, p.y - y) <= 2.5).length;
-      if (n > bestN && (kind === 'vine' ? w.isPath({ x, y }) : !w.isPath({ x, y })) && w.placeTower(kind, { x, y }).ok) {
+      const n = route.filter((p) => Math.hypot(p.x - x, p.y - y) <= 2.5).length;
+      if (n > bestN && (kind === 'vine' ? onRoute({ x, y }) : !onRoute({ x, y })) && w.placeTower(kind, { x, y }).ok) {
         if (best) w.sellTower(w.towers[0].id);
         best = { x, y };
         bestN = n;

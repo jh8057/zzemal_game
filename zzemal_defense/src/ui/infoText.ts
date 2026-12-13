@@ -90,7 +90,7 @@ export function terrainInfo(w: World, h: Point): string {
     if (ht === 'tunnel') return '동굴: 안을 지나는 적은 공격할 수 없다.';
     if (ht === 'ice') return `얼음길: 지나는 적이 ${Math.round((ICE_FAST - 1) * 100)}% 빨라진다.`;
     if (ht === 'water') return `다리: 좁아서 적이 ${Math.round((1 - BRIDGE_SLOW) * 100)}% 느려진다. 건넌 적은 ${WET_SECONDS}초 동안 젖어, 서리술사에게 더 꽁꽁 언다.`;
-    return '길: 적이 다니는 길이다.';
+    return '옛길: 적도 병사도 지나갈 수 있는 흙길이다.';
   }
   if (ht === 'camp') return '진지: 우리가 지키는 곳.';
   if (ht === 'nest') return '둥지: 적이 나오는 곳.';
@@ -125,21 +125,25 @@ export function placementHints(w: World, kind: TowerKind, p: Point, soldier = ''
   for (const d of w.towers)
     if (d.kind === 'drum' && Math.hypot(d.x - p.x, d.y - p.y) <= w.towerRange(d)) buff = Math.max(buff, w.stats(d).buff ?? 0);
   if (buff > 0) out.push(`고수 피해 +${Math.round(buff * 100)}%`);
-  if (kind !== 'vine') out.push(`길 ${pathTilesInReach(w, kind, p, soldier)}칸에 닿음`);
+  out.push(`적 길 ${pathTilesInReach(w, kind, p, soldier)}칸에 닿음`);
+  // 열린 전장(27차): 지금 적이 오는 길 위에 서면 길을 막는다
+  if (w.routeTiles().some((q) => q.x === p.x && q.y === p.y)) out.push('길을 막음');
   return out;
 }
 
-/** 이 칸의 1단계 kind 타워가 닿는 길 칸 수(칸 모양 범위면 그 모양, 아니면 칸 가운데가 사거리 안·최소 사거리 밖) */
+/** 이 칸의 1단계 kind 타워가 닿는, 지금 적이 오는 길 칸 수(칸 모양 범위면 그 모양, 아니면 칸 가운데가 사거리 안·최소 사거리 밖) */
 export function pathTilesInReach(w: World, kind: TowerKind, p: Point, soldier = ''): number {
+  const route = new Set(w.routeTiles().map((q) => `${q.x},${q.y}`));
+  const onRoute = (q: Point) => route.has(`${q.x},${q.y}`);
   const shape = w.shapeOfTower({ kind, level: 1, x: p.x, y: p.y });
-  if (shape) return shape.filter((q) => w.inBounds(q) && w.isPath(q)).length;
+  if (shape) return shape.filter((q) => w.inBounds(q) && onRoute(q)).length;
   const range = w.rangeAt(kind, 1, p, soldier);
   const minR = TOWERS[kind].levels[0].minRange ?? 0;
   let n = 0;
   for (let y = 0; y < ROWS; y++)
     for (let x = 0; x < COLS; x++) {
       const d = Math.hypot(x - p.x, y - p.y);
-      if (d <= range && d >= minR && w.isPath({ x, y })) n++;
+      if (d <= range && d >= minR && onRoute({ x, y })) n++;
     }
   return n;
 }

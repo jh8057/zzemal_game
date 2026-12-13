@@ -21,7 +21,7 @@ describe('배치 미리보기 힌트', () => {
     expect(hints[0]).toContain('언덕');
     const n = pathTilesInReach(w, 'arrow', hill);
     expect(n).toBeGreaterThan(0);
-    expect(hints).toContain(`길 ${n}칸에 닿음`);
+    expect(hints).toContain(`적 길 ${n}칸에 닿음`);
   });
 
   it('길에서 먼 칸은 닿는 길이 더 적다', () => {
