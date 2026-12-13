@@ -195,6 +195,7 @@ func _perform(skill_id: String) -> void:
 		var timing := ""
 		if timed:
 			timing = await _timing(skill_id, targets)
+			targets = state.targets_after_timing(actor, skill_id, targets, focus, timing)
 		else:
 			var windup := float(s.get("windup_ms", 300))
 			EventBus.action_started.emit(actor, skill_id, targets, windup, {})

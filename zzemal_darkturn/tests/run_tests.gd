@@ -336,6 +336,8 @@ func test_combo() -> void:
 	check(int(r1[0]["combo"]) == 1 and g1.max_hp - g1.hp == roundi(13 * 0.8 - 2), "1타 0.8배 (실제 %d)" % (g1.max_hp - g1.hp))
 	st.resolve(hero, "slash", [g1], {}, TimingRing.GOOD)
 	check(st.targets_for(hero, "slash", g1).size() == 2, "3타 마무리: 적 전부(전체 베기)")
+	var all: Array = st.targets_for(hero, "slash", g1)
+	check(st.targets_after_timing(hero, "slash", all, g1, TimingRing.MISS) == [g1] and st.targets_after_timing(hero, "slash", all, g1, TimingRing.GOOD).size() == 2, "마무리를 빗나가면 전체 베기 없이 고른 적만")
 	var r3: Array = st.resolve(hero, "slash", st.targets_for(hero, "slash", g1), {}, TimingRing.GOOD)
 	check(r3[0].get("finisher", false) and g2.hp < g2.max_hp, "마무리 타 결과·두 번째 적도 맞음")
 	st.begin_turn(hero)

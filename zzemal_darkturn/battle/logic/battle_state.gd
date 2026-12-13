@@ -175,6 +175,14 @@ func targets_for(actor, skill_id: String, focus = null) -> Array:
 	return out
 
 
+## 평타 마무리(전체 베기)를 빗나가면 마무리가 없으므로 고른 적 한 명만 친다.
+func targets_after_timing(actor, skill_id: String, targets: Array, focus, timing: String) -> Array:
+	var s := skill(skill_id)
+	if timing != TimingRing.MISS or targets.size() <= 1 or not Combo.next_is_finisher(self, s) or s.get("aoe", false):
+		return targets
+	return [focus if focus != null and focus in targets else targets[0]]
+
+
 ## 스킬 실행. crits: {unit: true} 치명타 대상. timing: 타이밍 판정(아군 타격, "" = 판정 없음).
 ## 반환: [{unit, amount, kind, crit}]  kind = damage/dodge/reflect/taunt/barrier/guard/evade/haste/summon
 func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}, timing: String = "") -> Array:

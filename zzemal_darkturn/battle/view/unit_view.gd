@@ -19,6 +19,7 @@ var _speed := WALK_SPEED
 var _moving := 0.0
 var _lean := 0.0
 var _shown_status: Array = []
+var _lunge_tw: Tween       # 다가가기·돌아오기 트윈(연타 중 겹치지 않게 하나만 둔다)
 const STATUS_TEXT := {"staggered": ["비틀거림", Color(1, 0.85, 0.35)], "rooted": ["속박", Color(0.6, 0.8, 1)],
 	"barrier": ["방벽", Color(0.6, 0.85, 1)], "marked": ["표식", Color(1, 0.6, 0.3)]}
 
@@ -143,8 +144,10 @@ func _lunge(skill_id: String, targets: Array, seconds: float) -> void:
 	var d: Vector2 = targets[0].pos - unit.pos
 	var reach := maxf(0.0, d.length() - 1.5 * (unit.scale + targets[0].scale) * 0.5 - 0.4)
 	var to := Vector3(d.x, 0, d.y).normalized() * reach
-	var tw := create_tween()
-	tw.tween_property(_model, "position", to, minf(seconds * 0.6, 0.3)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if _lunge_tw:
+		_lunge_tw.kill()
+	_lunge_tw = create_tween()
+	_lunge_tw.tween_property(_model, "position", to, minf(seconds * 0.6, 0.3)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func _on_resolved(actor, _skill_id: String, results: Array) -> void:
@@ -153,9 +156,11 @@ func _on_resolved(actor, _skill_id: String, results: Array) -> void:
 	_glow.light_energy = 0.0
 	_lean = 0.0
 	if _model.position.length() > 0.05:
-		var back := create_tween()
-		back.tween_interval(0.18)
-		back.tween_property(_model, "position", Vector3.ZERO, 0.22).set_trans(Tween.TRANS_SINE)
+		if _lunge_tw:
+			_lunge_tw.kill()
+		_lunge_tw = create_tween()
+		_lunge_tw.tween_interval(0.18)
+		_lunge_tw.tween_property(_model, "position", Vector3.ZERO, 0.22).set_trans(Tween.TRANS_SINE)
 	if results.any(func(r): return r["kind"] == "damage"):
 		var tw := create_tween()
 		tw.tween_property(_body, "position:z", -0.6, 0.07).set_trans(Tween.TRANS_BACK)
