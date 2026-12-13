@@ -467,6 +467,32 @@ func test_run() -> void:
 	check(Rewards.encounter_key("battle", 5) == "normal_2", "깊은 층 일반전")
 	var choices := Rewards.roll_relic_choices("elite", ["whetstone"], D["relics"], D["config"]["rewards"], _rng())
 	check(choices.size() == 3 and not "whetstone" in choices, "유물 후보 3개, 보유분 제외")
+	test_relic_pity()
+
+
+## 유물 연속 실패 보정: 확률 보상에서 relic_pity번 연달아 못 받으면 다음 확률 보상은 확정.
+func test_relic_pity() -> void:
+	var cfg: Dictionary = D["config"]["rewards"]
+	var pity := int(cfg.get("relic_pity", 0))
+	check(pity >= 1, "relic_pity 설정 있음")
+	check(Rewards.relic_chance("battle", cfg, 0) < 1.0, "보통은 일반 전투 유물이 확률")
+	check(Rewards.relic_chance("battle", cfg, pity) == 1.0, "연속 실패가 쌓이면 일반 전투 유물 확정")
+	check(Rewards.relic_chance("elite", cfg, 0) == 1.0, "정예는 원래 확정")
+	check(Rewards.relic_is_chancy("battle", cfg) and not Rewards.relic_is_chancy("elite", cfg), "확률 보상 구분")
+	var hit := true
+	for s in 50:
+		if Rewards.roll_relic_choices("battle", [], D["relics"], cfg, _rng(s), pity).is_empty():
+			hit = false
+	check(hit, "보정 상태에서는 시드 50개 모두 유물 후보가 나옴")
+	# 독립 추첨으로 돌렸을 때 최장 연속 실패가 relic_pity를 넘지 않는지(일반 전투만 200번)
+	var rng := _rng(7)
+	var dry := 0
+	var worst := 0
+	for i in 200:
+		var got := not Rewards.roll_relic_choices("battle", [], D["relics"], cfg, rng, dry).is_empty()
+		dry = 0 if got else dry + 1
+		worst = maxi(worst, dry)
+	check(worst <= pity, "연속으로 못 받는 횟수는 relic_pity를 넘지 않음")
 
 
 func test_meta_and_save() -> void:

@@ -85,7 +85,8 @@
       "mimic": 1.0,
       "ambush": 0.4
     },
-    "relic_choices": 3
+    "relic_choices": 3,
+    "relic_pity": 2
   },
   "rest": {
     "heal_pct": 0.35
