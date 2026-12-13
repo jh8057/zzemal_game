@@ -42,6 +42,7 @@ const TERRAIN_INFO: Partial<Record<Terrain, string>> = {
 export function levelLine(kind: TowerKind, L: ReturnType<typeof towerLevel>): string {
   if (kind === 'drum') return `옆 병사 피해 +${Math.round(L.buff! * 100)}% · 범위 ${L.range}`;
   if (kind === 'poison') return `독 초당 ${L.dot} · ${L.dotTime}초 · 사거리 ${L.range}`;
+  if (kind === 'shield') return `피해 ${L.damage} · 사거리 ${L.range} · 받는 피해 −${Math.round((L.guard ?? 0) * 100)}%${L.cover ? ` · 옆 병사 받는 피해 −${Math.round(L.cover * 100)}%` : ''}`;
   const extra = [L.shots ? `화살 ${L.shots}대` : '', L.chain ? `${L.chain}번 튐` : '', L.splash ? `폭발 ${L.splash}` : '', L.slow ? `감속 ${Math.round((1 - L.slow) * 100)}%` : '']
     .filter(Boolean)
     .join(' · ');
@@ -66,6 +67,8 @@ export function towerBlurb(kind: TowerKind): string {
       return '번개가 가까운 적에게 튄다(튈 때마다 조금 약해짐). 적이 뭉치는 곳에 좋다. 날개 달린 적도 맞힌다.';
     case 'poison':
       return '사거리 안 적에게 독을 건다. 독은 단단함(방어)을 무시한다. 적이 오래 머무는 곳에 좋다. 날개 달린 적은 못 맞힌다.';
+    case 'shield':
+      return '체력이 아주 높아 길을 오래 막는다. 공격은 약하다. 강화하면 받는 피해가 줄고, 영웅은 옆 병사도 지킨다. 날개 달린 적은 못 막는다.';
   }
 }
 

@@ -150,6 +150,7 @@ const LIGHT: Record<TowerKind, string> = {
   catapult: LAMP,
   storm: 'rgba(255,235,130,0.95)',
   poison: 'rgba(150,230,90,0.9)',
+  shield: LAMP,
 };
 
 function lookOf(sd: Soldier, lv: number): Look {
@@ -449,6 +450,24 @@ function pose(ctx: Ctx, cls: TowerKind, C: Look): void {
       glow(ctx, 20, 40, 24, C.light, 1);
       ink(ctx, smooth([[12, 50], [28, 50], [26, 34], [14, 34]], 0.4), '#8ec05a', 1.8);
       ink(ctx, poly([[16, 26], [24, 26], [24, 34], [16, 34]]), C.wood, 1.4, false);
+      break;
+    }
+    case 'shield': {
+      // 방패병: 큰 방패를 앞(왼쪽)에 세우고 짧은 창을 든다. 허리 등불은 방패에 가리지 않게 오른쪽
+      body(ctx, C, false);
+      head(ctx, C, 'helm');
+      stroke(ctx, [[110, 34], [104, 176]], C.wood, 3.6);
+      ink(ctx, poly([[106, 34], [110, 16], [114, 34]]), C.metal, 1.6, false);
+      arm(ctx, SH_R, [106, 96], [106, 104], C);
+      arm(ctx, SH_L, [34, 96], [30, 108], C);
+      lantern(ctx, 90, 132, C, 0.7);
+      const sh = new Path2D('M8,66 C26,58 52,58 70,66 L70,124 C66,150 50,166 39,174 C28,166 12,150 8,124 Z');
+      ink(ctx, sh, C.sash, 2.6);
+      ink(ctx, new Path2D('M16,72 C30,66 48,66 62,72 L62,122 C58,142 48,156 39,162 C30,156 20,142 16,122 Z'), dark(C.sash, 0.3), 1.6, false);
+      stroke(ctx, [[39, 70], [39, 160]], C.trim, 2.4);
+      stroke(ctx, [[18, 104], [60, 104]], C.trim, 2.4);
+      glow(ctx, 39, 104, 10, LAMP, 0.8);
+      ink(ctx, ell(39, 104, 4.5, 4.5), '#ffe6a0', 1.4, false);
       break;
     }
   }

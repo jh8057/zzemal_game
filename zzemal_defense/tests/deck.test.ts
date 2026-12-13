@@ -7,15 +7,15 @@ const [CH1, CH2] = CHAPTERS;
 const CH7 = CHAPTERS[6];
 
 describe('병사와 덱', () => {
-  it('병과마다 이름 있는 병사 2명, 모두 16명이고 id가 겹치지 않는다', () => {
-    expect(SOLDIERS).toHaveLength(16);
-    expect(new Set(SOLDIERS.map((s) => s.id)).size).toBe(16);
+  it('병과마다 이름 있는 병사 2명, 모두 18명이고 id가 겹치지 않는다', () => {
+    expect(SOLDIERS).toHaveLength(18);
+    expect(new Set(SOLDIERS.map((s) => s.id)).size).toBe(18);
     for (const kind of Object.keys(TOWERS)) expect(SOLDIERS.filter((s) => s.cls === kind)).toHaveLength(2);
   });
 
   it('고를 수 있는 병사는 챕터마다 열린 병과만큼 늘고, 처음 덱은 DECK_SIZE를 넘지 않는다', () => {
     expect(rosterFor(CH1).map((s) => s.cls).sort()).toEqual(['arrow', 'arrow', 'frost', 'frost']);
-    expect(rosterFor(CH7)).toHaveLength(16);
+    expect(rosterFor(CH7)).toHaveLength(18);
     for (const ch of CHAPTERS) expect(defaultDeck(ch).length).toBeLessThanOrEqual(DECK_SIZE);
     // 처음 덱은 병과를 고르게: 7챕터는 여섯 병과가 한 명씩
     expect(new Set(defaultDeck(CH7).map((id) => soldierById(id).cls)).size).toBe(6);
