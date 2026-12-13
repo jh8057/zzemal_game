@@ -508,11 +508,6 @@ const LOOK_OF: Record<EnemyKind, { look: string; rim?: string; eye?: string }> =
   cloudguard: { look: 'gate', rim: '#ffffff', eye: '#ffffff' },
 };
 
-/** 이 적이 공중에서 그려지는지(모양 기준) */
-export function shadowLookFlies(kind: EnemyKind): boolean {
-  return !!LOOKS[LOOK_OF[kind].look].fly;
-}
-
 /** 걸음 한 바퀴의 프레임 수 */
 export const ENEMY_FRAMES = 8;
 
