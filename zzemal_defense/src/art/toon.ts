@@ -108,9 +108,6 @@ function soft(pts: [number, number][], r = 6): Path2D {
 
 // ---------- 병사 ----------
 
-export const SOLDIER_W = 112;
-export const SOLDIER_H = 136;
-
 /** 병사 그림: 등불지기 영웅(컨셉 방향 27차, inkHero.ts) */
 export function drawSoldier(sd: Soldier, lv: number): HTMLCanvasElement {
   return drawHeroSoldier(sd, lv);

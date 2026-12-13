@@ -218,12 +218,6 @@ export function josaIGa(word: string): string {
   return c >= 0 && c <= 11171 && c % 28 !== 0 ? '이' : '가';
 }
 
-/** 단계에 맞는 타워 이름(영웅이면 영웅 이름) */
-export function towerName(kind: TowerKind, level: number): string {
-  const def = TOWERS[kind];
-  return level >= HERO_LEVEL && def.hero ? def.hero.name : def.name;
-}
-
 // ---------- 적 ----------
 
 export type EnemyKind = 'mushroom' | 'squirrel' | 'turtle' | 'giant' | 'shadow' | 'toad' | 'queen' | 'wolf' | 'snowking' | 'mole' | 'bear' | 'golem' | 'gatekeeper'
@@ -883,9 +877,6 @@ export const CHAPTERS: Chapter[] = [
     ],
   },
 ];
-
-/** 챕터에서 처음부터 지을 수 있는 타워 */
-export const BASE_TOWER: TowerKind = 'arrow';
 
 // ---------- 공격 범위 모양(2026-11-29 컨셉 방향 23차, 1챕터 시험) ----------
 // 타워마다 공격 범위가 칸 모양으로 정해진다. 좌표는 타워 칸 기준 칸 차이.
