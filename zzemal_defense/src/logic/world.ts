@@ -90,7 +90,7 @@ export interface Enemy {
   elite: boolean;
   /** 사건 '갑옷 무리'로 더한 단단함 */
   armorBonus: number;
-  /** 체력 배율(나뉜 젤리가 물려받는다) */
+  /** 체력 배율(갈라진 조각이 물려받는다) */
   scale: number;
 }
 
@@ -800,7 +800,7 @@ export class World {
     this.enemies = survivors;
     if (this.campHp <= 0) {
       this.phase = 'lost';
-      this.emit('야영지가 무너졌다…');
+      this.emit('진지가 무너졌다…');
     }
   }
 

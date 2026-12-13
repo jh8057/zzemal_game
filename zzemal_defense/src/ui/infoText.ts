@@ -92,7 +92,7 @@ export function terrainInfo(w: World, h: Point): string {
     if (ht === 'water') return `다리: 좁아서 적이 ${Math.round((1 - BRIDGE_SLOW) * 100)}% 느려진다. 건넌 적은 ${WET_SECONDS}초 동안 젖어, 서리술사에게 더 꽁꽁 언다.`;
     return '길: 적이 다니는 길이다.';
   }
-  if (ht === 'camp') return '야영지: 우리가 지키는 곳.';
+  if (ht === 'camp') return '진지: 우리가 지키는 곳.';
   if (ht === 'nest') return '둥지: 적이 나오는 곳.';
   return TERRAIN_INFO[ht] ?? '';
 }

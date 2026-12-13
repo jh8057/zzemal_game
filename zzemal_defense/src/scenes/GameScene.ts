@@ -55,6 +55,7 @@ import { HERALD_LINES } from '../pixel/heralds';
 import { ENEMY_COLOR, ENEMY_MOTION } from '../pixel/sprites';
 import { TOON_ICONS, TOON_PREFIX, buildToonSprites } from '../art/toon';
 import { renderToonMap } from '../art/toonMap';
+import { WAR_SPOTS, drawWarMap, drawWarToken } from '../art/warMap';
 import { UiKit, type ButtonOpt, type IconOpt, type LabelOpt } from '../ui/kit';
 import { drawBottomBar, type CardRect } from '../ui/bottomBar';
 import { drawPartyPanel } from '../ui/partyPanel';
@@ -84,6 +85,11 @@ function saveDeck(chapterId: number, deck: string[]): void {
 }
 
 type Tone = 'info' | 'warn' | 'good';
+
+/** 작전 지도 크기와 말 테 색(지금 챕터 금색, 깬 챕터 파랑, 남은 챕터 빨강) */
+const WAR_MAP_W = 940;
+const WAR_MAP_H = 430;
+const WAR_RINGS = { now: '#e0b040', won: '#2f6fb3', foe: '#b8382c' } as const;
 
 export class GameScene extends Phaser.Scene {
   private world!: World;
@@ -125,6 +131,8 @@ export class GameScene extends Phaser.Scene {
   private shadowG!: Phaser.GameObjects.Graphics;
   private uiG!: Phaser.GameObjects.Graphics;
   private modalG!: Phaser.GameObjects.Graphics;
+  /** 모달 안 그림(작전 지도 같은 이미지) 위에 다시 그리는 층 */
+  private modalTopG!: Phaser.GameObjects.Graphics;
   // 즉시 모드 UI: 글자·아이콘 풀과 이번 프레임의 클릭 영역(src/ui/kit.ts)
   private ui = new UiKit(this);
   private cardRects: CardRect[] = [];
@@ -156,11 +164,21 @@ export class GameScene extends Phaser.Scene {
     // 치비 카툰 스프라이트와 아이콘을 한 번만 만든다(2026-12-13 도트 폐기)
     for (const [key, make] of TOON_ICONS) if (!this.textures.exists(key)) this.textures.addCanvas(key, make());
     for (const [key, cv] of buildToonSprites()) if (!this.textures.exists(key)) this.textures.addCanvas(key, cv);
+    // 작전 지도(메뉴의 챕터 고르기): 지도 한 장 + 챕터마다 최종 보스를 새긴 나무 말(테 색 3가지)
+    if (!this.textures.exists('war-map')) this.textures.addCanvas('war-map', drawWarMap(WAR_MAP_W, WAR_MAP_H));
+    for (const ch of CHAPTERS) {
+      const boss = ch.bosses.find((b) => b.round === ch.finalRound) ?? ch.bosses[ch.bosses.length - 1];
+      for (const [state, ring] of Object.entries(WAR_RINGS)) {
+        const key = `war-${ch.id}-${state}`;
+        if (boss && !this.textures.exists(key)) this.textures.addCanvas(key, drawWarToken(boss.kind, 96, ring));
+      }
+    }
     // 맵에 속한 그림은 맵 왼쪽 끝(MAP_X)만큼 옮겨 그린다
     this.entG = this.add.graphics().setDepth(1.95).setPosition(MAP_X, 0);
     this.shadowG = this.add.graphics().setDepth(0.9).setPosition(MAP_X, 0);
     this.uiG = this.add.graphics().setDepth(2);
     this.modalG = this.add.graphics().setDepth(10);
+    this.modalTopG = this.add.graphics().setDepth(10.8);
     this.fxG = this.add.graphics().setDepth(1.92).setPosition(MAP_X, TOP);
     this.createVignette();
 
@@ -1076,6 +1094,7 @@ export class GameScene extends Phaser.Scene {
   private drawUi(dt: number): void {
     const g = this.uiG;
     this.modalG.clear();
+    this.modalTopG.clear();
     g.clear();
     this.ui.begin();
 
@@ -1148,8 +1167,9 @@ export class GameScene extends Phaser.Scene {
     for (const [kind, n] of counts) {
       rows.push({ kind, y });
       const def = ENEMIES[kind];
-      g.fillStyle(UI.frameDark, 1).fillRect(x0 + 12, y, 30, 30);
-      g.fillStyle(def.boss ? UI.blood : UI.inset, 1).fillRect(x0 + 13, y + 1, 28, 28);
+      // 그림자 군단은 어두워서 밝은 칸 위에 보인다(보스는 붉은 칸)
+      g.fillStyle(UI.frameDark, 1).fillRoundedRect(x0 + 12, y, 30, 30, 6);
+      g.fillStyle(def.boss ? 0xe8a090 : 0xd8cfe6, 1).fillRoundedRect(x0 + 13, y + 1, 28, 28, 5);
       const ek = this.enemyKey(kind, 0);
       if (this.textures.exists(ek)) this.icon(x0 + 27, y + 15, ek, { scale: this.fitScale(ek, 30, 1) });
       else this.icon(x0 + 27, y + 15, 'icon-skull', { scale: 0.85, tint: def.boss ? 0xff8a7a : 0xcfc4ad });
@@ -1487,30 +1507,43 @@ export class GameScene extends Phaser.Scene {
     // 메뉴 밖은 눌러도 아무 일 없게 막는다
     this.hit(0, 0, WIDTH, HEIGHT, () => {});
     if (this.codex) return this.drawCodex(g);
-    const pw = 460;
-    const ph = 400;
+    const pw = WAR_MAP_W + 60;
+    const ph = WAR_MAP_H + 200;
     const px = WIDTH / 2 - pw / 2;
     const py = HEIGHT / 2 - ph / 2;
     this.frame(g, px, py, pw, ph, UI.panel, UI.bronzeLight);
-    this.label(px + 40, py + 262, '도감', { size: 14, color: UI.goldText, depth: 11 });
-    this.button(g, px + 40, py + 288, pw / 2 - 50, 34, '몬스터 도감', () => this.openCodex('enemy'), { size: 14, depth: 11 });
-    this.button(g, px + pw / 2 + 10, py + 288, pw / 2 - 50, 34, '병사 도감', () => this.openCodex('tower'), { size: 14, depth: 11 });
-    this.label(px + pw / 2, py + 32, '메뉴', { size: 22, ox: 0.5, oy: 0.5, color: UI.goldText, depth: 11 });
-    this.button(g, px + 40, py + 62, pw / 2 - 50, 34, '계속하기', () => (this.menuOpen = false), { state: 'on', size: 14, depth: 11 });
-    this.button(g, px + pw / 2 + 10, py + 62, pw / 2 - 50, 34, '이 챕터 처음부터', () => this.newGame(this.chapterIndex), { state: 'danger', size: 14, depth: 11 });
-    this.label(px + 40, py + 120, '챕터 선택', { size: 14, color: UI.goldText, depth: 11 });
-    const bw = 68;
+    this.label(px + 30, py + 24, '메뉴', { size: 22, color: UI.goldText, depth: 11 });
+    const bw = 170;
+    const bx0 = px + pw - 30 - bw * 4 - 30;
+    this.button(g, bx0, py + 22, bw, 34, '계속하기', () => (this.menuOpen = false), { state: 'on', size: 14, depth: 11 });
+    this.button(g, bx0 + bw + 10, py + 22, bw, 34, '이 챕터 처음부터', () => this.newGame(this.chapterIndex), { state: 'danger', size: 14, depth: 11 });
+    this.button(g, bx0 + (bw + 10) * 2, py + 22, bw, 34, '몬스터 도감', () => this.openCodex('enemy'), { size: 14, depth: 11 });
+    this.button(g, bx0 + (bw + 10) * 3, py + 22, bw, 34, '병사 도감', () => this.openCodex('tower'), { size: 14, depth: 11 });
+    // 작전 지도: 챕터마다 그 땅의 최종 보스가 새겨진 말. 누르면 그 챕터로 출전
+    this.label(px + 30, py + 78, '작전 지도 — 출전할 챕터를 고르세요', { size: 14, color: UI.goldText, depth: 11 });
+    const top = this.modalTopG;
+    const mx = px + 30;
+    const my = py + 104;
+    this.icon(mx, my, 'war-map', { scale: 1, ox: 0, oy: 0, depth: 10.5 });
     CHAPTERS.forEach((ch, i) => {
-      const bx = px + 40 + (i % 5) * (bw + 8);
-      const by = py + 146 + Math.floor(i / 5) * 54;
-      this.button(g, bx, by, bw, 34, `${ch.id}`, () => this.newGame(i), { state: i === this.chapterIndex ? 'on' : 'normal', size: 14, depth: 11 });
-      this.drawStars(g, bx + bw / 2, by + 42, this.progress[ch.id] ?? 0, 5);
+      const [fx, fy] = WAR_SPOTS[i];
+      const x = mx + fx * WAR_MAP_W;
+      const y = my + fy * WAR_MAP_H;
+      const stars = this.progress[ch.id] ?? 0;
+      const state = i === this.chapterIndex ? 'now' : stars > 0 ? 'won' : 'foe';
+      const sz = i === this.chapterIndex ? 84 : 70;
+      this.icon(x, y, `war-${ch.id}-${state}`, { scale: sz / 96, depth: 11 });
+      const name = ch.title.split('·').pop()!.trim();
+      const t = this.label(x, y + sz * 0.42, `${ch.id}. ${name}`, { ox: 0.5, color: '#3a2614', depth: 11 });
+      top.fillStyle(0xf3e6c8, 0.85).fillRoundedRect(x - t.width / 2 - 5, y + sz * 0.42 - 2, t.width + 10, t.height + 3, 5);
+      this.drawStars(top, x, y + sz * 0.42 + 24, stars, 5);
       // 도전과제 달성 수(작은 칸)
       const total = chapterChallenges(ch.id).length;
       const got = (this.challenges[ch.id] ?? []).length;
-      for (let k = 0; k < total; k++) g.fillStyle(k < got ? 0xa8e88a : UI.inset, 1).fillRect(bx + bw / 2 - (total * 8) / 2 + k * 8 + 1, by + 50, 6, 3);
+      for (let k = 0; k < total; k++) top.fillStyle(k < got ? 0x5fa83a : 0x8a7454, 1).fillRect(x - (total * 8) / 2 + k * 8 + 1, y + sz * 0.42 + 32, 6, 3);
+      this.hit(x - sz / 2, y - sz / 2, sz, sz, () => this.newGame(i));
     });
-    this.label(px + pw / 2, py + ph - 34, '다시 시작하거나 챕터를 바꾸면 지금 진행은 사라집니다.', { ox: 0.5, oy: 0.5, color: UI.faint, depth: 11 });
+    this.label(px + pw / 2, py + ph - 26, '빨강 테: 아직 그림자 군단의 땅 · 파랑 테: 되찾은 땅 · 금색 테: 지금 싸우는 곳.  다시 시작하거나 챕터를 바꾸면 지금 진행은 사라집니다.', { ox: 0.5, oy: 0.5, color: UI.faint, depth: 11 });
   }
 
   // ---------- 도감 ----------
@@ -1554,12 +1587,13 @@ export class GameScene extends Phaser.Scene {
         const cy = gy + Math.floor(i / cols) * (cell + 6);
         const def = ENEMIES[e.kind];
         const sel = i === this.codexSel;
-        g.fillStyle(UI.frameDark, 1).fillRect(cx, cy, cell, cell);
-        g.fillStyle(sel ? UI.panel2 : def.boss ? 0x4a2236 : UI.inset, 1).fillRect(cx + 2, cy + 2, cell - 4, cell - 4);
-        if (sel) g.lineStyle(2, UI.gold, 1).strokeRect(cx - 1, cy - 1, cell + 2, cell + 2);
+        // 그림자 군단은 어두워서 밝은 칸 위에 둔다(보스는 붉은 칸)
+        g.fillStyle(UI.frameDark, 1).fillRoundedRect(cx, cy, cell, cell, 8);
+        g.fillStyle(sel ? 0xf1e7ff : def.boss ? 0xe8a090 : 0xcfc5de, 1).fillRoundedRect(cx + 2, cy + 2, cell - 4, cell - 4, 7);
+        if (sel) g.lineStyle(3, UI.gold, 1).strokeRoundedRect(cx - 1, cy - 1, cell + 2, cell + 2, 9);
         const key = `${style}-${e.kind}-${sel ? frame : 0}`;
         this.icon(cx + cell / 2, cy + cell / 2 + 4, key, { scale: this.fitScale(key, cell - 14, 2), depth: 11 });
-        this.label(cx + 4, cy + 3, `${e.chapters[0]}`, { color: def.boss ? UI.red : UI.faint, depth: 11 });
+        this.label(cx + 5, cy + 3, `${e.chapters[0]}`, { color: def.boss ? '#8a1f1f' : '#5a4e70', depth: 11 });
         this.hit(cx, cy, cell, cell, () => (this.codexSel = i));
       });
       this.label(gx, py + ph - 34, '칸을 누르거나 방향키로 고른다. 왼쪽 위 숫자는 처음 나오는 챕터.', { color: UI.faint, depth: 11 });
@@ -1569,8 +1603,8 @@ export class GameScene extends Phaser.Scene {
       const def = ENEMIES[sel.kind];
       const dx = px + 420;
       const dy = py + 80;
-      g.fillStyle(UI.frameDark, 1).fillRect(dx, dy, 170, 170);
-      g.fillStyle(def.boss ? 0x4a2236 : UI.inset, 1).fillRect(dx + 3, dy + 3, 164, 164);
+      g.fillStyle(UI.frameDark, 1).fillRoundedRect(dx, dy, 170, 170, 12);
+      g.fillStyle(def.boss ? 0xe8a090 : 0xd8cfe6, 1).fillRoundedRect(dx + 3, dy + 3, 164, 164, 10);
       const big = `${style}-${sel.kind}-${frame}`;
       this.icon(dx + 85, dy + 92, big, { scale: this.fitScale(big, 140, 5), depth: 11 });
       const tx = dx + 190;
@@ -1580,7 +1614,7 @@ export class GameScene extends Phaser.Scene {
       const stats = [
         `기본 체력 ${def.hp}${def.boss ? '' : ' (챕터·라운드마다 늘어난다)'}`,
         `속도 ${def.speed}칸/초 · 처치 골드 ${def.gold}`,
-        `야영지에 닿으면 체력 −${def.leak}`,
+        `진지에 닿으면 체력 −${def.leak}`,
       ];
       if (def.split) stats.push(`쓰러지면 ${ENEMIES[def.split.kind].name} ${def.split.count}마리로 나뉜다`);
       this.label(tx, dy + 62, stats.join('\n'), { color: UI.bone, depth: 11, wrap: pw - (tx - px) - 30 });

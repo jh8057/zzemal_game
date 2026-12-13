@@ -305,7 +305,7 @@ describe('6~10챕터 규칙', () => {
     expect(w.cooldownOf(near)).toBeLessThan(w.cooldownOf(far));
   });
 
-  it('가시 고슴도치는 약한 공격을 덜 받는다(최소 1)', () => {
+  it('가시 갑옷 짐승은 약한 공격을 덜 받는다(최소 1)', () => {
     const w = W(CH6, ['C==S', '....']);
     w.gold = 1000;
     w.round = 1;
@@ -320,7 +320,7 @@ describe('6~10챕터 규칙', () => {
     expect(before - 1 - e.hp).toBe(20 - (ENEMIES.hedgehog.armor ?? 0));
   });
 
-  it('분열 젤리는 쓰러지면 꼬마 젤리 둘로 나뉜다', () => {
+  it('갈라지는 그림자는 쓰러지면 그림자 조각 둘로 나뉜다', () => {
     const w = W(CH7, ['C======S']);
     w.startRound();
     w.step(0.01);
@@ -355,7 +355,7 @@ describe('6~10챕터 규칙', () => {
     expect(seen).toEqual(new Set([true, false]));
   });
 
-  it('불탄 길과 치유 요정', () => {
+  it('불탄 길과 그림자 주술사', () => {
     const burn = W(CH9, ['Chhhhhh=S']);
     burn.startRound();
     for (let i = 0; i < 30 * 4; i++) burn.step(1 / 30);
