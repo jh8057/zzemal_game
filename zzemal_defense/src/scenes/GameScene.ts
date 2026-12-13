@@ -6,8 +6,6 @@ import {
   ARROW_RAIN,
   AIMED,
   AIM_NAMES,
-  ROUND_EVENTS,
-  roundEvent,
   CHAPTERS,
   PROLOGUE,
   towerOrigin,
@@ -34,17 +32,16 @@ import {
   defaultDeck,
   rosterFor,
   soldierById,
-  soldierTitle,
   type EnemyKind,
   type TowerKind,
 } from '../config';
 import type { Point } from '../logic/grid';
 import { Sfx } from '../audio/sfx';
 import { CODEX_COLS, codexMove, codexTowerOrder } from '../ui/codexNav';
-import { codexEnemyOrder, enemyCounterInfo, levelLine, placementHints, terrainInfo, towerBlurb } from '../ui/infoText';
+import { codexEnemyOrder, enemyCounterInfo, levelLine, placementHints, towerBlurb } from '../ui/infoText';
 import { drawEffects, type Effect } from '../ui/effects';
+import { drawEnemyPanel } from '../ui/enemyPanel';
 import { GLASS, MAP_BOTTOM, MAP_H, MAP_W, PLACE, RIGHT_X, UI, pf } from '../ui/theme';
-import { buildWave } from '../logic/waves';
 import { loadProgress, recordClear, starsFor, type Progress } from '../logic/progress';
 import { loadEndlessBest, recordEndless, type EndlessBest } from '../logic/endless';
 import { challengeId, challengeName, challengeState, chapterChallenges, loadChallenges, recordChallenges, type ChallengeProgress } from '../logic/challenges';
@@ -1157,7 +1154,15 @@ export class GameScene extends Phaser.Scene {
       fitScale: (key, box, max) => this.fitScale(key, box, max),
       onPick: (id) => this.toggleMode({ kind: 'soldier', id }),
     });
-    this.drawEnemyInfo(g);
+    drawEnemyPanel(this.ui, g, {
+      world: this.world,
+      pointer: this.pointer,
+      hover: this.hover,
+      cardRects: this.cardRects,
+      enemyKey: (kind, f) => this.enemyKey(kind, f),
+      hasTexture: (key) => this.textures.exists(key),
+      fitScale: (key, box, max) => this.fitScale(key, box, max),
+    });
     this.drawBossBars(g);
     this.drawBottomBar(g);
     this.drawTowerPopup(g);
@@ -1185,69 +1190,6 @@ export class GameScene extends Phaser.Scene {
   private drawMapFrame(g: Phaser.GameObjects.Graphics): void {
     g.lineStyle(4, UI.frameDark, 1).strokeRect(MAP_X, TOP, MAP_W, MAP_H);
     g.lineStyle(2, UI.bronze, 1).strokeRect(MAP_X - 3, TOP - 3, MAP_W + 6, MAP_H + 6);
-  }
-
-  /** 오른쪽 기둥: 다음(또는 지금) 라운드의 적, 칸 정보 */
-  private drawEnemyInfo(g: Phaser.GameObjects.Graphics): void {
-    const w = this.world;
-    const x0 = RIGHT_X + 6;
-    const cw = WIDTH - x0;
-    this.frame(g, x0, TOP, cw, MAP_H);
-    const fighting = w.phase === 'wave';
-    const r = fighting ? w.round : w.endless ? w.round + 1 : Math.min(w.round + 1, w.finalRound);
-    this.label(x0 + 14, TOP + 14, fighting ? `${r}라운드 전투 중` : `다음: ${r}라운드`, { size: 14, color: UI.goldText });
-    if (fighting) this.label(x0 + 14, TOP + 36, `남은 적 ${w.enemies.length}`, { color: UI.red });
-
-    const wave = buildWave(w.chapter, r, w.map.nests.length);
-    const counts = new Map<EnemyKind, number>();
-    for (const s of wave) counts.set(s.kind, (counts.get(s.kind) ?? 0) + 1);
-    let y = TOP + 62;
-    // 이번(다음) 라운드 사건
-    const ev = roundEvent(w.chapter, r);
-    if (ev) {
-      const box = this.label(x0 + 14, y + 22, ROUND_EVENTS[ev].desc, { color: UI.dim, wrap: cw - 30 });
-      const h = 30 + box.height;
-      g.fillStyle(UI.blood, 0.35).fillRect(x0 + 10, y - 4, cw - 22, h);
-      g.fillStyle(UI.bloodLight, 1).fillRect(x0 + 10, y - 4, 3, h);
-      this.label(x0 + 18, y, `사건: ${ROUND_EVENTS[ev].name}`, { size: 14, color: UI.red });
-      box.setPosition(x0 + 18, y + 22);
-      y += h + 8;
-    }
-    const rows: { kind: EnemyKind; y: number }[] = [];
-    for (const [kind, n] of counts) {
-      rows.push({ kind, y });
-      const def = ENEMIES[kind];
-      // 그림자 군단은 어두워서 밝은 칸 위에 보인다(보스는 붉은 칸)
-      g.fillStyle(UI.frameDark, 1).fillRoundedRect(x0 + 12, y, 30, 30, 6);
-      g.fillStyle(def.boss ? 0xc08a70 : 0xcfc0a0, 1).fillRoundedRect(x0 + 13, y + 1, 28, 28, 5);
-      const ek = this.enemyKey(kind, 0);
-      if (this.textures.exists(ek)) this.icon(x0 + 27, y + 15, ek, { scale: this.fitScale(ek, 30, 1) });
-      else this.icon(x0 + 27, y + 15, 'icon-skull', { scale: 0.85, tint: def.boss ? 0xff8a7a : 0xcfc4ad });
-      this.label(x0 + 48, y + 2, def.name, { color: def.boss ? UI.red : UI.bone, wrap: cw - 64 });
-      const traits = enemyTraits(def);
-      this.label(x0 + 48, y + 17, [def.boss ? '보스' : `× ${n}`, ...traits].join(' · '), { color: def.boss ? UI.red : traits.length ? UI.goldText : UI.dim });
-      y += 38;
-    }
-
-    // 칸 정보 / 카드 설명
-    const infoY = TOP + MAP_H - 150;
-    g.fillStyle(UI.bronze, 1).fillRect(x0 + 12, infoY - 10, cw - 24, 1);
-    const card = this.cardRects.find((c) => this.pointer.x >= c.x && this.pointer.x <= c.x + c.w && this.pointer.y >= c.y && this.pointer.y <= c.y + c.h);
-    let title = '지형';
-    let body = '맵의 칸에 마우스를 올리면 지형 효과가 보입니다.';
-    if (card) {
-      const sd = soldierById(card.soldier);
-      const s = TOWERS[sd.cls].levels[0];
-      title = soldierTitle(sd);
-      body = `특성 ${sd.trait}: ${sd.traitDesc}\n` + towerBlurb(sd.cls) + `\n피해 ${s.damage || '-'} · 사거리 ${s.range}`;
-    } else if (this.pointer.x >= x0 && rows.some((r) => this.pointer.y >= r.y && this.pointer.y < r.y + 34)) {
-      // 적 목록에 마우스를 올리면 특성과 상성(어떤 타워가 잘 듣는지)
-      const kind = rows.find((r) => this.pointer.y >= r.y && this.pointer.y < r.y + 34)!.kind;
-      title = ENEMIES[kind].name;
-      body = enemyCounterInfo(kind);
-    } else if (this.hover) body = terrainInfo(this.world, this.hover);
-    this.label(x0 + 14, infoY, title, { size: 14, color: UI.goldText });
-    this.label(x0 + 14, infoY + 22, body, { color: UI.dim, wrap: cw - 30 });
   }
 
   /** 아래 막대: 타워 카드 줄 + 전투 시작 */
