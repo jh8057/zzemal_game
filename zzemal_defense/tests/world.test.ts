@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ARROW_RAIN, FROST_BREATH, BRIDGE_SLOW, HERO_LEVEL, WET_FROST_MUL, roundEvent, CHAPTERS, COLS, CRYSTAL_DAMAGE_BONUS, ENEMIES, HILL_RANGE_BONUS, ROWS, TOWERS, enemyTraits } from '../src/config';
+import { NEXT_ROUND, ARROW_RAIN, FROST_BREATH, BRIDGE_SLOW, HERO_LEVEL, WET_FROST_MUL, roundEvent, CHAPTERS, COLS, CRYSTAL_DAMAGE_BONUS, ENEMIES, HILL_RANGE_BONUS, ROWS, TOWERS, enemyTraits } from '../src/config';
 import { key, parseMap } from '../src/logic/grid';
 import { buildWave, normalCount } from '../src/logic/waves';
 import { World } from '../src/logic/world';
+
+/** 시험장 모드 World: 덱·'병사마다 한 명' 제한 없이 병과만으로 세운다(규칙 단위 테스트용) */
+const W = (...a: ConstructorParameters<typeof World>): World => Object.assign(new World(...a), { sandbox: true });
 import { loadProgress, recordClear, starsFor } from '../src/logic/progress';
 import { enemyCounterInfo, levelLine, terrainInfo, towerBlurb } from '../src/ui/infoText';
 
@@ -54,17 +57,17 @@ describe('맵과 데이터', () => {
     expect(() => parseMap(['C==S', '.=..'])).toThrow();
   });
 
-  it('1챕터는 타워 2종, 2챕터는 3종, 3챕터는 4종', () => {
-    expect(new World(CH1).chapterTowers()).toEqual(['arrow', 'frost']);
-    expect(new World(CH2).chapterTowers()).toEqual(['arrow', 'frost', 'oven']);
-    expect(new World(CH3).chapterTowers()).toEqual(['arrow', 'frost', 'oven', 'drum']);
-    expect(new World(CH4).chapterTowers()).toEqual(['arrow', 'frost', 'oven', 'drum', 'vine']);
-    expect(new World(CH5).chapterTowers()).toEqual(['arrow', 'frost', 'oven', 'drum', 'vine', 'catapult']);
+  it('1챕터는 병과 2개, 2챕터는 3개, 3챕터는 4개가 열린다', () => {
+    expect(W(CH1).chapterTowers()).toEqual(['arrow', 'frost']);
+    expect(W(CH2).chapterTowers()).toEqual(['arrow', 'frost', 'oven']);
+    expect(W(CH3).chapterTowers()).toEqual(['arrow', 'frost', 'oven', 'drum']);
+    expect(W(CH4).chapterTowers()).toEqual(['arrow', 'frost', 'oven', 'drum', 'vine']);
+    expect(W(CH5).chapterTowers()).toEqual(['arrow', 'frost', 'oven', 'drum', 'vine', 'catapult']);
   });
 
-  it('챕터는 10개이고, 타워 종류는 7챕터까지 하나씩 늘어 8종이 된다(19차)', () => {
+  it('챕터는 10개이고, 병과는 7챕터까지 하나씩 늘어 8개가 된다', () => {
     expect(CHAPTERS).toHaveLength(10);
-    CHAPTERS.forEach((ch, i) => expect(new World(ch).chapterTowers()).toHaveLength(Math.min(i + 2, 8)));
+    CHAPTERS.forEach((ch, i) => expect(W(ch).chapterTowers()).toHaveLength(Math.min(i + 2, 8)));
   });
 
   it('6~10챕터는 각각 새 특별한 적이 나온다', () => {
@@ -111,7 +114,7 @@ describe('맵과 데이터', () => {
 
 describe('타워 건설', () => {
   it('풀밭·꽃밭·언덕에 지을 수 있다', () => {
-    const w = new World(CH1);
+    const w = W(CH1);
     w.gold = 1000;
     expect(w.placeTower('arrow', { x: 15, y: 5 }).ok).toBe(true); // 풀밭
     expect(w.placeTower('arrow', { x: 7, y: 0 }).ok).toBe(true); // 꽃밭
@@ -119,7 +122,7 @@ describe('타워 건설', () => {
   });
 
   it('길·다리·바위·나무·절벽·야영지·둥지 위에는 지을 수 없다', () => {
-    const w = new World(CH1);
+    const w = W(CH1);
     w.gold = 1000;
     for (const p of [
       { x: 3, y: 7 }, // 길
@@ -134,12 +137,12 @@ describe('타워 건설', () => {
   });
 
   it('늪에는 지을 수 없다', () => {
-    const w = new World(CH2);
+    const w = W(CH2);
     expect(w.placeTower('arrow', { x: 5, y: 5 }).ok).toBe(false);
   });
 
   it('언덕 위 타워는 사거리가 늘어난다', () => {
-    const w = new World(CH1);
+    const w = W(CH1);
     w.gold = 1000;
     w.placeTower('arrow', { x: 16, y: 4 });
     w.placeTower('arrow', { x: 15, y: 5 });
@@ -148,23 +151,12 @@ describe('타워 건설', () => {
   });
 
   it('물 위에는 지을 수 없다(뱃사공 없음)', () => {
-    const w = new World(CH1);
+    const w = W(CH1);
     expect(w.placeTower('arrow', { x: 10, y: 0 }).ok).toBe(false);
-    expect(CHAPTERS.some((ch) => ch.companions.some((c) => 'water' in c.unlock))).toBe(false);
-  });
-
-  it('동료가 열어 주는 타워는 합류 전에 지을 수 없다', () => {
-    const w = new World(CH2);
-    w.gold = 1000;
-    expect(w.placeTower('frost', { x: 15, y: 5 }).ok).toBe(false);
-    expect(w.placeTower('oven', { x: 15, y: 5 }).ok).toBe(false);
-    w.companions.push('mage', 'cook');
-    expect(w.placeTower('frost', { x: 15, y: 5 }).ok).toBe(true);
-    expect(w.placeTower('oven', { x: 16, y: 5 }).ok).toBe(true);
   });
 
   it('1챕터에서는 화염 타워를 쓸 수 없다', () => {
-    const w = new World(CH1);
+    const w = W(CH1);
     w.gold = 1000;
     expect(w.placeTower('oven', { x: 15, y: 5 }).ok).toBe(false);
   });
@@ -172,7 +164,7 @@ describe('타워 건설', () => {
 
 describe('타워 강화', () => {
   it('3단계까지 강화되고, 단계마다 피해·사거리가 늘어난다', () => {
-    const w = new World(CH1);
+    const w = W(CH1);
     w.gold = 1000;
     w.placeTower('arrow', { x: 15, y: 5 });
     const t = w.towers[0];
@@ -192,14 +184,14 @@ describe('타워 강화', () => {
   });
 
   it('골드가 모자라면 강화할 수 없다', () => {
-    const w = new World(CH1);
+    const w = W(CH1);
     w.placeTower('arrow', { x: 15, y: 5 });
     w.gold = TOWERS.arrow.levels[1].cost - 1;
     expect(w.upgradeTower(w.towers[0].id).ok).toBe(false);
   });
 
   it('판매하면 강화비까지 포함한 투자액의 60%를 돌려받는다', () => {
-    const w = new World(CH1);
+    const w = W(CH1);
     w.gold = 1000;
     w.placeTower('arrow', { x: 15, y: 5 });
     w.upgradeTower(w.towers[0].id);
@@ -210,11 +202,9 @@ describe('타워 강화', () => {
 });
 
 describe('북 타워', () => {
-  it('음유시인이 합류해야 지을 수 있고, 옆 타워의 피해를 올린다', () => {
-    const w = new World(CH3);
+  it('고수는 옆 병사의 피해를 올린다', () => {
+    const w = W(CH3);
     w.gold = 2000;
-    expect(w.placeTower('drum', { x: 12, y: 1 }).ok).toBe(false);
-    w.companions.push('bard');
     w.placeTower('arrow', { x: 13, y: 1 });
     const arrow = w.towers[0];
     expect(w.damageOf(arrow)).toBe(TOWERS.arrow.levels[0].damage);
@@ -224,9 +214,8 @@ describe('북 타워', () => {
   });
 
   it('북끼리는 겹치지 않고 가장 센 것 하나만 적용되며, 멀리 있는 타워는 받지 못한다', () => {
-    const w = new World(CH3);
+    const w = W(CH3);
     w.gold = 2000;
-    w.companions.push('bard');
     w.placeTower('arrow', { x: 13, y: 1 });
     w.placeTower('arrow', { x: 8, y: 1 }); // 멀리
     w.placeTower('drum', { x: 12, y: 1 });
@@ -238,8 +227,7 @@ describe('북 타워', () => {
   });
 
   it('북은 쏘지 않는다', () => {
-    const w = new World(CH3, ['C===S', '..._.']);
-    w.companions.push('bard');
+    const w = W(CH3, ['C===S', '..._.']);
     w.gold = 1000;
     w.placeTower('drum', { x: 2, y: 1 });
     w.startRound();
@@ -251,7 +239,7 @@ describe('북 타워', () => {
 
 describe('4·5챕터 규칙', () => {
   it('동굴 안의 적은 공격받지 않는다', () => {
-    const w = new World(CH4, ['C=OOO=S', '...._..']);
+    const w = W(CH4, ['C=OOO=S', '...._..']);
     w.gold = 1000;
     w.placeTower('arrow', { x: 3, y: 1 });
     w.startRound();
@@ -265,9 +253,8 @@ describe('4·5챕터 규칙', () => {
   });
 
   it('덩굴 타워는 길 위에만, 동굴 밖에만 짓는다', () => {
-    const w = new World(CH4);
+    const w = W(CH4);
     w.gold = 1000;
-    w.companions.push('gardener');
     expect(w.placeTower('vine', { x: 15, y: 5 }).ok).toBe(false); // 풀밭
     expect(w.placeTower('vine', { x: 11, y: 4 }).ok).toBe(false); // 동굴
     expect(w.placeTower('vine', { x: 6, y: 5 }).ok).toBe(true); // 길
@@ -275,8 +262,7 @@ describe('4·5챕터 규칙', () => {
   });
 
   it('덩굴 타워는 지나는 적에게 피해와 감속을 준다', () => {
-    const w = new World(CH4, ['C=====S']);
-    w.companions.push('gardener');
+    const w = W(CH4, ['C=====S']);
     w.gold = 1000;
     w.placeTower('vine', { x: 4, y: 0 });
     w.startRound();
@@ -286,8 +272,7 @@ describe('4·5챕터 규칙', () => {
   });
 
   it('투석 타워는 가까운 적을 못 맞힌다', () => {
-    const w = new World(CH5, ['C====S', '......']);
-    w.companions.push('mason');
+    const w = W(CH5, ['C====S', '......']);
     w.gold = 1000;
     w.placeTower('catapult', { x: 4, y: 1 });
     w.startRound();
@@ -296,7 +281,7 @@ describe('4·5챕터 규칙', () => {
   });
 
   it('수정 밭 위 타워는 피해가 CRYSTAL_DAMAGE_BONUS만큼 늘어난다', () => {
-    const w = new World(CH5);
+    const w = W(CH5);
     w.gold = 1000;
     w.placeTower('arrow', { x: 6, y: 7 }); // 수정
     w.placeTower('arrow', { x: 4, y: 7 }); // 풀밭
@@ -312,7 +297,7 @@ describe('6~10챕터 규칙', () => {
   const CH9 = CHAPTERS[8];
 
   it('샘 바로 옆 타워는 더 빨리 쏜다', () => {
-    const w = new World(CH6);
+    const w = W(CH6);
     w.gold = 1000;
     w.placeTower('arrow', { x: 11, y: 1 }); // 샘(10,1) 옆
     w.placeTower('arrow', { x: 4, y: 1 });
@@ -321,7 +306,7 @@ describe('6~10챕터 규칙', () => {
   });
 
   it('가시 고슴도치는 약한 공격을 덜 받는다(최소 1)', () => {
-    const w = new World(CH6, ['C==S', '....']);
+    const w = W(CH6, ['C==S', '....']);
     w.gold = 1000;
     w.round = 1;
     w.startRound();
@@ -336,7 +321,7 @@ describe('6~10챕터 규칙', () => {
   });
 
   it('분열 젤리는 쓰러지면 꼬마 젤리 둘로 나뉜다', () => {
-    const w = new World(CH7, ['C======S']);
+    const w = W(CH7, ['C======S']);
     w.startRound();
     w.step(0.01);
     const e = w.enemies[0];
@@ -347,7 +332,7 @@ describe('6~10챕터 규칙', () => {
   });
 
   it('받침돌 위 타워는 사거리와 피해가 늘어난다', () => {
-    const w = new World(CH8);
+    const w = W(CH8);
     w.gold = 1000;
     w.placeTower('arrow', { x: 13, y: 4 }); // 받침돌
     w.placeTower('arrow', { x: 14, y: 4 });
@@ -357,7 +342,7 @@ describe('6~10챕터 규칙', () => {
   });
 
   it('굴파기 두더지는 주기적으로 땅속에 숨는다', () => {
-    const w = new World(CH8, ['C==========S']);
+    const w = W(CH8, ['C==========S']);
     w.startRound();
     w.step(0.01);
     const e = w.enemies[0];
@@ -371,12 +356,12 @@ describe('6~10챕터 규칙', () => {
   });
 
   it('불탄 길과 치유 요정', () => {
-    const burn = new World(CH9, ['Chhhhhh=S']);
+    const burn = W(CH9, ['Chhhhhh=S']);
     burn.startRound();
     for (let i = 0; i < 30 * 4; i++) burn.step(1 / 30);
     const e = burn.enemies[0];
     expect(e.hp).toBeLessThan(e.maxHp);
-    const heal = new World(CH9, ['C========S']);
+    const heal = W(CH9, ['C========S']);
     heal.startRound();
     heal.step(0.01);
     const f = heal.enemies[0];
@@ -385,25 +370,11 @@ describe('6~10챕터 규칙', () => {
     heal.step(1);
     expect(f.hp).toBeGreaterThan(f.maxHp / 2);
   });
-
-  it('동료가 같은 라운드에 여럿 합류할 수 있다', () => {
-    const w = new World(CH6);
-    w.gold = 0;
-    w.round = 1;
-    w.startRound();
-    w.campHp = 999;
-    let t = 0;
-    while (w.phase === 'wave' && t < 900) {
-      w.step(1 / 30);
-      t += 1 / 30;
-    }
-    expect(w.companions).toEqual(expect.arrayContaining(['cook', 'bard']));
-  });
 });
 
 describe('라운드 흐름', () => {
   it('적은 둥지에서 나와 길을 따라 온다', () => {
-    const w = new World(CH1);
+    const w = W(CH1);
     w.startRound();
     w.step(0.05);
     expect(Math.floor(w.enemies[0].x)).toBe(19);
@@ -414,7 +385,7 @@ describe('라운드 흐름', () => {
   });
 
   it('2챕터는 두 둥지에서 적이 나온다', () => {
-    const w = new World(CH2);
+    const w = W(CH2);
     w.startRound();
     for (let i = 0; i < 30 * 3; i++) w.step(1 / 30);
     expect(new Set(w.enemies.map((e) => e.lane))).toEqual(new Set([0, 1]));
@@ -422,8 +393,8 @@ describe('라운드 흐름', () => {
 
   it('늪길에서는 적이 느려진다', () => {
     // 늪길 한 칸짜리 짧은 맵과 보통 길 맵 비교
-    const swamp = new World(CH2, ['C:::S']);
-    const plain = new World(CH2, ['C===S']);
+    const swamp = W(CH2, ['C:::S']);
+    const plain = W(CH2, ['C===S']);
     for (const w of [swamp, plain]) {
       w.startRound();
       for (let i = 0; i < 30; i++) w.step(1 / 30);
@@ -432,8 +403,8 @@ describe('라운드 흐름', () => {
   });
 
   it('얼음길에서는 적이 빨라진다', () => {
-    const ice = new World(CH3, ['C///S']);
-    const plain = new World(CH3, ['C===S']);
+    const ice = W(CH3, ['C///S']);
+    const plain = W(CH3, ['C===S']);
     for (const w of [ice, plain]) {
       w.startRound();
       for (let i = 0; i < 30; i++) w.step(1 / 30);
@@ -441,23 +412,22 @@ describe('라운드 흐름', () => {
     expect(ice.enemies[0].dist).toBeGreaterThan(plain.enemies[0].dist);
   });
 
-  it('1라운드를 막으면 견습 마법사가 합류하고, 처치 골드 외 보상은 없다', () => {
-    const w = new World(CH1);
+  it('1라운드를 막으면 처치 골드 외 보상은 없고, 다음 라운드 초읽기가 시작된다', () => {
+    const w = W(CH1);
     w.gold = 1000;
     for (const p of [{ x: 16, y: 4 }, { x: 15, y: 3 }, { x: 13, y: 3 }, { x: 15, y: 1 }]) expect(w.placeTower('arrow', p).ok).toBe(true);
     w.gold = 0;
     w.startRound();
     runWave(w);
     expect(w.phase).toBe('build');
-    expect(w.companions).toEqual(['mage']);
+    expect(w.nextIn).toBe(NEXT_ROUND.autoDelay);
     expect(w.campHp).toBe(20);
     expect(w.gold).toBe(CH1.wave.baseCount * ENEMIES.mushroom.gold);
   });
 
   for (const ch of CHAPTERS) {
     it(`${ch.id}챕터 ${ch.finalRound}라운드를 막으면 승리한다`, () => {
-      const w = new World(ch);
-      w.companions.push(...ch.companions.map((c) => c.id));
+      const w = W(ch);
       w.gold = 1e6;
       const kinds = w.chapterTowers();
       for (let y = 0; y < ROWS; y++)
@@ -476,7 +446,7 @@ describe('라운드 흐름', () => {
   }
 
   it('방어가 없으면 패배한다', () => {
-    const w = new World(CH1);
+    const w = W(CH1);
     w.campHp = 3;
     w.startRound();
     runWave(w);
@@ -488,9 +458,8 @@ describe('상성(2026-11-29)', () => {
   /** 한 칸짜리 실험장: 둥지에서 야영지까지 곧은 길, 길 바로 옆에 타워 한 개 */
   const lab = (kind: 'arrow' | 'oven' | 'vine' | 'frost', enemy: keyof typeof ENEMIES) => {
     const ch = { ...CHAPTERS[9], map: ['____________________', '____________________', '_...................', 'S==================C', '_...................', '____________________', '____________________', '____________________', '____________________', '____________________', '____________________', '____________________'], bosses: [], wave: { ...CHAPTERS[9].wave, specials: [] } };
-    const w = new World(ch);
+    const w = W(ch);
     w.gold = 9999;
-    for (const c of ch.companions) w.companions.push(c.id);
     const p = kind === 'vine' ? { x: 8, y: 3 } : { x: 8, y: 2 };
     expect(w.placeTower(kind, p).ok).toBe(true);
     w.phase = 'wave';
@@ -526,7 +495,7 @@ describe('상성(2026-11-29)', () => {
 
 describe('강(2026-11-29 컨셉 방향 17차)', () => {
   const spawnAtBridge = () => {
-    const w = new World(CH1);
+    const w = W(CH1);
     w.phase = 'wave';
     const path = w.map.paths[0];
     const bridgeIdx = path.findIndex((p) => w.terrainAt(p) === 'water');
@@ -549,9 +518,8 @@ describe('강(2026-11-29 컨셉 방향 17차)', () => {
     w.step(0.05);
     // 서리 타워를 적 바로 옆 풀밭에 짓는다
     w.gold = 999;
-    w.companions.push('mage');
     const spot = [[0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dy]) => ({ x: Math.floor(e.x) + dx, y: Math.floor(e.y) + dy })).find((p) => w.inBounds(p) && !w.isPath(p) && w.terrainAt(p) !== 'water');
-    w.towers.push({ id: 999, kind: 'frost', x: spot!.x, y: spot!.y, level: 1, cooldown: 0, invested: 70 });
+    w.towers.push({ id: 999, soldier: '', kind: 'frost', x: spot!.x, y: spot!.y, level: 1, cooldown: 0, invested: 70 });
     w.step(1 / 30);
     expect(e.slowFactor).toBeCloseTo(TOWERS.frost.levels[0].slow! * WET_FROST_MUL, 5);
   });
@@ -559,7 +527,7 @@ describe('강(2026-11-29 컨셉 방향 17차)', () => {
 
 describe('설명 글(src/ui/infoText)', () => {
   it('지형·길·적·타워 설명이 비어 있지 않다', () => {
-    const w = new World(CH1);
+    const w = W(CH1);
     const path = w.map.paths[0];
     expect(terrainInfo(w, path[3])).toContain('길');
     for (let y = 0; y < ROWS; y++)
@@ -577,7 +545,7 @@ describe('설명 글(src/ui/infoText)', () => {
 
 describe('영웅(2026-11-29 컨셉 방향 18차)', () => {
   it('아처 타워를 4단계로 올리면 영웅 아처 타워가 되고, 1챕터에서는 하나만 부를 수 있다', () => {
-    const w = new World(CH1);
+    const w = W(CH1);
     w.gold = 5000;
     const spots = [{ x: 16, y: 4 }, { x: 16, y: 5 }];
     for (const p of spots) expect(w.placeTower('arrow', p).ok).toBe(true);
@@ -598,7 +566,7 @@ describe('영웅(2026-11-29 컨셉 방향 18차)', () => {
   });
 
   it('영웅은 서로 다른 적 둘에게 화살을 쏜다', () => {
-    const w = new World(CH1);
+    const w = W(CH1);
     w.gold = 5000;
     const path = w.map.paths[0];
     const mid = path[Math.floor(path.length / 2)];
@@ -620,9 +588,8 @@ describe('영웅(2026-11-29 컨셉 방향 18차)', () => {
 describe('번개·독 타워와 모든 타워의 영웅(2026-11-29 컨셉 방향 19차)', () => {
   const CH7 = CHAPTERS[6];
   const setup = (kind: 'storm' | 'poison', enemies: [string, number][]) => {
-    const w = new World(CH7);
+    const w = W(CH7);
     w.gold = 5000;
-    w.companions = CH7.companions.map((c) => c.id);
     const path = w.map.paths[0];
     const mid = path[Math.floor(path.length / 2)];
     const spot = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, -1]].map(([dx, dy]) => ({ x: mid.x + dx, y: mid.y + dy })).find((p) => w.placeTower(kind, p).ok);
@@ -674,7 +641,7 @@ describe('라운드 사건(2026-11-29 컨셉 방향 20차)', () => {
 
 describe('공격 범위 모양(2026-11-29 컨셉 방향 23차, 1챕터 시험)', () => {
   it('서리 타워는 1챕터에서 둘레 칸 모양(3×3)을 쓴다', () => {
-    const w = new World(CH1_REAL);
+    const w = W(CH1_REAL);
     expect(w.usesShape('frost')).toBe(true);
     const keys = new Set(w.shapeOfTower({ kind: 'frost', level: 1, x: 6, y: 8 })!.map(key));
     expect(keys.size).toBe(9);
@@ -684,11 +651,11 @@ describe('공격 범위 모양(2026-11-29 컨셉 방향 23차, 1챕터 시험)',
   });
 
   it('아처 타워는 방향 없이 원형 사거리다(2026-11-30 방향 제외)', () => {
-    expect(new World(CH1_REAL).usesShape('arrow')).toBe(false);
+    expect(W(CH1_REAL).usesShape('arrow')).toBe(false);
   });
 
   it('다른 챕터는 원형 사거리 그대로다', () => {
-    expect(new World(CH2).usesShape('frost')).toBe(false);
+    expect(W(CH2).usesShape('frost')).toBe(false);
   });
 });
 
@@ -728,7 +695,7 @@ describe('진행 저장과 별점', () => {
 
 describe('노림(2026-12-09)', () => {
   function setup() {
-    const w = new World(CH1);
+    const w = W(CH1);
     w.gold = 5000;
     const path = w.map.paths[0];
     const mid = path[Math.floor(path.length / 2)];
@@ -770,22 +737,21 @@ describe('노림(2026-12-09)', () => {
   });
 
   it('범위 안 적을 모두 맞히는 타워는 노림을 바꿀 수 없다', () => {
-    const w = new World(CH1);
+    const w = W(CH1);
     w.gold = 5000;
-    w.companions.push('mage');
-    w.towers.push({ id: 999, kind: 'frost', x: 16, y: 4, level: 1, cooldown: 0, invested: 70 });
+    w.towers.push({ id: 999, soldier: '', kind: 'frost', x: 16, y: 4, level: 1, cooldown: 0, invested: 70 });
     expect(w.cycleAim(999).ok).toBe(false);
   });
 });
 
 describe('화살비(액티브 기술, 2026-12-10)', () => {
   it('전투 중에만 쓸 수 있다', () => {
-    const w = new World(CH1);
+    const w = W(CH1);
     expect(w.castRain({ x: 10, y: 5 }).ok).toBe(false);
   });
 
   it('반경 안 적에게만 피해를 주고, 재사용 시간 동안 다시 못 쓴다', () => {
-    const w = new World(CH1);
+    const w = W(CH1);
     w.startRound();
     w.step(0.05);
     const e = w.enemies[0];
@@ -803,7 +769,7 @@ describe('화살비(액티브 기술, 2026-12-10)', () => {
   });
 
   it('피해는 라운드 체력 배율만큼 커지고, 쓰러진 적은 바로 골드가 된다', () => {
-    const w = new World(CH1);
+    const w = W(CH1);
     w.startRound();
     const first = w.rainDamage();
     expect(first).toBe(Math.round(ARROW_RAIN.damage * CH1.wave.hpScale));

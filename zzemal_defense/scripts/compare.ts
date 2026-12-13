@@ -9,8 +9,8 @@ const ch = CHAPTERS[chId - 1];
 for (const kind of Object.keys(TOWERS) as TowerKind[]) {
   if (kind === 'drum') continue;
   const w = new World(ch);
+  w.sandbox = true;
   w.gold = 1e6;
-  w.companions = ch.companions.map((c) => c.id);
   // 길이 가장 많이 지나는 빈 칸(사거리 2.5 기준)에 하나 짓는다
   let best: { x: number; y: number } | null = null;
   let bestN = -1;

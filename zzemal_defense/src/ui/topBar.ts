@@ -27,13 +27,13 @@ export function drawTopBar(ui: UiKit, g: Phaser.GameObjects.Graphics, h: TopBarH
   // 가운데: 체력 · 골드 · 라운드
   const cy = (TOP - 4) / 2;
   let x = 470;
-  ui.icon(x, cy, 'icon-heart', { scale: 2 });
+  ui.icon(x, cy, 'icon-heart', { scale: 0.85 });
   ui.label(x + 14, cy, `${w.campHp}`, { size: 14, color: w.campHp <= 5 ? UI.red : UI.bone, oy: 0.5 });
   x += 80;
-  ui.icon(x, cy, 'icon-coin', { scale: 2 });
+  ui.icon(x, cy, 'icon-coin', { scale: 0.85 });
   ui.label(x + 14, cy, `${w.gold}`, { size: 14, color: UI.goldText, oy: 0.5 });
   x += 90;
-  ui.icon(x, cy, 'icon-flag', { scale: 2 });
+  ui.icon(x, cy, 'icon-flag', { scale: 0.85 });
   const boss = w.chapter.bosses.some((b) => b.round === w.round);
   const roundText = w.round === 0 ? `출발 전 · ${w.finalRound}라운드` : w.endless ? `${w.round} 라운드 · 끝없이` : `${w.round} / ${w.finalRound} 라운드`;
   ui.label(x + 14, cy, roundText, { size: 14, color: UI.bone, oy: 0.5 });

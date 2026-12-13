@@ -2,7 +2,13 @@
 import {
   ARROW_RAIN,
   FROST_BREATH,
-  BASE_TOWER,
+  DECK_SIZE,
+  NEXT_ROUND,
+  defaultDeck,
+  rosterFor,
+  soldierById,
+  soldierTitle,
+  type Soldier,
   BRIDGE_SLOW,
   shapeTiles,
   AIMED,
@@ -27,7 +33,6 @@ import {
   HERO_LEVEL,
   HERO_LIMIT_DEFAULT,
   towerLevel,
-  towerName,
   josaIGa,
   SELL_RATE,
   SWAMP_SLOW,
@@ -38,7 +43,6 @@ import {
   SPRING_COOLDOWN,
   TOWERS,
   type Chapter,
-  type Companion,
   type EnemyKind,
   type TowerKind,
   type TowerLevel,
@@ -50,6 +54,8 @@ export type Phase = 'build' | 'wave' | 'won' | 'lost';
 
 export interface Tower {
   id: number;
+  /** 배치한 병사 id(SOLDIERS). 병과는 kind */
+  soldier: string;
   kind: TowerKind;
   x: number;
   y: number;
@@ -155,11 +161,18 @@ export class World {
   endless = false;
   phase: Phase = 'build';
   time = 0;
-  waveTime = 0;
   towers: Tower[] = [];
   enemies: Enemy[] = [];
   projectiles: Projectile[] = [];
-  companions: string[] = [];
+  /** 이번 챕터에 들고 온 병사 id(최대 DECK_SIZE). 병사마다 한 명씩만 세울 수 있다 */
+  deck: string[];
+  /**
+   * 시험장 모드(테스트·밸런스 스크립트용): 덱과 '병사마다 한 명' 제한 없이 병과만으로 세운다.
+   * 이렇게 세운 타워는 soldier가 ''이고 병사 특성이 붙지 않는다.
+   */
+  sandbox = false;
+  /** 다음 라운드가 저절로 시작하기까지 남은 초(정비 중에만, 1라운드 전에는 null) */
+  nextIn: number | null = null;
   events: GameEvent[] = [];
   /** 도전과제 판정용 기록: 동시에 서 있던 타워 수의 최고치, 판 타워 수, 부른 영웅 수, 적이 샌 라운드.
    *  leaks는 샌 적 하나하나(종류·나온 둥지·깎은 체력). 진 판의 결과 창에서 어디가 뚫렸는지 보여 준다 */
@@ -169,13 +182,16 @@ export class World {
   breathReadyAt = 0;
 
   private pathKeys: Set<string>;
+  /** 나올 적(at은 world.time 기준 절대 시각). 라운드를 겹쳐 부르면 뒤에 이어 붙는다 */
   private spawnQueue: Spawn[] = [];
+  /** 지금 라운드의 마지막 적이 나오는 시각(world.time 기준) */
+  private lastSpawnAt = 0;
   private nextId = 1;
 
-  constructor(chapter: Chapter = CHAPTERS[0], rows: string[] = chapter.map) {
+  constructor(chapter: Chapter = CHAPTERS[0], rows: string[] = chapter.map, deck?: string[]) {
     this.chapter = chapter;
     this.gold = chapter.startGold;
-    this.companions = chapter.companions.filter((c) => c.afterRound === 0).map((c) => c.id);
+    this.deck = deck ? World.validDeck(chapter, deck) : defaultDeck(chapter);
     this.map = parseMap(rows);
     this.pathKeys = new Set(this.map.pathTiles.map(key));
     this.rebuildLanes();
@@ -220,6 +236,7 @@ export class World {
     if (this.phase !== 'won') return fail('챕터를 깬 뒤에만 이어 갈 수 있어요');
     this.endless = true;
     this.phase = 'build';
+    this.nextIn = NEXT_ROUND.autoDelay; // 끝없이 버티기도 20초 뒤 저절로 시작
     this.emit('끝없는 밤 — 종은 울렸지만 무리는 그치지 않는다. 얼마나 버틸 수 있을까?');
     return OK;
   }
@@ -241,52 +258,81 @@ export class World {
     return this.lanes[e.lane].length - e.dist;
   }
 
-  has(id: string): boolean {
-    return this.companions.includes(id);
+  /** 고를 수 있는 병사 중에서만, 겹치지 않게, DECK_SIZE까지 남긴다 */
+  static validDeck(chapter: Chapter, ids: string[]): string[] {
+    const ok = new Set(rosterFor(chapter).map((x) => x.id));
+    return [...new Set(ids)].filter((id) => ok.has(id)).slice(0, DECK_SIZE);
   }
 
-  private joined(): Companion[] {
-    return this.chapter.companions.filter((c) => this.has(c.id));
+  /** 정비 중(1라운드 전)에만 덱을 바꿀 수 있다 */
+  setDeck(ids: string[]): Result {
+    if (this.round > 0 || this.towers.length) return fail('병사를 세운 뒤에는 덱을 바꿀 수 없어요');
+    const deck = World.validDeck(this.chapter, ids);
+    if (deck.length === 0) return fail('병사를 한 명 이상 데려가야 해요');
+    this.deck = deck;
+    return OK;
   }
 
-  /** 이 챕터에서 쓰는 타워 종류(기본 + 동료가 여는 것), 버튼 순서대로 */
+  deckSoldiers(): Soldier[] {
+    return this.deck.map(soldierById);
+  }
+
+  /** 이 병사가 지금 맵에 서 있는지 */
+  deployed(id: string): boolean {
+    return this.towers.some((t) => t.soldier === id);
+  }
+
+  /** 덱에서 아직 세우지 않은 이 병과의 첫 병사 */
+  readySoldier(kind: TowerKind): Soldier | undefined {
+    return this.deckSoldiers().find((x) => x.cls === kind && !this.deployed(x.id));
+  }
+
+  /** 덱에 든 병과(카드 순서대로, 겹치지 않게). 봇·도감용 */
   chapterTowers(): TowerKind[] {
-    const list: TowerKind[] = [BASE_TOWER];
-    for (const c of this.chapter.companions) if ('tower' in c.unlock && !list.includes(c.unlock.tower)) list.push(c.unlock.tower);
-    return list;
+    if (this.sandbox) return [...new Set(rosterFor(this.chapter).map((x) => x.cls))];
+    return [...new Set(this.deckSoldiers().map((x) => x.cls))];
   }
 
-  /** 이 타워를 열어 주는 동료(기본 타워면 없음) */
-  towerCompanion(kind: TowerKind): Companion | undefined {
-    return this.chapter.companions.find((c) => 'tower' in c.unlock && c.unlock.tower === kind);
-  }
-
+  /** 덱에 이 병과의 세울 수 있는 병사가 남았는지 */
   towerUnlocked(kind: TowerKind): boolean {
-    if (kind === BASE_TOWER) return true;
-    return this.joined().some((c) => 'tower' in c.unlock && c.unlock.tower === kind);
+    return this.sandbox ? this.chapterTowers().includes(kind) : !!this.readySoldier(kind);
   }
 
-  waterUnlocked(): boolean {
-    return this.joined().some((c) => 'water' in c.unlock);
+  /** 타워(병사) 이름: "궁수 리나", 영웅이면 "영웅 궁수 리나" */
+  unitName(t: Pick<Tower, 'soldier' | 'level' | 'kind'>): string {
+    const name = t.soldier ? soldierTitle(soldierById(t.soldier)) : TOWERS[t.kind].name;
+    return `${t.level >= HERO_LEVEL ? '영웅 ' : ''}${name}`;
   }
 
   towerAt(p: Point): Tower | undefined {
     return this.towers.find((t) => t.x === p.x && t.y === p.y);
   }
 
-  stats(t: Pick<Tower, 'kind' | 'level'>): TowerLevel {
-    return towerLevel(t.kind, t.level);
+  /** 단계 수치에 병사 특성(피해·재사용 배율)을 반영한다. 고수는 피해 배율이 버프에, 독술사는 독에 붙는다 */
+  stats(t: Pick<Tower, 'kind' | 'level'> & { soldier?: string }): TowerLevel {
+    const base = towerLevel(t.kind, t.level);
+    const mod = t.soldier ? soldierById(t.soldier).mod : null;
+    if (!mod) return base;
+    const d = mod.damage ?? 1;
+    return {
+      ...base,
+      damage: base.damage * d,
+      cooldown: base.cooldown * (mod.cooldown ?? 1),
+      buff: base.buff !== undefined ? base.buff * d : undefined,
+      dot: base.dot !== undefined ? base.dot * d : undefined,
+    };
   }
 
-  /** 이 칸에 지었을 때의 사거리(언덕 보너스 포함) */
-  rangeAt(kind: TowerKind, level: number, p: Point): number {
+  /** 이 칸에 세웠을 때의 사거리(언덕·받침돌·병사 특성 포함) */
+  rangeAt(kind: TowerKind, level: number, p: Point, soldier?: string): number {
     const t = this.inBounds(p) ? this.terrainAt(p) : null;
     const bonus = t === 'hill' ? HILL_RANGE_BONUS : t === 'pedestal' ? PEDESTAL_RANGE_BONUS : 0;
-    return towerLevel(kind, level).range + bonus - (this.event === 'fog' ? FOG_RANGE : 0);
+    const trait = soldier ? (soldierById(soldier).mod.range ?? 0) : 0;
+    return towerLevel(kind, level).range + bonus + trait - (this.event === 'fog' ? FOG_RANGE : 0);
   }
 
   towerRange(t: Tower): number {
-    return this.rangeAt(t.kind, t.level, t);
+    return this.rangeAt(t.kind, t.level, t, t.soldier);
   }
 
   /** 북 타워에게 받는 피해 증가율(여러 북이 닿으면 가장 큰 값 하나) */
@@ -402,35 +448,64 @@ export class World {
 
   // ---------- 타워 ----------
 
+  /** 이 병과의 병사를 p에 세울 수 있는지(덱에 남은 그 병과 첫 병사 기준) */
   checkTower(kind: TowerKind, p: Point): Result {
-    if (!this.chapterTowers().includes(kind)) return fail('이 챕터에서는 쓸 수 없는 타워예요');
-    if (!this.towerUnlocked(kind)) return fail('아직 이 타워를 지을 동료가 없어요');
+    if (this.sandbox) return this.chapterTowers().includes(kind) ? this.checkSpot(kind, p) : fail('이 챕터에서는 쓸 수 없는 병과예요');
+    const sd = this.readySoldier(kind);
+    if (!sd) return fail(this.chapterTowers().includes(kind) ? '이 병과 병사는 모두 배치했어요' : '덱에 없는 병과예요');
+    return this.checkSoldier(sd.id, p);
+  }
+
+  /** 이 병사를 p에 세울 수 있는지 */
+  checkSoldier(id: string, p: Point): Result {
+    if (!this.deck.includes(id)) return fail('덱에 없는 병사예요');
+    if (this.deployed(id)) return fail('이미 배치한 병사예요');
+    return this.checkSpot(soldierById(id).cls, p);
+  }
+
+  /** 자리·골드만 따진다 */
+  private checkSpot(kind: TowerKind, p: Point): Result {
     if (this.phase === 'won' || this.phase === 'lost') return fail('게임이 끝났어요');
     if (!this.inBounds(p)) return fail('맵 밖이에요');
     if (kind === 'vine') {
-      // 덩굴 타워만 길 위에 짓는다(동굴 안은 안 됨)
-      if (!this.isPath(p)) return fail('덩굴 타워는 길 위에만 지을 수 있어요');
-      if (this.terrainAt(p) === 'tunnel') return fail('동굴 안에는 지을 수 없어요');
-      if (this.towerAt(p)) return fail('이미 덫이 있어요');
+      // 덫꾼만 길 위에 선다(동굴 안은 안 됨)
+      if (!this.isPath(p)) return fail('덫꾼은 길 위에만 세울 수 있어요');
+      if (this.terrainAt(p) === 'tunnel') return fail('동굴 안에는 세울 수 없어요');
+      if (this.towerAt(p)) return fail('이미 병사가 있어요');
       if (this.gold < TOWERS[kind].levels[0].cost) return fail('골드가 부족해요');
       return OK;
     }
-    if (this.isPath(p)) return fail('길 위에는 지을 수 없어요');
+    if (this.isPath(p)) return fail('길 위에는 세울 수 없어요');
     const t = this.terrainAt(p);
-    if (t === 'water') {
-      if (!this.waterUnlocked()) return fail(this.chapter.companions.some((c) => 'water' in c.unlock) ? '물 위에는 뱃사공이 있어야 지을 수 있어요' : '물 위에는 지을 수 없어요');
-    } else if (t !== 'grass' && t !== 'flower' && t !== 'hill' && t !== 'crystal' && t !== 'pedestal') return fail('여기에는 지을 수 없어요');
-    if (this.towerAt(p)) return fail('이미 타워가 있어요');
+    if (t === 'water') return fail('물 위에는 세울 수 없어요');
+    if (t !== 'grass' && t !== 'flower' && t !== 'hill' && t !== 'crystal' && t !== 'pedestal') return fail('여기에는 세울 수 없어요');
+    if (this.towerAt(p)) return fail('이미 병사가 있어요');
     if (this.gold < TOWERS[kind].levels[0].cost) return fail('골드가 부족해요');
     return OK;
   }
 
+  /** 이 병과의 남은 첫 병사를 세운다(테스트·봇 편의) */
   placeTower(kind: TowerKind, p: Point): Result {
-    const c = this.checkTower(kind, p);
+    if (this.sandbox) {
+      const c = this.checkTower(kind, p);
+      if (!c.ok) return c;
+      return this.addTower('', kind, p);
+    }
+    const sd = this.readySoldier(kind);
+    if (!sd) return this.checkTower(kind, p);
+    return this.placeSoldier(sd.id, p);
+  }
+
+  placeSoldier(id: string, p: Point): Result {
+    const c = this.checkSoldier(id, p);
     if (!c.ok) return c;
+    return this.addTower(id, soldierById(id).cls, p);
+  }
+
+  private addTower(soldier: string, kind: TowerKind, p: Point): Result {
     const cost = TOWERS[kind].levels[0].cost;
     this.gold -= cost;
-    this.towers.push({ id: this.nextId++, kind, x: p.x, y: p.y, level: 1, cooldown: 0, invested: cost });
+    this.towers.push({ id: this.nextId++, soldier, kind, x: p.x, y: p.y, level: 1, cooldown: 0, invested: cost });
     this.record.peakTowers = Math.max(this.record.peakTowers, this.towers.length);
     return OK;
   }
@@ -464,8 +539,8 @@ export class World {
     t.level++;
     if (hero) {
       this.record.heroes++;
-      const name = towerName(t.kind, t.level);
-      this.emit(`${name}${josaIGa(name)} 소환됐다!`);
+      const name = this.unitName(t);
+      this.emit(`${name}${josaIGa(name)} 깨어났다!`);
     }
     return OK;
   }
@@ -552,23 +627,69 @@ export class World {
 
   // ---------- 라운드 ----------
 
+  /** 다음 라운드를 지금 부를 수 있는지: 정비 중이거나, 전투 중 이번 라운드 마지막 적이 callWindow초 안에 나올 때 */
+  canCallNext(): boolean {
+    if (!this.endless && this.round >= this.finalRound) return false;
+    if (this.phase === 'build') return true;
+    return this.phase === 'wave' && this.lastSpawnAt - this.time <= NEXT_ROUND.callWindow;
+  }
+
+  /** 전투 중 미리 부르기가 열리기까지 남은 초(이미 열렸거나 정비 중이면 0) */
+  callOpensIn(): number {
+    if (this.phase !== 'wave') return 0;
+    return Math.max(0, this.lastSpawnAt - this.time - NEXT_ROUND.callWindow);
+  }
+
+  /** 지금 다음 라운드를 부르면 받는 골드(1라운드 전·저절로 시작은 0) */
+  earlyBonus(): number {
+    if (this.round === 0 || !this.canCallNext()) return 0;
+    const saved = this.phase === 'build' ? (this.nextIn ?? 0) : NEXT_ROUND.autoDelay;
+    return Math.ceil(saved) * NEXT_ROUND.goldPerSec;
+  }
+
+  /** 플레이어가 다음 라운드를 부른다(빨리 부르면 보너스 골드) */
+  callNextRound(): Result {
+    if (!this.canCallNext()) return fail(!this.endless && this.round >= this.finalRound ? '마지막 라운드예요' : `${Math.ceil(this.callOpensIn())}초 뒤부터 다음 라운드를 부를 수 있어요`);
+    const bonus = this.earlyBonus();
+    const res = this.startRound();
+    if (res.ok && bonus > 0) {
+      this.gold += bonus;
+      this.emit(`빨리 불러 +${bonus}골드!`);
+    }
+    return res;
+  }
+
+  /** 다음 라운드를 시작한다(보너스 없음). 전투 중이면 이번 라운드 적 뒤에 이어 붙는다 */
   startRound(): Result {
-    if (this.phase !== 'build') return fail('지금은 라운드를 시작할 수 없어요');
+    if (!this.canCallNext()) return fail('지금은 라운드를 시작할 수 없어요');
     this.round++;
     this.phase = 'wave';
-    this.waveTime = 0;
-    this.spawnQueue = buildWave(this.chapter, this.round, this.map.nests.length);
+    this.nextIn = null;
+    const wave = buildWave(this.chapter, this.round, this.map.nests.length).map((s) => ({ ...s, at: s.at + this.time }));
+    this.spawnQueue = [...this.spawnQueue, ...wave].sort((a, b) => a.at - b.at);
+    this.lastSpawnAt = Math.max(this.time, ...wave.map((s) => s.at));
     this.event = roundEvent(this.chapter, this.round);
     if (this.event) this.emit(`사건 — ${ROUND_EVENTS[this.event].name}! ${ROUND_EVENTS[this.event].desc}`);
     return OK;
   }
 
   step(dt: number): void {
+    if (this.phase === 'build') {
+      // 라운드를 막고 나면 autoDelay초 뒤 저절로 다음 라운드
+      if (this.nextIn !== null) {
+        this.nextIn -= dt;
+        if (this.nextIn <= 0) {
+          this.nextIn = null;
+          this.startRound();
+          this.emit(`${this.round}라운드가 시작됐다!`);
+        }
+      }
+      return;
+    }
     if (this.phase !== 'wave') return;
     this.time += dt;
-    this.waveTime += dt;
 
-    while (this.spawnQueue.length && this.spawnQueue[0].at <= this.waveTime) {
+    while (this.spawnQueue.length && this.spawnQueue[0].at <= this.time) {
       const s = this.spawnQueue.shift()!;
       this.spawnEnemy(s.kind, this.pickLane(s.lane), 0, undefined, s.elite);
     }
@@ -591,7 +712,8 @@ export class World {
       campHp: this.campHp,
       towers: this.towers.map((t) => `${t.kind}${t.level}@${t.x},${t.y}`),
       enemies: this.enemies.length,
-      companions: [...this.companions],
+      deck: [...this.deck],
+      nextIn: this.nextIn,
     };
   }
 
@@ -837,11 +959,7 @@ export class World {
       return;
     }
     this.phase = 'build';
+    this.nextIn = NEXT_ROUND.autoDelay;
     this.emit(`${this.round}라운드를 막아 냈다!`);
-    for (const companion of this.chapter.companions.filter((c) => c.afterRound === this.round)) {
-      this.companions.push(companion.id);
-      this.emit(`${companion.name}이(가) 종소리를 듣고 달려왔다! ${companion.text}`);
-      if (companion.line) this.emit(`${companion.name}: "${companion.line}"`);
-    }
   }
 }

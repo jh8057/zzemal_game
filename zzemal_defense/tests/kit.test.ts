@@ -13,7 +13,7 @@ function fakeText() {
     setText: (s: string) => ((t.text = s), t),
     setVisible: (v: boolean) => ((t.visible = v), t),
   } as Record<string, unknown> & { text: string; visible: boolean; style: { fontSize: string; fontFamily: string } };
-  for (const m of ['setColor', 'setWordWrapWidth', 'setAlign', 'setOrigin', 'setDepth', 'setAlpha', 'setPosition']) t[m] = () => t;
+  for (const m of ['setFontStyle', 'setColor', 'setWordWrapWidth', 'setAlign', 'setOrigin', 'setDepth', 'setAlpha', 'setPosition']) t[m] = () => t;
   return t;
 }
 

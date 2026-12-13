@@ -7,7 +7,7 @@
 //   - arrow(아처 타워만 봇): 자리는 잘 고르지만 아처 타워만 짓는다 → 져야 한다(특정 타워가 필요).
 //   - naive(단순 봇): 모든 타워를 쓰지만 지형·상성을 모르고 기본 사거리로 길을 많이 덮는 곳에 짓는다 → 져야 한다.
 // 봇은 매 정비 시간에 "길을 덮는 정도 × 화력 ÷ 비용"이 가장 큰 행동(새로 짓기 또는 강화)을 고른다. 무작위 요소는 없다.
-import { BRIDGE_SLOW, CRYSTAL_DAMAGE_BONUS, ICE_FAST, SWAMP_SLOW, ENEMIES, PEDESTAL_DAMAGE_BONUS, SPRING_COOLDOWN, GROUND_ONLY, MAX_LEVEL, TOWERS, type Chapter, type EnemyKind, type TowerKind } from '../src/config';
+import { DECK_SIZE, defaultDeck, rosterFor, BRIDGE_SLOW, CRYSTAL_DAMAGE_BONUS, ICE_FAST, SWAMP_SLOW, ENEMIES, PEDESTAL_DAMAGE_BONUS, SPRING_COOLDOWN, GROUND_ONLY, MAX_LEVEL, TOWERS, type Chapter, type EnemyKind, type TowerKind } from '../src/config';
 import { key, type Point } from '../src/logic/grid';
 import { World } from '../src/logic/world';
 
@@ -134,8 +134,6 @@ function buildPhase(bot: BotKind, w: World, baseWeight: Map<string, number>): vo
       if (!best || value > best.value) best = { value, act };
     };
     for (const kind of kinds) {
-      // 서리 타워는 아처 타워 3개당 1개까지만
-      if (kind === 'frost' && (counts.frost ?? 0) * 3 >= (counts.arrow ?? 0)) continue;
       const cost = TOWERS[kind].levels[0].cost;
       if (w.gold < cost) continue;
       let spot: Point | null = null;
@@ -171,8 +169,35 @@ function buildPhase(bot: BotKind, w: World, baseWeight: Map<string, number>): vo
   }
 }
 
-export function play(ch: Chapter, bot: BotKind): { won: boolean; round: number; hp: number; log: string[]; boss: string[] } {
-  const w = new World(ch);
+/** 봇이 들고 갈 덱(2026-12-13 덱 규칙). 아처 타워만 봇은 궁수만, 단순 봇은 처음 덱, 공략 봇은 덱 후보를 다 해 보고 가장 잘 막은 덱 */
+export function botDeck(ch: Chapter, bot: BotKind): string[] {
+  if (bot === 'arrow') return rosterFor(ch).filter((s) => s.cls === 'arrow').map((s) => s.id);
+  if (bot === 'naive') return defaultDeck(ch);
+  let best: { deck: string[]; score: number } | null = null;
+  for (const deck of deckCandidates(ch)) {
+    const r = play(ch, 'smart', deck);
+    const score = r.won ? 100 + r.hp : r.round;
+    if (!best || score > best.score) best = { deck, score };
+  }
+  return best!.deck;
+}
+
+/** 병과를 DECK_SIZE개 고르는 모든 조합(병과마다 첫 병사), 병과가 DECK_SIZE보다 적으면 두 번째 병사로 채운 처음 덱 하나 */
+function deckCandidates(ch: Chapter): string[][] {
+  const roster = rosterFor(ch);
+  const classes = [...new Set(roster.map((s) => s.cls))];
+  if (classes.length <= DECK_SIZE) return [defaultDeck(ch)];
+  const out: string[][] = [];
+  const pick = (start: number, cur: TowerKind[]) => {
+    if (cur.length === DECK_SIZE) return void out.push(cur.map((c) => roster.find((s) => s.cls === c)!.id));
+    for (let i = start; i < classes.length; i++) pick(i + 1, [...cur, classes[i]]);
+  };
+  pick(0, []);
+  return out;
+}
+
+export function play(ch: Chapter, bot: BotKind, deck: string[] = botDeck(ch, bot)): { won: boolean; round: number; hp: number; log: string[]; boss: string[]; deck: string[] } {
+  const w = new World(ch, ch.map, deck);
   const log: string[] = [];
   const boss: string[] = [];
   // 여러 둥지의 길이 겹치는 칸은 그만큼 가치가 크다
@@ -205,6 +230,6 @@ export function play(ch: Chapter, bot: BotKind): { won: boolean; round: number; 
     w.events = [];
     log.push(`    ${w.round}라운드: 체력 ${hpBefore}→${w.campHp}, 골드 ${w.gold}, 샌 적 ${leaks.join(',') || '없음'}, 타워 ${w.towers.map((x) => x.kind[0] + x.level).join(' ')}${bossNote.length ? ' | 보스: ' + bossNote.join(', ') : ''}`);
   }
-  return { won: w.phase === 'won', round: w.round, hp: w.campHp, log, boss };
+  return { won: w.phase === 'won', round: w.round, hp: w.campHp, log, boss, deck: w.deck };
 }
 

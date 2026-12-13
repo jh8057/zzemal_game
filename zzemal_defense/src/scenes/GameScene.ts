@@ -23,14 +23,18 @@ import {
   MAX_LEVEL,
   HERO_LEVEL,
   towerLevel,
-  towerName,
-  josaIGa,
   ROWS,
   SELL_RATE,
   TILE,
   TOP,
   TOWERS,
   WIDTH,
+  CLASS_NAME,
+  DECK_SIZE,
+  defaultDeck,
+  rosterFor,
+  soldierById,
+  soldierTitle,
   type EnemyKind,
   type TowerKind,
 } from '../config';
@@ -46,16 +50,38 @@ import { loadEndlessBest, recordEndless, type EndlessBest } from '../logic/endle
 import { challengeId, challengeName, challengeState, chapterChallenges, loadChallenges, recordChallenges, type ChallengeProgress } from '../logic/challenges';
 import { leakLines, nestNames } from '../logic/leaks';
 import { World, type Enemy } from '../logic/world';
-import { renderPixelMap } from '../pixel/mapArt';
 import { Bgm, type Mood } from '../audio/bgm';
 import { HERALD_LINES } from '../pixel/heralds';
-import { ENEMY_COLOR, ENEMY_MOTION, ICON_SPRITES, STYLES, buildStyleSprites, type PixelStyle } from '../pixel/sprites';
+import { ENEMY_COLOR, ENEMY_MOTION } from '../pixel/sprites';
+import { TOON_ICONS, TOON_PREFIX, buildToonSprites } from '../art/toon';
+import { renderToonMap } from '../art/toonMap';
 import { UiKit, type ButtonOpt, type IconOpt, type LabelOpt } from '../ui/kit';
 import { drawBottomBar, type CardRect } from '../ui/bottomBar';
 import { drawPartyPanel } from '../ui/partyPanel';
 import { drawTopBar } from '../ui/topBar';
 
-type Mode = { kind: 'none' } | { kind: 'tower'; tower: TowerKind } | { kind: 'rain' };
+type Mode = { kind: 'none' } | { kind: 'soldier'; id: string } | { kind: 'rain' };
+
+/** 챕터마다 마지막으로 고른 덱을 기억한다(다시 할 때 같은 덱으로) */
+const DECK_KEY = 'zzemal-defense:deck:v1';
+function loadDecks(): Record<number, string[]> {
+  try {
+    const raw = globalThis.localStorage?.getItem(DECK_KEY);
+    const data: unknown = raw ? JSON.parse(raw) : {};
+    return data && typeof data === 'object' ? (data as Record<number, string[]>) : {};
+  } catch {
+    return {};
+  }
+}
+function saveDeck(chapterId: number, deck: string[]): void {
+  try {
+    const all = loadDecks();
+    all[chapterId] = deck;
+    globalThis.localStorage?.setItem(DECK_KEY, JSON.stringify(all));
+  } catch {
+    // 저장소를 못 쓰면 이번 판에서만 기억한다
+  }
+}
 
 type Tone = 'info' | 'warn' | 'good';
 
@@ -81,6 +107,8 @@ export class GameScene extends Phaser.Scene {
   private speed = 1;
   private paused = false;
   private menuOpen = false;
+  /** 챕터 시작 덱 고르기 창(고른 병사 id). null이면 닫힘 */
+  private deckPick: string[] | null = null;
   // 픽셀 아트 챕터용
   private mapImage: Phaser.GameObjects.Image | null = null;
   private towerSprites = new Map<number, { body: Phaser.GameObjects.Image; raft: Phaser.GameObjects.Image | null }>();
@@ -125,10 +153,9 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.cameras.main.setBackgroundColor(UI.bg);
-    // 픽셀 아트 스프라이트와 아이콘을 한 번만 만든다
-    for (const [key, make] of ICON_SPRITES) if (!this.textures.exists(key)) this.textures.addCanvas(key, make().toCanvas());
-    for (const style of Object.keys(STYLES) as PixelStyle[])
-      for (const [key, cv] of buildStyleSprites(style)) if (!this.textures.exists(key)) this.textures.addCanvas(key, cv);
+    // 치비 카툰 스프라이트와 아이콘을 한 번만 만든다(2026-12-13 도트 폐기)
+    for (const [key, make] of TOON_ICONS) if (!this.textures.exists(key)) this.textures.addCanvas(key, make());
+    for (const [key, cv] of buildToonSprites()) if (!this.textures.exists(key)) this.textures.addCanvas(key, cv);
     // 맵에 속한 그림은 맵 왼쪽 끝(MAP_X)만큼 옮겨 그린다
     this.entG = this.add.graphics().setDepth(1.95).setPosition(MAP_X, 0);
     this.shadowG = this.add.graphics().setDepth(0.9).setPosition(MAP_X, 0);
@@ -193,7 +220,7 @@ export class GameScene extends Phaser.Scene {
     for (let id = 1; id <= 10; id++) {
       const x = 120 + ((id - 1) % 5) * 250;
       const y = 300 + Math.floor((id - 1) / 5) * 320;
-      this.add.image(x, y, `hr-herald-${id}-${frame}`).setOrigin(0.5, 1).setScale(14).setDepth(51);
+      this.add.image(x, y, `${TOON_PREFIX}-herald-${id}-${frame}`).setOrigin(0.5, 1).setScale(1.6).setDepth(51);
       this.add.text(x, y + 10, `${id}`, { ...pf(14), color: '#2a1e2e' }).setOrigin(0.5, 0).setDepth(51);
     }
   }
@@ -231,10 +258,34 @@ export class GameScene extends Phaser.Scene {
     this.setupPixelArt();
     const ch = this.world.chapter;
     // 챕터 시작 띠: 1챕터는 전제부터
-    const lines = index === 0 ? [PROLOGUE, ch.intro] : [ch.intro];
-    const banner = { title: ch.title, lines: [...lines, `목표 — ${ch.goal}`], life: index === 0 ? 9 : 6 };
     this.banner = null;
-    this.startIntro(banner);
+    this.intro?.sprite.destroy();
+    this.intro = null;
+    // 덱 고르기부터(2026-12-13): 지난번 이 챕터에서 고른 덱, 없으면 처음 덱
+    const saved = loadDecks()[ch.id];
+    this.deckPick = saved ? World.validDeck(ch, saved) : [...this.world.deck];
+    if (!this.deckPick.length) this.deckPick = [...this.world.deck];
+  }
+
+  /** 덱을 확정하고 챕터 시작 연출로 */
+  private confirmDeck(): void {
+    if (!this.deckPick) return;
+    const res = this.world.setDeck(this.deckPick);
+    if (!res.ok) return this.pushMessage(res.reason ?? '', 'warn');
+    saveDeck(this.world.chapter.id, this.world.deck);
+    this.deckPick = null;
+    const ch = this.world.chapter;
+    const lines = this.chapterIndex === 0 ? [PROLOGUE, ch.intro] : [ch.intro];
+    this.startIntro({ title: ch.title, lines: [...lines, `목표 — ${ch.goal}`], life: this.chapterIndex === 0 ? 9 : 6 });
+  }
+
+  private toggleDeckPick(id: string): void {
+    const pick = this.deckPick;
+    if (!pick) return;
+    const i = pick.indexOf(id);
+    if (i >= 0) pick.splice(i, 1);
+    else if (pick.length < DECK_SIZE) pick.push(id);
+    else this.pushMessage(`덱은 ${DECK_SIZE}명까지예요`, 'warn');
   }
 
   // ---------- 입력 ----------
@@ -259,7 +310,7 @@ export class GameScene extends Phaser.Scene {
     }
     // 위에 그려진 UI부터(나중에 그린 것이 위)
     if (this.ui.click(p.x, p.y)) return;
-    if (this.menuOpen || w.phase === 'won' || w.phase === 'lost') return;
+    if (this.menuOpen || this.deckPick || w.phase === 'won' || w.phase === 'lost') return;
     const tile = this.tileAt(p.x, p.y);
     if (!tile) return;
     const m = this.mode;
@@ -273,10 +324,12 @@ export class GameScene extends Phaser.Scene {
         this.sfx.play('warn');
         this.pushMessage(res.reason, 'warn');
       }
-    } else if (m.kind === 'tower') {
-      const res = w.placeTower(m.tower, tile);
-      if (res.ok) this.sfx.play('build');
-      else if (res.reason) {
+    } else if (m.kind === 'soldier') {
+      const res = w.placeSoldier(m.id, tile);
+      if (res.ok) {
+        this.sfx.play('build');
+        this.mode = { kind: 'none' };
+      } else if (res.reason) {
         this.sfx.play('warn');
         this.pushMessage(res.reason, 'warn');
       }
@@ -301,7 +354,12 @@ export class GameScene extends Phaser.Scene {
 
   private toggleMode(mode: Mode): void {
     const w = this.world;
-    if (mode.kind === 'tower' && !w.towerUnlocked(mode.tower)) return this.pushMessage('아직 이 타워를 지을 동료가 없어요', 'warn');
+    if (mode.kind === 'soldier' && w.deployed(mode.id)) {
+      // 이미 선 병사 카드를 누르면 그 병사를 고른다
+      this.mode = { kind: 'none' };
+      this.selectedTower = w.towers.find((t) => t.soldier === mode.id)?.id ?? null;
+      return;
+    }
     const same = JSON.stringify(mode) === JSON.stringify(this.mode);
     this.mode = same ? { kind: 'none' } : mode;
     this.selectedTower = null;
@@ -332,7 +390,7 @@ export class GameScene extends Phaser.Scene {
     const res = this.world.upgradeTower(this.selectedTower);
     const t = this.world.towers.find((x) => x.id === this.selectedTower);
     if (res.ok) this.sfx.play('upgrade');
-    if (res.ok && t && t.level < HERO_LEVEL) this.pushMessage(`${TOWERS[t.kind].name} ${t.level}단계`, 'good');
+    if (res.ok && t && t.level < HERO_LEVEL) this.pushMessage(`${this.world.unitName(t)} ${t.level}단계`, 'good');
     else if (res.reason) {
       this.sfx.play('warn');
       this.pushMessage(res.reason, 'warn');
@@ -352,16 +410,19 @@ export class GameScene extends Phaser.Scene {
     if (this.selectedTower === null) return;
     const res = this.world.cycleAim(this.selectedTower);
     const t = this.world.towers.find((x) => x.id === this.selectedTower);
-    if (res.ok && t) this.pushMessage(`${TOWERS[t.kind].name}: ${AIM_NAMES[t.aim ?? 'first']} 노림`, 'info');
+    if (res.ok && t) this.pushMessage(`${this.world.unitName(t)}: ${AIM_NAMES[t.aim ?? 'first']} 노림`, 'info');
     else if (res.reason) this.pushMessage(res.reason, 'warn');
   }
 
+  /** 다음 라운드 부르기(1라운드는 전투 시작). 빨리 부르면 보너스 골드 */
   private startRound(): void {
     const w = this.world;
-    if (w.phase !== 'build') return;
     this.endIntro();
-    const res = w.startRound();
-    if (!res.ok) return;
+    const res = w.callNextRound();
+    if (!res.ok) {
+      if (res.reason) this.pushMessage(res.reason, 'warn');
+      return;
+    }
     const boss = w.chapter.bosses.some((b) => b.round === w.round);
     this.sfx.play(boss ? 'boss' : 'round');
     const tag = w.round === w.finalRound ? ' — 마지막 라운드' : boss ? ' — 무언가 큰 것이 다가온다' : '';
@@ -384,6 +445,13 @@ export class GameScene extends Phaser.Scene {
       } else this.menuOpen = true;
       return;
     }
+    if (this.deckPick) {
+      if (e.code === 'Space' || e.code === 'Enter') {
+        e.preventDefault();
+        this.confirmDeck();
+      }
+      return;
+    }
     if (this.menuOpen) {
       if (this.codex && (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
         this.codexSel = codexMove(this.codex, this.codexSel, e.code);
@@ -393,14 +461,14 @@ export class GameScene extends Phaser.Scene {
     if (e.code === 'Space') {
       e.preventDefault();
       if (this.intro) this.endIntro();
-      else if (w.phase === 'build') this.startRound();
+      else if (w.phase === 'build' || (w.phase === 'wave' && w.canCallNext())) this.startRound();
       else if (w.phase === 'won' || w.phase === 'lost') this.afterEnd();
       return;
     }
     const digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'].indexOf(e.code);
     if (digit >= 0) {
-      const kind = w.chapterTowers()[digit];
-      if (kind) this.toggleMode({ kind: 'tower', tower: kind });
+      const id = w.deck[digit];
+      if (id) this.toggleMode({ kind: 'soldier', id });
       return;
     }
     switch (e.code) {
@@ -463,7 +531,7 @@ export class GameScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     const w = this.world;
     const realDt = Math.min(delta / 1000, 0.1);
-    if (!this.paused && !this.menuOpen) {
+    if (!this.paused && !this.menuOpen && !this.deckPick) {
       const total = realDt * this.speed;
       const steps = Math.max(1, Math.ceil(total / (1 / 60)));
       for (let i = 0; i < steps; i++) w.step(total / steps);
@@ -557,29 +625,26 @@ export class GameScene extends Phaser.Scene {
     w.events = [];
   }
 
-  /** 이 챕터의 그림 버전 */
-  private get art(): PixelStyle {
-    return this.world.chapter.art;
-  }
-
-  /** 이 버전의 텍스처 이름 앞머리 */
+  /** 텍스처 이름 앞머리(치비 카툰) */
   private get prefix(): string {
-    return STYLES[this.art].prefix;
+    return TOON_PREFIX;
   }
 
-  /** 픽셀 한 개를 화면에서 몇 배로 키우는지(12px 4배, 16px 3배, 24px 2배) */
+  /** 그림을 화면에서 줄이는 배율(한 칸 96px 그림 → 48px) */
   private get pxScale(): number {
-    return 3 / STYLES[this.art].unit;
+    return 0.5;
   }
 
+  /** 병과 대표 그림(그 병과 첫 병사) */
   private towerKey(kind: TowerKind, lv: number): string {
     return `${this.prefix}-${kind}-${lv}`;
   }
 
-  /** 카드·초상의 타워 그림 크기(16px 기준 2배 = 화면 32px 폭) */
-  private towerIconScale(): number {
-    return 2 / STYLES[this.art].unit;
+  /** 병사 그림(soldier가 ''이면 병과 대표) */
+  private soldierKey(soldier: string, kind: TowerKind, lv: number): string {
+    return soldier ? `${this.prefix}-s-${soldier}-${lv}` : this.towerKey(kind, lv);
   }
+
 
   private enemyKey(kind: EnemyKind, frame: number): string {
     return `${this.prefix}-${kind}-${frame}`;
@@ -710,7 +775,7 @@ export class GameScene extends Phaser.Scene {
     this.mapImage = null;
     const key = 'px-map';
     if (this.textures.exists(key)) this.textures.remove(key);
-    this.textures.addCanvas(key, renderPixelMap(this.world, this.art, this.world.chapter.artTheme ?? 'forest'));
+    this.textures.addCanvas(key, renderToonMap(this.world, this.world.chapter.artTheme ?? 'forest'));
     this.mapImage = this.add.image(MAP_X, TOP, key).setOrigin(0, 0).setScale(this.pxScale).setDepth(0.5);
     this.previewSprite = this.add.image(0, 0, this.towerKey('arrow', 1)).setOrigin(0.5, 1).setScale(this.pxScale).setAlpha(0.6).setDepth(1.5).setVisible(false);
   }
@@ -728,13 +793,12 @@ export class GameScene extends Phaser.Scene {
       const bx = MAP_X + tw.x * TILE + TILE / 2;
       const by = TOP + (tw.y + 1) * TILE;
       if (!s) {
-        const raft = w.terrainAt(tw) === 'water' ? this.add.image(bx, by - 3, `${this.prefix}-raft`).setOrigin(0.5, 1).setScale(PX_SCALE) : null;
-        s = { body: this.add.image(bx, by, this.towerKey(tw.kind, 1)).setOrigin(0.5, 1).setScale(scale), raft };
+        s = { body: this.add.image(bx, by, this.soldierKey(tw.soldier, tw.kind, 1)).setOrigin(0.5, 1).setScale(scale), raft: null };
         this.towerSprites.set(tw.id, s);
       }
-      const key = this.towerKey(tw.kind, tw.level);
+      const key = this.soldierKey(tw.soldier, tw.kind, tw.level);
       if (s.body.texture.key !== key && this.textures.exists(key)) s.body.setTexture(key);
-      s.body.setPosition(bx, by - (s.raft ? 6 : 0)).setDepth(1 + tw.y * 0.01);
+      s.body.setPosition(bx, by + 4).setDepth(1 + tw.y * 0.01);
       s.raft?.setDepth(1 + tw.y * 0.01 - 0.001);
     }
     for (const [id, s] of this.towerSprites)
@@ -775,13 +839,16 @@ export class GameScene extends Phaser.Scene {
         const t = phase / 4;
         let dy = 0;
         let dx = 0;
-        if (motion.style === 'hop') dy = (frame === 2 ? -4 : frame === 0 ? 0 : -2) * PX_SCALE; // 0 착지(찌그러짐) → 2 공중
-        else if (motion.style === 'scurry') dy = frame % 2 ? -PX_SCALE : 0;
-        else if (motion.style === 'plod') dx = (frame === 1 || frame === 2 ? 1 : 0) * PX_SCALE;
-        else if (motion.style === 'stomp') dy = frame === 1 || frame === 3 ? -PX_SCALE : 0;
-        else dy = Math.round(Math.sin(t * Math.PI * 2) * 2) * PX_SCALE;
-        const sx = MAP_X + Math.round((e.x * TILE) / PX_SCALE) * PX_SCALE + (s.flip ? -dx : dx);
-        const sy = Math.round((TOP + e.y * TILE) / PX_SCALE) * PX_SCALE + dy;
+        // 움직임 크기(화면 픽셀). 부드러운 그림이라 사인 곡선으로 이어 준다
+        const MU = 3;
+        const wave = Math.sin(t * Math.PI * 2);
+        if (motion.style === 'hop') dy = -Math.abs(Math.sin(t * Math.PI * 2)) * 4 * MU;
+        else if (motion.style === 'scurry') dy = -Math.abs(Math.sin(t * Math.PI * 4)) * MU;
+        else if (motion.style === 'plod') dx = wave * MU * 0.7;
+        else if (motion.style === 'stomp') dy = -Math.abs(Math.sin(t * Math.PI * 4)) * MU;
+        else dy = wave * 2 * MU;
+        const sx = MAP_X + e.x * TILE + (s.flip ? -dx : dx);
+        const sy = TOP + e.y * TILE + dy;
         s.img
           .setTexture(this.enemyKey(e.kind, frame))
           .setFlipX(s.flip)
@@ -821,16 +888,7 @@ export class GameScene extends Phaser.Scene {
     g.clear();
     const t = this.time.now / 1000;
     this.syncPixelSprites();
-    // 황혼빛: 해가 오른쪽 위에 있어 그림자가 왼쪽 아래로 길게
     this.shadowG.clear();
-    if (this.art === 'dusk') {
-      const sg = this.shadowG;
-      sg.fillStyle(0x321446, 0.32);
-      const long = (bx: number, by: number, half: number, len: number) =>
-        sg.fillPoints([new Phaser.Math.Vector2(bx - half, by), new Phaser.Math.Vector2(bx + half, by), new Phaser.Math.Vector2(bx + half - len, by + len * 0.45), new Phaser.Math.Vector2(bx - half - len, by + len * 0.45)], true);
-      for (const tw of w.towers) long(tw.x * TILE + TILE / 2, TOP + (tw.y + 1) * TILE - 4, 14, 34);
-      for (const e of w.enemies) if (w.targetable(e)) long(e.x * TILE, TOP + e.y * TILE + 10, ENEMIES[e.kind].radius * TILE * 0.8, ENEMIES[e.kind].boss ? 30 : 18);
-    }
 
     for (const tw of w.towers) {
       if (tw.kind !== 'drum' && w.buffOf(tw) > 0) {
@@ -853,7 +911,7 @@ export class GameScene extends Phaser.Scene {
         }
         if (tw.level < MAX_LEVEL && !shape) {
           g.lineStyle(2, 0xe0a030, 0.5);
-          g.strokeCircle(px + TILE / 2, py + TILE / 2, w.rangeAt(tw.kind, tw.level + 1, tw) * TILE);
+          g.strokeCircle(px + TILE / 2, py + TILE / 2, w.rangeAt(tw.kind, tw.level + 1, tw, tw.soldier) * TILE);
         }
         g.lineStyle(2, 0xffd166, 1);
         g.strokeRect(px + 2, py + 2, TILE - 4, TILE - 4);
@@ -927,11 +985,11 @@ export class GameScene extends Phaser.Scene {
     }
 
     // 타워 모드: 지을 수 있는 칸을 옅게 표시
-    if (this.mode.kind === 'tower') {
-      const kind = this.mode.tower;
+    if (this.mode.kind === 'soldier') {
+      const id = this.mode.id;
       for (let y = 0; y < ROWS; y++) {
         for (let x = 0; x < COLS; x++) {
-          const r = w.checkTower(kind, { x, y });
+          const r = w.checkSoldier(id, { x, y });
           // 골드만 부족한 칸도 지을 수 있는 자리로 보여 준다
           if (r.ok || r.reason === '골드가 부족해요') {
             g.fillStyle(0xffffff, w.terrainAt({ x, y }) === 'hill' ? 0.32 : 0.2);
@@ -953,18 +1011,19 @@ export class GameScene extends Phaser.Scene {
     }
 
     // 배치 미리보기
-    if (this.hover && this.mode.kind === 'tower') {
+    if (this.hover && this.mode.kind === 'soldier') {
       const h = this.hover;
       const px = h.x * TILE;
       const py = TOP + h.y * TILE;
-      const kind = this.mode.tower;
-      const ok = w.checkTower(kind, h).ok;
+      const sid = this.mode.id;
+      const kind = soldierById(sid).cls;
+      const ok = w.checkSoldier(sid, h).ok;
       g.fillStyle(ok ? PLACE.ok : PLACE.bad, 0.3);
       g.fillRoundedRect(px, py, TILE, TILE, 8);
       if (this.previewSprite) {
         this.previewSprite
-          .setTexture(this.towerKey(kind, 1))
-          .setPosition(MAP_X + px + TILE / 2, py + TILE)
+          .setTexture(this.soldierKey(sid, kind, 1))
+          .setPosition(MAP_X + px + TILE / 2, py + TILE + 4)
           .setVisible(ok);
       }
       const shape = w.shapeOfTower({ kind, level: 1, x: h.x, y: h.y });
@@ -972,7 +1031,7 @@ export class GameScene extends Phaser.Scene {
         this.drawShape(g, shape, ok ? 0x6ad86a : 0xe8506a, 0.3);
       } else {
         g.lineStyle(2, ok ? 0x2e7d32 : 0xb23a1f, 0.6);
-        g.strokeCircle(px + TILE / 2, py + TILE / 2, w.rangeAt(kind, 1, h) * TILE);
+        g.strokeCircle(px + TILE / 2, py + TILE / 2, w.rangeAt(kind, 1, h, sid) * TILE);
       }
       const minR = TOWERS[kind].levels[0].minRange;
       if (minR) {
@@ -1034,9 +1093,9 @@ export class GameScene extends Phaser.Scene {
     drawPartyPanel(this.ui, g, {
       world: this.world,
       challenges: this.challenges,
-      towerKey: (kind, lv) => this.towerKey(kind, lv),
-      raftKey: `${this.prefix}-raft`,
-      iconScale: this.towerIconScale(),
+      soldierKey: (id, kind, lv) => this.soldierKey(id, kind, lv),
+      fitScale: (key, box, max) => this.fitScale(key, box, max),
+      onPick: (id) => this.toggleMode({ kind: 'soldier', id }),
     });
     this.drawEnemyInfo(g);
     this.drawBossBars(g);
@@ -1047,6 +1106,7 @@ export class GameScene extends Phaser.Scene {
     this.drawBanner(g, dt);
     this.drawIntro();
     this.drawEndModal();
+    this.drawDeckPick();
     this.drawMenu();
 
     this.ui.end();
@@ -1091,8 +1151,8 @@ export class GameScene extends Phaser.Scene {
       g.fillStyle(UI.frameDark, 1).fillRect(x0 + 12, y, 30, 30);
       g.fillStyle(def.boss ? UI.blood : UI.inset, 1).fillRect(x0 + 13, y + 1, 28, 28);
       const ek = this.enemyKey(kind, 0);
-      if (this.textures.exists(ek)) this.icon(x0 + 27, y + 15, ek, { scale: (def.boss ? 1 : 1.5) / STYLES[this.art].unit });
-      else this.icon(x0 + 27, y + 15, 'icon-skull', { scale: 2, tint: def.boss ? 0xff8a7a : 0xcfc4ad });
+      if (this.textures.exists(ek)) this.icon(x0 + 27, y + 15, ek, { scale: this.fitScale(ek, 30, 1) });
+      else this.icon(x0 + 27, y + 15, 'icon-skull', { scale: 0.85, tint: def.boss ? 0xff8a7a : 0xcfc4ad });
       this.label(x0 + 48, y + 2, def.name, { color: def.boss ? UI.red : UI.bone, wrap: cw - 64 });
       const traits = enemyTraits(def);
       this.label(x0 + 48, y + 17, [def.boss ? '보스' : `× ${n}`, ...traits].join(' · '), { color: def.boss ? UI.red : traits.length ? UI.goldText : UI.dim });
@@ -1106,10 +1166,10 @@ export class GameScene extends Phaser.Scene {
     let title = '지형';
     let body = '맵의 칸에 마우스를 올리면 지형 효과가 보입니다.';
     if (card) {
-      const def = TOWERS[card.tower];
-      const s = def.levels[0];
-      title = def.name;
-      body = towerBlurb(card.tower) + `\n피해 ${s.damage || '-'} · 사거리 ${s.range}`;
+      const sd = soldierById(card.soldier);
+      const s = TOWERS[sd.cls].levels[0];
+      title = soldierTitle(sd);
+      body = `특성 ${sd.trait}: ${sd.traitDesc}\n` + towerBlurb(sd.cls) + `\n피해 ${s.damage || '-'} · 사거리 ${s.range}`;
     } else if (this.pointer.x >= x0 && rows.some((r) => this.pointer.y >= r.y && this.pointer.y < r.y + 34)) {
       // 적 목록에 마우스를 올리면 특성과 상성(어떤 타워가 잘 듣는지)
       const kind = rows.find((r) => this.pointer.y >= r.y && this.pointer.y < r.y + 34)!.kind;
@@ -1125,11 +1185,11 @@ export class GameScene extends Phaser.Scene {
     const m = this.mode;
     this.cardRects = drawBottomBar(this.ui, g, {
       world: this.world,
-      activeTower: m.kind === 'tower' ? m.tower : null,
+      activeSoldier: m.kind === 'soldier' ? m.id : null,
       aimingRain: m.kind === 'rain',
-      towerKey: (kind, lv) => this.towerKey(kind, lv),
-      iconScale: this.towerIconScale(),
-      pickTower: (kind) => this.toggleMode({ kind: 'tower', tower: kind }),
+      soldierKey: (id, kind, lv) => this.soldierKey(id, kind, lv),
+      fitScale: (key, box, max) => this.fitScale(key, box, max),
+      pickSoldier: (id) => this.toggleMode({ kind: 'soldier', id }),
       startRound: () => this.startRound(),
       toggleRain: () => this.toggleRain(),
       castBreath: () => this.castBreath(),
@@ -1139,16 +1199,18 @@ export class GameScene extends Phaser.Scene {
   /** 배치 미리보기 위 한 줄: 이 자리 보너스(지형·샘·북)와 닿는 길 칸 수 */
   private drawPlaceHint(g: Phaser.GameObjects.Graphics): void {
     const h = this.hover;
-    if (!h || this.mode.kind !== 'tower' || this.menuOpen) return;
+    if (!h || this.mode.kind !== 'soldier' || this.menuOpen) return;
+    const sid = this.mode.id;
+    const kind = soldierById(sid).cls;
     const w = this.world;
-    if (!w.checkTower(this.mode.tower, h).ok) return;
-    const text = placementHints(w, this.mode.tower, h).join(' · ');
+    if (!w.checkSoldier(sid, h).ok) return;
+    const text = placementHints(w, kind, h, sid).join(' · ');
     if (!text) return;
     const cx = Math.min(Math.max(MAP_X + h.x * TILE + TILE / 2, MAP_X + 120), RIGHT_X - 120);
     const y = TOP + h.y * TILE - 26;
     const ty = y < TOP + 4 ? TOP + (h.y + 1) * TILE + 8 : y;
     const t = this.label(cx, ty, text, { ox: 0.5, color: UI.goldText, depth: 5 });
-    g.fillStyle(UI.frameDark, 0.85).fillRect(cx - t.width / 2 - 6, ty - 3, t.width + 12, t.height + 6);
+    g.fillStyle(UI.frameDark, 0.85).fillRoundedRect(cx - t.width / 2 - 6, ty - 3, t.width + 12, t.height + 6, 6);
   }
 
   /** 선택한 타워 옆에 뜨는 작은 창: 능력치 + 강화·판매 */
@@ -1160,7 +1222,7 @@ export class GameScene extends Phaser.Scene {
     const cost = w.upgradeCost(sel);
     const lines: string[] = [];
     if (sel.kind === 'drum') {
-      lines.push(`옆 타워 피해 +${Math.round(s.buff! * 100)}% · 사거리 ${w.towerRange(sel).toFixed(1)}`);
+      lines.push(`옆 병사 피해 +${Math.round(s.buff! * 100)}% · 사거리 ${w.towerRange(sel).toFixed(1)}`);
     } else if (sel.kind === 'poison') {
       const buff = w.buffOf(sel);
       lines.push(`독 초당 ${w.poisonOf(sel)}${buff ? ` (북 +${Math.round(buff * 100)}%)` : ''} · 사거리 ${w.towerRange(sel).toFixed(1)}`);
@@ -1181,10 +1243,14 @@ export class GameScene extends Phaser.Scene {
     if (ground === 'pedestal') lines.push(`받침돌: 사거리 +${PEDESTAL_RANGE_BONUS}, 피해 +${Math.round(PEDESTAL_DAMAGE_BONUS * 100)}%`);
     if (sel.kind !== 'drum') lines.push(`이번 판 준 피해 ${Math.round(sel.dealt ?? 0)}`);
     const hero = w.nextIsHero(sel);
-    if (hero) lines.push(`영웅 소환 가능: ${w.heroLimit() - w.heroCount()}명 남음 (이 챕터 ${w.heroLimit()}명)`);
+    if (sel.soldier) {
+      const sd = soldierById(sel.soldier);
+      lines.unshift(`특성 ${sd.trait}: ${sd.traitDesc}`);
+    }
+    if (hero) lines.push(`영웅 각성 가능: ${w.heroLimit() - w.heroCount()}명 남음 (이 챕터 ${w.heroLimit()}명)`);
     if (cost !== null) {
       const n = towerLevel(sel.kind, sel.level + 1);
-      lines.push(`${hero ? towerName(sel.kind, HERO_LEVEL) : '다음 단계'}: ${levelLine(sel.kind, n)}`);
+      lines.push(`${hero ? '영웅 각성' : '다음 단계'}: ${levelLine(sel.kind, n)}`);
     }
 
     // 칸 모양 범위 타워: 사거리 숫자 대신 범위 칸 수
@@ -1207,7 +1273,7 @@ export class GameScene extends Phaser.Scene {
     if (px + pw > RIGHT_X - 4) px = tx - 34 - pw;
     const py = Math.max(TOP + 6, Math.min(MAP_BOTTOM - ph - 6, ty - 20));
     this.frame(g, px, py, pw, ph, UI.panel);
-    this.label(px + 14, py + 12, towerName(sel.kind, sel.level), { size: 14, color: UI.goldText });
+    this.label(px + 14, py + 12, w.unitName(sel), { size: 14, color: UI.goldText });
     this.label(px + pw - 14, py + 13, sel.level >= HERO_LEVEL ? '영웅' : '★'.repeat(sel.level) + '☆'.repeat(MAX_LEVEL - sel.level), { ox: 1, color: UI.goldText });
     lines.forEach((l, i) => this.label(px + 14, py + 38 + i * 16, l, { color: i === lines.length - 1 && cost !== null ? UI.dim : UI.bone, wrap: pw - 28 }));
     // 창을 누를 때 아래 맵이 눌리지 않게 막는다(버튼보다 먼저 넣어 버튼이 위에 오게)
@@ -1216,10 +1282,10 @@ export class GameScene extends Phaser.Scene {
     const half = (pw - 34) / 2;
     if (aimed) this.button(g, px + 12, by - 34, pw - 24, 28, `노림: ${AIM_NAMES[sel.aim ?? 'first']} (T로 바꾸기)`, () => this.cycleAimSelected());
     const heroFull = hero && w.heroCount() >= w.heroLimit();
-    this.button(g, px + 12, by, half, 28, cost === null ? '최고 단계' : heroFull ? '영웅 자리 없음' : hero ? `영웅 소환 ${cost}G` : `강화 ${cost}G`, () => this.upgradeSelected(), {
+    this.button(g, px + 12, by, half, 28, cost === null ? '최고 단계' : heroFull ? '영웅 자리 없음' : hero ? `영웅 각성 ${cost}G` : `강화 ${cost}G`, () => this.upgradeSelected(), {
       state: cost === null || heroFull || w.gold < cost ? 'off' : 'on',
     });
-    this.button(g, px + 22 + half, by, half, 28, `판매 +${Math.floor(sel.invested * SELL_RATE)}G`, () => this.sellSelected());
+    this.button(g, px + 22 + half, by, half, 28, `철수 +${Math.floor(sel.invested * SELL_RATE)}G`, () => this.sellSelected());
   }
 
   /** 살아 있는 보스의 큰 체력 막대(맵 아래쪽 가운데). 여럿이면 위로 쌓는다 */
@@ -1312,15 +1378,15 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     const finalBoss = w.chapter.bosses.find((b) => b.round === w.finalRound);
-    this.label(px + pw / 2, py + 42, won ? `${w.chapter.title} — 종이 울렸다` : '야영지가 무너졌다', { size: 22, ox: 0.5, oy: 0.5, color: won ? UI.goldText : UI.red, depth: 11 });
+    this.label(px + pw / 2, py + 42, won ? `${w.chapter.title} — 승리!` : '진지가 무너졌다', { size: 22, ox: 0.5, oy: 0.5, color: won ? UI.goldText : UI.red, depth: 11 });
     const body = won
-      ? `${w.chapter.outro}\n\n${finalBoss ? `${ENEMIES[finalBoss.kind].name}이(가) 물러났다. ` : ''}남은 체력 ${w.campHp}/20${next ? '\n순례단은 다시 흩어져 앞길을 살피러 간다.' : ''}`
-      : `${w.round}번째 무리를 막지 못하고 야영지가 무너졌다.\n종은 아직 멈춰 있다. 처음부터 다시 버텨 보자.`;
+      ? `${w.chapter.outro}\n\n${finalBoss ? `${ENEMIES[finalBoss.kind].name}이(가) 물러났다. ` : ''}남은 체력 ${w.campHp}/20${next ? '\n병사들은 다음 싸움터로 행군한다.' : ''}`
+      : `${w.round}번째 무리를 막지 못하고 진지가 무너졌다.\n덱과 배치를 바꿔 처음부터 다시 버텨 보자.`;
     if (won) this.drawStars(g, px + pw / 2, py + 72, starsFor(w.campHp), 9);
     this.label(px + pw / 2, py + 124, body, { ox: 0.5, oy: 0.5, align: 'center', color: UI.bone, depth: 11, wrap: pw - 60 });
     const mvp = w.topTower();
     const mvpY = py + ph - 100 - (leaks.length ? 22 : 0);
-    if (mvp) this.label(px + pw / 2, mvpY, `가장 활약한 타워: ${towerName(mvp.kind, mvp.level)} — 피해 ${Math.round(mvp.dealt!)}`, { ox: 0.5, oy: 0.5, color: UI.goldText, depth: 11 });
+    if (mvp) this.label(px + pw / 2, mvpY, `가장 활약한 병사: ${w.unitName(mvp)} — 피해 ${Math.round(mvp.dealt!)}`, { ox: 0.5, oy: 0.5, color: UI.goldText, depth: 11 });
     leaks.forEach((line, i) => this.label(px + pw / 2, mvpY + 24 + i * 22, line, { ox: 0.5, oy: 0.5, color: UI.red, depth: 11 }));
     if (won) {
       const list = chapterChallenges(w.chapter.id);
@@ -1347,9 +1413,57 @@ export class GameScene extends Phaser.Scene {
     this.label(px + pw / 2, py + 110, body, { ox: 0.5, oy: 0.5, align: 'center', color: UI.bone, depth: 11, wrap: pw - 60 });
     if (this.endlessNewBest) this.label(px + pw / 2, py + 160, '새 기록!', { size: 18, ox: 0.5, oy: 0.5, color: UI.goldText, depth: 11 });
     const mvp = w.topTower();
-    if (mvp) this.label(px + pw / 2, py + ph - 100, `가장 활약한 타워: ${towerName(mvp.kind, mvp.level)} — 피해 ${Math.round(mvp.dealt!)}`, { ox: 0.5, oy: 0.5, color: UI.goldText, depth: 11 });
+    if (mvp) this.label(px + pw / 2, py + ph - 100, `가장 활약한 병사: ${w.unitName(mvp)} — 피해 ${Math.round(mvp.dealt!)}`, { ox: 0.5, oy: 0.5, color: UI.goldText, depth: 11 });
     const label = next ? `${next.id}챕터로 (Space)` : '다시 하기 (Space)';
     this.button(g, px + pw / 2 - 110, py + ph - 56, 220, 36, label, () => this.afterEnd(), { state: 'on', size: 14, depth: 11 });
+  }
+
+  /** 챕터 시작 덱 고르기: 이 챕터에서 고를 수 있는 병사 중 DECK_SIZE명까지 */
+  private drawDeckPick(): void {
+    const pick = this.deckPick;
+    if (!pick || this.menuOpen) return;
+    const w = this.world;
+    const g = this.modalG;
+    g.fillStyle(0x1a1028, 0.72).fillRect(0, 0, WIDTH, HEIGHT);
+    this.hit(0, 0, WIDTH, HEIGHT, () => {});
+    const roster = rosterFor(w.chapter);
+    const cols = Math.min(8, roster.length);
+    const cell = 112;
+    const cellH = 150;
+    const gap = 10;
+    const rows = Math.ceil(roster.length / cols);
+    const pw = Math.max(560, cols * (cell + gap) - gap + 60);
+    const ph = 150 + rows * (cellH + gap) + 70;
+    const px = WIDTH / 2 - pw / 2;
+    const py = HEIGHT / 2 - ph / 2;
+    this.frame(g, px, py, pw, ph, UI.panel, UI.bronzeLight);
+    this.label(px + pw / 2, py + 30, `${w.chapter.title} — 출전할 병사 고르기`, { size: 22, ox: 0.5, oy: 0.5, color: UI.goldText, depth: 11 });
+    this.label(px + pw / 2, py + 62, `병사는 이 챕터에서 한 명씩만 배치할 수 있어요. 최대 ${DECK_SIZE}명을 데려갑니다.`, { ox: 0.5, oy: 0.5, color: UI.dim, depth: 11 });
+    this.label(px + pw / 2, py + 84, `고른 병사 ${pick.length} / ${DECK_SIZE}`, { size: 14, ox: 0.5, oy: 0.5, color: pick.length ? UI.bone : UI.red, depth: 11 });
+    const gx = px + pw / 2 - (cols * (cell + gap) - gap) / 2;
+    roster.forEach((sd, i) => {
+      const cx = gx + (i % cols) * (cell + gap);
+      const cy = py + 110 + Math.floor(i / cols) * (cellH + gap);
+      const n = pick.indexOf(sd.id);
+      const on = n >= 0;
+      g.fillStyle(UI.frameDark, 1).fillRoundedRect(cx, cy, cell, cellH, 12);
+      g.fillStyle(on ? UI.panel2 : UI.inset, 1).fillRoundedRect(cx + 3, cy + 3, cell - 6, cellH - 6, 10);
+      g.fillStyle(GLASS[sd.cls], on ? 0.55 : 0.2).fillRoundedRect(cx + 8, cy + 8, cell - 16, 78, 8);
+      if (on) g.lineStyle(3, UI.gold, 1).strokeRoundedRect(cx - 1, cy - 1, cell + 2, cellH + 2, 13);
+      const key = this.soldierKey(sd.id, sd.cls, 1);
+      this.icon(cx + cell / 2, cy + 88, key, { scale: this.fitScale(key, 84, 1), ox: 0.5, oy: 1, depth: 11, alpha: on ? 1 : 0.65 });
+      this.label(cx + cell / 2, cy + 92, soldierTitle(sd), { ox: 0.5, color: on ? UI.goldText : UI.bone, depth: 11 });
+      this.label(cx + cell / 2, cy + 110, `${sd.trait}`, { ox: 0.5, color: UI.dim, depth: 11 });
+      this.label(cx + cell / 2, cy + 126, `${sd.traitDesc} · ${TOWERS[sd.cls].levels[0].cost}G`, { ox: 0.5, color: UI.faint, depth: 11 });
+      if (on) {
+        g.fillStyle(UI.gold, 1).fillCircle(cx + 16, cy + 16, 11);
+        this.label(cx + 16, cy + 16, `${n + 1}`, { ox: 0.5, oy: 0.5, color: '#3d2a3e', depth: 11 });
+      }
+      this.hit(cx, cy, cell, cellH, () => this.toggleDeckPick(sd.id));
+    });
+    const by = py + ph - 52;
+    this.button(g, px + pw / 2 - 230, by, 140, 36, '처음 덱', () => (this.deckPick = defaultDeck(w.chapter)), { size: 14, depth: 11 });
+    this.button(g, px + pw / 2 - 70, by, 300, 36, '출전! (Space)', () => this.confirmDeck(), { state: pick.length ? 'on' : 'off', size: 14, depth: 11 });
   }
 
   /** 별점 3칸을 (cx, cy) 가운데에 그린다. 받은 별은 금색, 못 받은 별은 어둡게 */
@@ -1380,7 +1494,7 @@ export class GameScene extends Phaser.Scene {
     this.frame(g, px, py, pw, ph, UI.panel, UI.bronzeLight);
     this.label(px + 40, py + 262, '도감', { size: 14, color: UI.goldText, depth: 11 });
     this.button(g, px + 40, py + 288, pw / 2 - 50, 34, '몬스터 도감', () => this.openCodex('enemy'), { size: 14, depth: 11 });
-    this.button(g, px + pw / 2 + 10, py + 288, pw / 2 - 50, 34, '타워 도감', () => this.openCodex('tower'), { size: 14, depth: 11 });
+    this.button(g, px + pw / 2 + 10, py + 288, pw / 2 - 50, 34, '병사 도감', () => this.openCodex('tower'), { size: 14, depth: 11 });
     this.label(px + pw / 2, py + 32, '메뉴', { size: 22, ox: 0.5, oy: 0.5, color: UI.goldText, depth: 11 });
     this.button(g, px + 40, py + 62, pw / 2 - 50, 34, '계속하기', () => (this.menuOpen = false), { state: 'on', size: 14, depth: 11 });
     this.button(g, px + pw / 2 + 10, py + 62, pw / 2 - 50, 34, '이 챕터 처음부터', () => this.newGame(this.chapterIndex), { state: 'danger', size: 14, depth: 11 });
@@ -1406,12 +1520,11 @@ export class GameScene extends Phaser.Scene {
     this.codexSel = 0;
   }
 
-  /** 그림을 box 안에 맞추는 배율(픽셀이 뭉개지지 않게 0.5 단위) */
+  /** 그림을 box 안에 맞추는 배율 */
   private fitScale(key: string, box: number, max = 4): number {
     if (!this.textures.exists(key)) return 1;
     const img = this.textures.get(key).getSourceImage() as HTMLCanvasElement;
-    const k = Math.min(box / img.width, box / img.height, max);
-    return Math.max(0.5, Math.floor(k * 2) / 2);
+    return Math.min(box / img.width, box / img.height, max);
   }
 
   private drawCodex(g: Phaser.GameObjects.Graphics): void {
@@ -1421,13 +1534,13 @@ export class GameScene extends Phaser.Scene {
     const py = HEIGHT / 2 - ph / 2;
     this.frame(g, px, py, pw, ph, UI.panel, UI.bronzeLight);
     const enemyTab = this.codex === 'enemy';
-    this.label(px + 30, py + 22, enemyTab ? '몬스터 도감' : '타워 도감', { size: 22, color: UI.goldText, depth: 11 });
+    this.label(px + 30, py + 22, enemyTab ? '몬스터 도감' : '병사 도감', { size: 22, color: UI.goldText, depth: 11 });
     this.button(g, px + 250, py + 18, 120, 30, '몬스터', () => this.openCodex('enemy'), { state: enemyTab ? 'on' : 'normal', depth: 11 });
-    this.button(g, px + 378, py + 18, 120, 30, '타워', () => this.openCodex('tower'), { state: enemyTab ? 'normal' : 'on', depth: 11 });
+    this.button(g, px + 378, py + 18, 120, 30, '병사', () => this.openCodex('tower'), { state: enemyTab ? 'normal' : 'on', depth: 11 });
     this.button(g, px + pw - 150, py + 18, 120, 30, '메뉴로 (Esc)', () => (this.codex = null), { depth: 11 });
     g.fillStyle(UI.bronze, 1).fillRect(px + 20, py + 60, pw - 40, 1);
     const frame = Math.floor(this.time.now / 220) % 4;
-    const style = 'hr';
+    const style = this.prefix;
 
     if (enemyTab) {
       const list = codexEnemyOrder();
@@ -1499,7 +1612,7 @@ export class GameScene extends Phaser.Scene {
       if (sel) g.lineStyle(2, UI.gold, 1).strokeRect(cx - 1, cy - 1, cell + 2, cell + 2);
       const key = `${style}-${kind}-3`;
       this.icon(cx + cell / 2, cy + cell - 8, key, { scale: this.fitScale(key, cell - 20, 3), oy: 1, depth: 11 });
-      this.label(cx + cell / 2, cy + cell + 6, TOWERS[kind].name, { ox: 0.5, color: sel ? UI.goldText : UI.bone, depth: 11 });
+      this.label(cx + cell / 2, cy + cell + 6, CLASS_NAME[kind], { ox: 0.5, color: sel ? UI.goldText : UI.bone, depth: 11 });
       this.hit(cx, cy, cell, cell + 24, () => (this.codexSel = i));
     });
 
@@ -1509,7 +1622,8 @@ export class GameScene extends Phaser.Scene {
     const dx = px + 420;
     const dy = py + 80;
     this.label(dx, dy, def.name, { size: 22, color: UI.goldText, depth: 11 });
-    this.label(dx, dy + 32, origin.companion ? `${origin.chapter}챕터부터 · ${origin.companion}${josaIGa(origin.companion)} 합류하면 지을 수 있다` : '처음부터 지을 수 있는 기본 타워', { color: UI.dim, depth: 11 });
+    const members = rosterFor(CHAPTERS[CHAPTERS.length - 1]).filter((x) => x.cls === kind);
+    this.label(dx, dy + 32, `${origin.chapter}챕터부터 · 병사 ${members.map((m) => `${m.name}(${m.trait}: ${m.traitDesc})`).join(', ')}`, { color: UI.dim, depth: 11, wrap: pw - (dx - px) - 40 });
     this.label(dx, dy + 56, towerBlurb(kind), { color: UI.bone, depth: 11, wrap: pw - (dx - px) - 40 });
     // 단계별 그림과 수치
     const top = def.hero ? HERO_LEVEL : MAX_LEVEL;
@@ -1524,7 +1638,7 @@ export class GameScene extends Phaser.Scene {
       const key = `${style}-${kind}-${lv}`;
       this.icon(bx + cw / 2, by + 128, key, { scale: this.fitScale(key, 110, 4), oy: 1, depth: 11 });
       this.label(bx + cw / 2, by + 140, isHero ? '영웅' : `${lv}단계 ${'★'.repeat(lv)}`, { ox: 0.5, size: 14, color: UI.goldText, depth: 11 });
-      const lines = [lv === 1 ? `건설 ${L.cost}G` : isHero ? `소환 ${L.cost}G` : `강화 ${L.cost}G`];
+      const lines = [lv === 1 ? `배치 ${L.cost}G` : isHero ? `각성 ${L.cost}G` : `강화 ${L.cost}G`];
       if (isHero) lines.push(def.hero!.name);
       lines.push(...levelLine(kind, L).split(' · '));
       if (L.cooldown) lines.push(`재사용 ${L.cooldown}초`);

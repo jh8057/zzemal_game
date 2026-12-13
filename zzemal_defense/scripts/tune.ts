@@ -2,7 +2,7 @@
 // 아처 타워만 봇·단순 봇은 지는 시작 골드 범위를 찾는다.
 // 실행: npx vite-node scripts/tune.ts -- [챕터 번호]   KILL=처치 골드 배율(기본 1)
 import { CHAPTERS, ENEMIES } from '../src/config';
-import { play } from './bots';
+import { botDeck, play } from './bots';
 
 const SMART_HP = Number(process.env.SMART_HP ?? 1);
 const KILL_MUL = Number(process.env.KILL ?? 1);
@@ -20,7 +20,7 @@ for (const ch of CHAPTERS) {
   for (const g of values) {
     if (hpMode) ch.wave.hpScale = g;
     else ch.startGold = g;
-    const s = play(ch, 'smart');
+    const s = play(ch, 'smart', botDeck(ch, 'smart'));
     const n = play(ch, 'naive');
     const a = play(ch, 'arrow');
     const pass = s.won && s.hp >= SMART_HP && !n.won && !a.won;

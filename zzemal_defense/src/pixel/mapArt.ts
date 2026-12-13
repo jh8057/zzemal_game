@@ -7,7 +7,7 @@ import { STYLES, crystalPatch, nest, pedestal, rock, springPool, stylize, tent, 
 
 const rgb = (hex: string): RGB => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
 
-interface MapPalette {
+export interface MapPalette {
   grass: string[];
   grassLight: string;
   grassDark: string;
@@ -324,6 +324,16 @@ const SKIES: Record<string, { bands: string[]; stars?: boolean }> = {
   volcano: { bands: ['#2a1418', '#4a1e1e', '#7a2a22', '#b4442a', '#e07a3a'] }, // 붉은 연기
   sky: { bands: ['#f6c46a', '#f8d488', '#fae2a8', '#fcecc8', '#fff6e4'] }, // 금빛 새벽
 };
+
+/** 테마 색(치비 카툰 맵도 같이 쓴다) */
+export function mapPalette(theme: string): MapPalette {
+  return MAP_PALETTES[theme] ?? BASE;
+}
+
+/** 테마 하늘 띠 색 */
+export function skyBands(theme: string): string[] {
+  return (SKIES[theme] ?? SKIES.forest).bands;
+}
 
 export function renderPixelMap(w: World, style: PixelStyle, theme = 'forest'): HTMLCanvasElement {
   const unit = STYLES[style].unit;

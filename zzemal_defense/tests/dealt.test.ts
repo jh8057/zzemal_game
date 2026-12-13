@@ -2,14 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { CHAPTERS } from '../src/config';
 import { World } from '../src/logic/world';
 
+/** 시험장 모드 World: 덱·'병사마다 한 명' 제한 없이 병과만으로 세운다(규칙 단위 테스트용) */
+const W = (...a: ConstructorParameters<typeof World>): World => Object.assign(new World(...a), { sandbox: true });
+
 // 타워별로 깎은 체력 기록(2026-12-11): 타워 창의 '이번 판 피해'와 결과 창의 '가장 활약한 타워'
 const CH7 = CHAPTERS[6];
 
 /** 7챕터 첫 길 가운데 옆에 타워를 짓고, 그 앞에 체력 많은 적을 세운다 */
 function setup(kinds: ('arrow' | 'poison' | 'storm')[]) {
-  const w = new World(CH7);
+  const w = W(CH7);
   w.gold = 5000;
-  w.companions = CH7.companions.map((c) => c.id);
   const path = w.map.paths[0];
   const mid = path[Math.floor(path.length / 2)];
   const spots = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([dx, dy]) => ({ x: mid.x + dx, y: mid.y + dy }));

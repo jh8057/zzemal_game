@@ -1,7 +1,7 @@
-// 왼쪽 기둥: 일행 초상 · 도전과제 · 이번 목표 · 지나간 밤(종 모양 칸).
+// 왼쪽 기둥: 출전 병사 · 도전과제 · 이번 목표 · 지나간 밤(종 모양 칸).
 // GameScene에서 떼어 냈다(아래 막대 bottomBar.ts와 같은 방식). 장면 상태는 PartyPanelHost로 받는다.
 import type Phaser from 'phaser';
-import { MAP_X, TOP, type TowerKind } from '../config';
+import { CLASS_NAME, HERO_LEVEL, MAP_X, TOP, TOWERS, type TowerKind } from '../config';
 import { challengeId, challengeName, challengeState, chapterChallenges, type ChallengeProgress } from '../logic/challenges';
 import type { World } from '../logic/world';
 import type { UiKit } from './kit';
@@ -11,39 +11,36 @@ export interface PartyPanelHost {
   world: World;
   /** 저장된 도전과제 달성 기록 */
   challenges: ChallengeProgress;
-  towerKey: (kind: TowerKind, level: number) => string;
-  /** 뗏목 동료 초상 그림 키 */
-  raftKey: string;
-  iconScale: number;
+  /** 병사 그림 키(soldier가 ''이면 병과 대표) */
+  soldierKey: (soldier: string, kind: TowerKind, level: number) => string;
+  /** 그림을 box 안에 맞추는 배율 */
+  fitScale: (key: string, box: number, max?: number) => number;
+  /** 병사 칸을 눌렀을 때(배치 고르기) */
+  onPick: (soldierId: string) => void;
 }
 
+/** 왼쪽 기둥 맨 위: 출전 병사(덱). 배치했으면 단계, 아니면 대기·비용 (2026-12-13 동료 칸을 대신함) */
 export function drawPartyPanel(ui: UiKit, g: Phaser.GameObjects.Graphics, h: PartyPanelHost): void {
   const w = h.world;
   ui.frame(g, 0, TOP, MAP_X - 6, MAP_H);
-  ui.label(16, TOP + 14, '일행', { size: 14, color: UI.goldText });
-  const rows: { name: string; sub: string; icon: string; ok: boolean }[] = [{ name: '나 (견습 종지기)', sub: '아처 타워', icon: h.towerKey('arrow', 1), ok: true }];
-  for (const c of w.chapter.companions) {
-    const ok = w.has(c.id);
-    const icon = 'tower' in c.unlock ? h.towerKey(c.unlock.tower, 1) : h.raftKey;
-    rows.push({ name: ok ? c.name : '???', sub: ok ? c.short : `${c.afterRound}라운드 뒤 합류`, icon, ok });
-  }
-  // 일행이 많으면(최대 8명) 줄 간격을 줄여 '이번 목표' 칸과 겹치지 않게 한다
+  ui.label(16, TOP + 14, `출전 병사 ${w.towers.filter((t) => t.soldier).length}/${w.deck.length}`, { size: 14, color: UI.goldText });
   const list = chapterChallenges(w.chapter.id);
   const chTop = MAP_BOTTOM - 164 - (list.length ? 30 + list.length * 18 : 0);
   const room = chTop - (TOP + 42);
-  const step = Math.min(58, Math.floor(room / rows.length));
-  const box = step - 10;
-  const iconScale = h.iconScale * Math.min(1, box / 48);
-  rows.forEach((r, i) => {
+  const step = Math.min(52, Math.floor(room / Math.max(1, w.deck.length)));
+  const box = step - 8;
+  w.deckSoldiers().forEach((sd, i) => {
     const y = TOP + 42 + i * step;
-    g.fillStyle(UI.frameDark, 1).fillRect(12, y, box - 4, box);
-    g.fillStyle(r.ok ? UI.panel2 : UI.inset, 1).fillRect(14, y + 2, box - 8, box - 4);
-    const cx = 12 + (box - 4) / 2;
-    if (r.ok) ui.icon(cx, y + box - 4, r.icon, { scale: iconScale, ox: 0.5, oy: 1 });
-    else ui.icon(cx, y + box / 2, 'icon-lock', { scale: box >= 44 ? 2 : 1.5 });
-    const tx = 12 + box + 4;
-    ui.label(tx, y + (box >= 44 ? 8 : 3), r.name, { color: r.ok ? UI.bone : UI.faint });
-    ui.label(tx, y + (box >= 44 ? 26 : 19), r.sub, { color: r.ok ? UI.dim : UI.faint, wrap: MAP_X - tx - 10 });
+    const t = w.towers.find((x) => x.soldier === sd.id);
+    g.fillStyle(t ? UI.panel2 : UI.inset, 1).fillRoundedRect(10, y, box, box, 8);
+    g.lineStyle(2, t ? UI.bronzeLight : UI.bronze, 1).strokeRoundedRect(10, y, box, box, 8);
+    const key = h.soldierKey(sd.id, sd.cls, t?.level ?? 1);
+    ui.icon(10 + box / 2, y + box - 2, key, { scale: h.fitScale(h.soldierKey(sd.id, sd.cls, 1), box + 6, 1), ox: 0.5, oy: 1 });
+    const tx = 10 + box + 6;
+    ui.label(tx, y + 3, `${sd.name} · ${CLASS_NAME[sd.cls]}`, { color: UI.bone });
+    const st = t ? (t.level >= HERO_LEVEL ? '영웅' : '★'.repeat(t.level)) : `대기 · ${TOWERS[sd.cls].levels[0].cost}G`;
+    ui.label(tx, y + (box >= 40 ? 21 : 17), st, { color: t ? UI.goldText : UI.dim });
+    ui.hit(10, y, MAP_X - 20, box, () => h.onPick(sd.id));
   });
 
   // 도전과제: 금색 칸은 달성(이번 판 또는 예전), 흐린 줄은 이번 판에서 실패

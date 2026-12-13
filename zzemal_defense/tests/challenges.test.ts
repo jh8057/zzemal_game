@@ -27,7 +27,7 @@ describe('도전과제', () => {
   });
 
   it('판 도중에는 진행 중, 조건을 어기면 실패, 이기면 달성', () => {
-    const w = new World(CHAPTERS[0]);
+    const w = Object.assign(new World(CHAPTERS[0]), { sandbox: true });
     const max = { kind: 'maxTowers' as const, n: 1 };
     const noSell = { kind: 'noSell' as const };
     expect(challengeState(max, w)).toBe('open');
@@ -51,7 +51,7 @@ describe('도전과제', () => {
   });
 
   it('영웅을 부르면 영웅 없이 도전과제가 실패한다', () => {
-    const w = new World(CHAPTERS[0]);
+    const w = Object.assign(new World(CHAPTERS[0]), { sandbox: true });
     w.gold = 10000;
     w.placeTower('arrow', grassSpots(w, 1)[0]);
     const t = w.towers[0];
@@ -61,7 +61,7 @@ describe('도전과제', () => {
   });
 
   it('최종 라운드에 적이 새면 최종 라운드 무피해가 실패한다(앞 라운드는 상관없음)', () => {
-    const w = new World(CHAPTERS[0]);
+    const w = Object.assign(new World(CHAPTERS[0]), { sandbox: true });
     w.record.leakedRounds.push(3);
     expect(challengeState({ kind: 'bossClean' }, w)).toBe('open');
     w.record.leakedRounds.push(w.finalRound);
@@ -71,11 +71,11 @@ describe('도전과제', () => {
   it('달성한 도전과제를 챕터별로 저장하고, 이미 있는 것은 새로 달성으로 치지 않는다', () => {
     const s = memory();
     expect(loadChallenges(s)).toEqual({});
-    const w = new World(CHAPTERS[0]);
+    const w = Object.assign(new World(CHAPTERS[0]), { sandbox: true });
     w.phase = 'won';
-    w.record.sold = 1; // 1챕터: 최종 라운드 무피해 · 타워 7개 이하 · 안 팔기 중 안 팔기만 실패
+    w.record.sold = 1; // 1챕터: 최종 라운드 무피해 · 병사 3명 이하 · 철수 없이 중 철수 없이만 실패
     const first = recordChallenges(1, w, s);
-    expect(first.fresh.map(challengeId)).toEqual(['bossClean', 'maxTowers:7']);
+    expect(first.fresh.map(challengeId)).toEqual(['bossClean', 'maxTowers:3']);
     w.record.sold = 0;
     const second = recordChallenges(1, w, s);
     expect(second.fresh.map(challengeId)).toEqual(['noSell']);

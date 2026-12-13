@@ -18,7 +18,9 @@ loadFonts().then(() => {
     width: WIDTH,
     height: HEIGHT,
     backgroundColor: '#fdf6e3',
-    pixelArt: true,
+    // 2026-12-13 도트 폐기: 부드럽게 줄이고 늘린다
+    pixelArt: false,
+    antialias: true,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     scene: [GameScene],
   });
@@ -32,5 +34,7 @@ loadFonts().then(() => {
     codex: (kind: 'enemy' | 'tower', sel?: number) => (game.scene.getScene('game') as GameScene).debugCodex(kind, sel),
     heralds: (f?: number) => (game.scene.getScene('game') as GameScene).debugHeralds(f),
     chapter: (n: number) => (game.scene.getScene('game') as GameScene).debugChapter(n),
+    /** 그림 확인용: 텍스처 원본 캔버스 */
+    texture: (key: string) => game.textures.get(key).getSourceImage(),
   };
 });

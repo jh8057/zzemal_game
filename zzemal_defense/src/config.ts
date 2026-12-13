@@ -78,7 +78,7 @@ export interface TowerDef {
 }
 export const TOWERS: Record<TowerKind, TowerDef> = {
   arrow: {
-    name: '아처 타워',
+    name: '궁수',
     projectileSpeed: 10,
     levels: [
       { cost: 50, damage: 10, range: 2.5, cooldown: 0.7, splash: 0 },
@@ -86,10 +86,10 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
       { cost: 80, damage: 25, range: 3.1, cooldown: 0.55, splash: 0 },
     ],
     // 영웅 아처: 화살 두 대를 서로 다른 적에게 쏜다(수치는 AI 가안)
-    hero: { name: '영웅 아처 타워', level: { cost: 220, damage: 34, range: 3.6, cooldown: 0.45, splash: 0, shots: 2 } },
+    hero: { name: '영웅 궁수', level: { cost: 220, damage: 34, range: 3.6, cooldown: 0.45, splash: 0, shots: 2 } },
   },
   frost: {
-    name: '서리 타워',
+    name: '서리술사',
     projectileSpeed: 0,
     slowDuration: 1.2,
     levels: [
@@ -97,31 +97,31 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
       { cost: 55, damage: 7, range: 2.3, cooldown: 1.0, splash: 0, slow: 0.45 },
       { cost: 90, damage: 11, range: 2.6, cooldown: 0.9, splash: 0, slow: 0.35 },
     ],
-    hero: { name: '영웅 서리 타워', level: { cost: 200, damage: 18, range: 3.2, cooldown: 0.8, splash: 0, slow: 0.25 } },
+    hero: { name: '영웅 서리술사', level: { cost: 200, damage: 18, range: 3.2, cooldown: 0.8, splash: 0, slow: 0.25 } },
   },
   oven: {
-    name: '화염 타워',
+    name: '화염술사',
     projectileSpeed: 5,
     levels: [
       { cost: 100, damage: 30, range: 3.0, cooldown: 2.2, splash: 1.0 },
       { cost: 75, damage: 48, range: 3.2, cooldown: 2.1, splash: 1.1 },
       { cost: 120, damage: 72, range: 3.4, cooldown: 2.0, splash: 1.25 },
     ],
-    hero: { name: '영웅 화염 타워', level: { cost: 240, damage: 120, range: 3.8, cooldown: 1.8, splash: 1.6 } },
+    hero: { name: '영웅 화염술사', level: { cost: 240, damage: 120, range: 3.8, cooldown: 1.8, splash: 1.6 } },
   },
   drum: {
-    name: '북 타워',
+    name: '고수',
     projectileSpeed: 0,
     levels: [
       { cost: 80, damage: 0, range: 1.5, cooldown: 0, splash: 0, buff: 0.25 },
       { cost: 60, damage: 0, range: 1.5, cooldown: 0, splash: 0, buff: 0.4 },
       { cost: 100, damage: 0, range: 2.1, cooldown: 0, splash: 0, buff: 0.5 },
     ],
-    hero: { name: '영웅 북 타워', level: { cost: 200, damage: 0, range: 2.6, cooldown: 0, splash: 0, buff: 0.75 } },
+    hero: { name: '영웅 고수', level: { cost: 200, damage: 0, range: 2.6, cooldown: 0, splash: 0, buff: 0.75 } },
   },
   // 덩굴 타워: 길 칸 위에만 짓는다. 그 칸을 지나는 적을 찌르고 느리게 한다
   vine: {
-    name: '덩굴 타워',
+    name: '덫꾼',
     projectileSpeed: 0,
     slowDuration: 0.6,
     levels: [
@@ -129,40 +129,40 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
       { cost: 50, damage: 12, range: 0.7, cooldown: 0.4, splash: 0, slow: 0.5 },
       { cost: 90, damage: 18, range: 1.2, cooldown: 0.4, splash: 0, slow: 0.45 },
     ],
-    hero: { name: '영웅 덩굴 타워', level: { cost: 180, damage: 30, range: 1.6, cooldown: 0.35, splash: 0, slow: 0.35 } },
+    hero: { name: '영웅 덫꾼', level: { cost: 180, damage: 30, range: 1.6, cooldown: 0.35, splash: 0, slow: 0.35 } },
   },
   // 투석 타워: 아주 멀리 넓게 맞히지만 가까운 적은 못 맞힌다
   catapult: {
-    name: '투석 타워',
+    name: '투석병',
     projectileSpeed: 4,
     levels: [
       { cost: 110, damage: 55, range: 5.0, cooldown: 3.0, splash: 1.2, minRange: 2.0 },
       { cost: 80, damage: 85, range: 5.5, cooldown: 2.8, splash: 1.3, minRange: 2.0 },
       { cost: 130, damage: 125, range: 6.0, cooldown: 2.6, splash: 1.4, minRange: 2.0 },
     ],
-    hero: { name: '영웅 투석 타워', level: { cost: 260, damage: 200, range: 6.8, cooldown: 2.4, splash: 1.7, minRange: 2.0 } },
+    hero: { name: '영웅 투석병', level: { cost: 260, damage: 200, range: 6.8, cooldown: 2.4, splash: 1.7, minRange: 2.0 } },
   },
   // 번개 타워(2026-11-29 컨셉 방향 19차): 번개가 가까운 적에게 튄다. 날개 달린 적도 맞힌다 → 길이 합쳐져 적이 뭉치는 곳
   storm: {
-    name: '번개 타워',
+    name: '번개술사',
     projectileSpeed: 0,
     levels: [
       { cost: 90, damage: 18, range: 2.6, cooldown: 1.3, splash: 0, chain: 2 },
       { cost: 70, damage: 28, range: 2.8, cooldown: 1.2, splash: 0, chain: 3 },
       { cost: 110, damage: 42, range: 3.0, cooldown: 1.1, splash: 0, chain: 4 },
     ],
-    hero: { name: '영웅 번개 타워', level: { cost: 240, damage: 60, range: 3.3, cooldown: 0.9, splash: 0, chain: 6 } },
+    hero: { name: '영웅 번개술사', level: { cost: 240, damage: 60, range: 3.3, cooldown: 0.9, splash: 0, chain: 6 } },
   },
   // 독 타워(19차): 사거리 안 적에게 독을 건다. 독은 방어를 무시한다 → 적이 오래 머무는 긴 길가. 땅 위 적만
   poison: {
-    name: '독 타워',
+    name: '독술사',
     projectileSpeed: 0,
     levels: [
       { cost: 80, damage: 0, range: 1.8, cooldown: 1.5, splash: 0, dot: 10, dotTime: 3 },
       { cost: 60, damage: 0, range: 2.0, cooldown: 1.5, splash: 0, dot: 16, dotTime: 3 },
       { cost: 100, damage: 0, range: 2.3, cooldown: 1.4, splash: 0, dot: 24, dotTime: 3 },
     ],
-    hero: { name: '영웅 독 타워', level: { cost: 230, damage: 0, range: 2.8, cooldown: 1.2, splash: 0, dot: 40, dotTime: 3.5 } },
+    hero: { name: '영웅 독술사', level: { cost: 230, damage: 0, range: 2.8, cooldown: 1.2, splash: 0, dot: 40, dotTime: 3.5 } },
   },
 };
 export const MAX_LEVEL = 3;
@@ -273,28 +273,104 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   cloudguard: { name: '대종을 삼킨 고요', hp: 36000, speed: 0.33, gold: 0, leak: 10, radius: 0.58, boss: true, armor: 6, look: 'gatekeeper', lore: '멈춘 대종 속에 웅크린 잿빛 고요 그 자체.' },
 };
 
-// ---------- 동료 ----------
+// ---------- 병사(2026-12-13 사용자 피드백: 전쟁에 병사를 배치하는 컨셉, 수집형) ----------
+// 타워 대신 이름 있는 병사를 배치한다. 병사마다 병과(TowerKind)가 있고 병과가 공격 방식을 정한다.
+// 사용자 확정: 챕터마다 덱처럼 들고 갈 병사 수를 제한한다, 병사는 챕터마다 한 명씩만 쓴다(같은 병사를 둘 세울 수 없다),
+// 병과마다 이름 있는 병사 2명(16명), 같은 병과끼리는 색과 작은 특성이 다르다.
+// AI 가안: 병사 이름·특성 수치, 덱 크기 6, 병과가 열리는 챕터(예전 동료 합류 순서 그대로), 철수하면 다시 세울 수 있음.
+// 병사를 얻는 방식(뽑기·보상 등)은 아직 정하지 않았다. 지금은 그 챕터까지 열린 병과의 병사를 모두 가진 것으로 본다.
 
-// 동료는 챕터마다 정해져 있고, 챕터가 끝나면 헤어진다(결정 5차). 싸우지 않고 건설만 열어 준다.
-export type Unlock = { tower: TowerKind } | { water: true };
-export interface Companion {
+/** 한 챕터에 들고 갈 수 있는 병사 수 */
+export const DECK_SIZE = 6;
+
+/** 병과 이름(카드·창에 쓰는 이름) */
+export const CLASS_NAME: Record<TowerKind, string> = {
+  arrow: '궁수',
+  frost: '서리술사',
+  oven: '화염술사',
+  drum: '고수',
+  vine: '덫꾼',
+  catapult: '투석병',
+  storm: '번개술사',
+  poison: '독술사',
+};
+
+/** 병과가 처음 열리는 챕터(예전 동료 합류 순서) */
+export const CLASS_FROM: Record<TowerKind, number> = { arrow: 1, frost: 1, oven: 2, drum: 3, vine: 4, catapult: 5, storm: 6, poison: 7 };
+
+export interface Soldier {
   id: string;
-  afterRound: number;
+  /** 부르는 이름(병과 없이) */
   name: string;
-  unlock: Unlock;
-  short: string; // 일행 목록에 쓰는 짧은 설명
-  text: string; // 합류 메시지
-  /** 합류할 때 하는 말 */
-  line?: string;
+  cls: TowerKind;
+  /** 특성 이름과 설명 */
+  trait: string;
+  traitDesc: string;
+  /** 특성: 피해 배율, 사거리 더하기(칸), 재사용 시간 배율 */
+  mod: { damage?: number; range?: number; cooldown?: number };
+  /** 그림 색: 머리카락·옷·포인트 */
+  look: { hair: string; cloth: string; accent: string; skin?: string };
 }
+
+export const SOLDIERS: Soldier[] = [
+  { id: 'rina', name: '리나', cls: 'arrow', trait: '매의 눈', traitDesc: '사거리 +0.3', mod: { range: 0.3 }, look: { hair: '#f2c14e', cloth: '#4caf6a', accent: '#c0392b' } },
+  { id: 'dodam', name: '도담', cls: 'arrow', trait: '속사', traitDesc: '재사용 −12%', mod: { cooldown: 0.88 }, look: { hair: '#7a4a2a', cloth: '#3f8fd0', accent: '#f5b041' } },
+  { id: 'harin', name: '하린', cls: 'frost', trait: '긴 냉기', traitDesc: '사거리 +0.3', mod: { range: 0.3 }, look: { hair: '#dfe9ff', cloth: '#5b8def', accent: '#bfe7ff' } },
+  { id: 'nunbyeol', name: '눈별', cls: 'frost', trait: '한파', traitDesc: '피해 +15%', mod: { damage: 1.15 }, look: { hair: '#8ab6f5', cloth: '#7d6fe0', accent: '#ffffff' } },
+  { id: 'bulsso', name: '불쏘', cls: 'oven', trait: '센 불', traitDesc: '피해 +15%', mod: { damage: 1.15 }, look: { hair: '#e8562a', cloth: '#d8402f', accent: '#ffcf4a' } },
+  { id: 'daon', name: '다온', cls: 'oven', trait: '빠른 손', traitDesc: '재사용 −12%', mod: { cooldown: 0.88 }, look: { hair: '#3a2a2a', cloth: '#f08a3c', accent: '#ffe08a' } },
+  { id: 'dunggi', name: '둥기', cls: 'drum', trait: '큰 울림', traitDesc: '사거리 +0.3', mod: { range: 0.3 }, look: { hair: '#5a3a8a', cloth: '#9b59b6', accent: '#ffd54a' } },
+  { id: 'banjjak', name: '반짝', cls: 'drum', trait: '흥', traitDesc: '버프 +15%', mod: { damage: 1.15 }, look: { hair: '#f06292', cloth: '#e84a7a', accent: '#7ee0ff' } },
+  { id: 'deonggul', name: '덩굴', cls: 'vine', trait: '긴 가시', traitDesc: '사거리 +0.3', mod: { range: 0.3 }, look: { hair: '#4a7a2a', cloth: '#6aa84f', accent: '#f6d860' } },
+  { id: 'sappun', name: '사뿐', cls: 'vine', trait: '날카로운 가시', traitDesc: '피해 +15%', mod: { damage: 1.15 }, look: { hair: '#c97b4a', cloth: '#3e8e5a', accent: '#ff8fa3' } },
+  { id: 'dolsoe', name: '돌쇠', cls: 'catapult', trait: '먼 던지기', traitDesc: '사거리 +0.4', mod: { range: 0.4 }, look: { hair: '#5a4a3a', cloth: '#8a7a6a', accent: '#d0a060' } },
+  { id: 'mangchi', name: '망치', cls: 'catapult', trait: '큰 돌', traitDesc: '피해 +15%', mod: { damage: 1.15 }, look: { hair: '#c0392b', cloth: '#6a7f9a', accent: '#f0c040' } },
+  { id: 'jjirit', name: '찌릿', cls: 'storm', trait: '먼 번개', traitDesc: '사거리 +0.3', mod: { range: 0.3 }, look: { hair: '#ffe14a', cloth: '#6a4ad8', accent: '#ffe14a' } },
+  { id: 'urung', name: '우릉', cls: 'storm', trait: '벼락', traitDesc: '피해 +15%', mod: { damage: 1.15 }, look: { hair: '#2a2a5a', cloth: '#3a5ad8', accent: '#9ef0ff' } },
+  { id: 'yakcho', name: '약초', cls: 'poison', trait: '독한 독', traitDesc: '독 +15%', mod: { damage: 1.15 }, look: { hair: '#6a3a8a', cloth: '#5aa83a', accent: '#d36bff' } },
+  { id: 'surri', name: '수리', cls: 'poison', trait: '넓은 안개', traitDesc: '사거리 +0.3', mod: { range: 0.3 }, look: { hair: '#2a6a5a', cloth: '#7a5ab0', accent: '#a8f06a' } },
+];
+
+export function soldierById(id: string): Soldier {
+  const s = SOLDIERS.find((x) => x.id === id);
+  if (!s) throw new Error(`없는 병사: ${id}`);
+  return s;
+}
+
+/** "궁수 리나" */
+export function soldierTitle(s: Soldier): string {
+  return `${CLASS_NAME[s.cls]} ${s.name}`;
+}
+
+/** 이 챕터에서 고를 수 있는 병사(그 챕터까지 열린 병과의 병사 전부, 수집 방식 미정이라 임시) */
+export function rosterFor(ch: Chapter): Soldier[] {
+  return SOLDIERS.filter((s) => CLASS_FROM[s.cls] <= ch.id);
+}
+
+/** 처음 덱: 병과마다 한 명씩(최근에 열린 병과는 뒤로), 자리가 남으면 두 번째 병사로 채운다 */
+export function defaultDeck(ch: Chapter): string[] {
+  const roster = rosterFor(ch);
+  const first: string[] = [];
+  const second: string[] = [];
+  const seen = new Set<TowerKind>();
+  for (const s of roster) (seen.has(s.cls) ? second : first).push(s.id), seen.add(s.cls);
+  return [...first, ...second].slice(0, DECK_SIZE);
+}
+
+// ---------- 다음 라운드(2026-12-13 사용자 피드백) ----------
+// 라운드를 막으면 autoDelay초 뒤에 다음 라운드가 저절로 시작한다. 그 전에 부르면 남은 초만큼 골드를 더 준다.
+// 이번 라운드의 마지막 적이 callWindow초 안에 나올 때부터는 전투 중에도 다음 라운드를 미리 부를 수 있다(이때는 최대 보너스).
+// 1라운드는 저절로 시작하지 않는다(덱을 고르고 병사를 세울 시간). 20초는 사용자 제시, 보너스 수치는 AI 가안.
+export const NEXT_ROUND = { autoDelay: 20, callWindow: 20, goldPerSec: 2 };
 
 // ---------- 이야기 ----------
 // 전제(AI 가안, 보관함 03-Projects/인디 디펜스 게임/스토리 설계안.md):
 // 구름 위 길 끝의 대종이 멈추자 땅의 노래가 끊기고 잿빛 고요가 번진다. 고요에 홀린 생물들이 길을 막는다.
 // 견습 종지기인 나는 대종을 다시 울릴 종추를 지고, 길목마다 멈춘 종을 하나씩 울리며 길 끝으로 간다.
 // 2026-11-29 컨셉 방향 17차: 땅 곳곳이 전쟁 중이고, 나는 챕터마다 그 싸움을 도우러 간다.
+// 2026-12-13 사용자 피드백: 전쟁에 내가 병사들을 배치하는 컨셉. 나는 수비대 지휘관이다(세부 문구는 AI 가안).
 export const PROLOGUE =
-  '구름 위 길 끝의 대종이 멈추자 잿빛 고요가 번졌고, 고요에 홀린 무리가 땅 곳곳을 덮쳤다. 마을마다 싸움이 한창이다. 견습 종지기인 나는 종추를 지고, 싸우는 이들을 도우며 멈춘 종을 울리러 간다.';
+  '구름 위 대종이 멈추자 잿빛 고요가 번졌고, 고요에 홀린 몬스터 군세가 땅 곳곳을 덮쳤다. 나는 작은 수비대의 지휘관. 병사들을 이끌고 싸움터마다 달려가, 한 명 한 명을 알맞은 자리에 세워 전선을 지킨다. 그 땅의 종을 다시 울리면 홀린 무리가 깨어난다.';
 
 // ---------- 챕터 ----------
 
@@ -321,8 +397,8 @@ export type Theme = 'forest' | 'snow' | 'autumn' | 'twilight' | 'meadow' | 'sea'
 export interface Chapter {
   id: number;
   theme: Theme;
-  /** 그림 버전(그림 방향 6차에서 고해상도로 확정): 2 황혼빛 고해상도(노을), 나머지는 고해상도 */
-  art: 'hires' | 'dusk';
+  /** 그림 버전. 2026-12-13 도트를 버리고 치비 카툰(toon)으로 바꿨다 */
+  art: 'toon';
   /** 픽셀 맵 색 테마(forest·swamp·snow·autumn·starlight·meadow·sea·ruins·volcano·sky). 하늘 색도 이것으로 고른다. 없으면 forest */
   artTheme?: string;
   title: string;
@@ -337,7 +413,6 @@ export interface Chapter {
   finalRound: number;
   wave: WaveRule;
   bosses: BossSpawn[];
-  companions: Companion[];
   /** 이 챕터에서 부를 수 있는 영웅 수(없으면 HERO_LIMIT_DEFAULT) */
   heroLimit?: number;
   /** 타워 공격 범위를 모양(칸 묶음)으로 쓰는지(2026-11-29 컨셉 방향 23차 시험). 모양이 정해진 타워만 해당 */
@@ -357,7 +432,7 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 1,
     theme: 'forest',
-    art: 'hires',
+    art: 'toon',
     title: '1챕터 · 굽이 강 숲길',
     intro: '숲 마을이 사흘째 불타고 있다. 숲 예배당의 종이 멈추자 고요에 홀린 숲의 무리가 동쪽 둥지에서 쏟아졌고, 마을 사람들이 강가 목책에서 버틴다. 다리를 건넌 적은 젖어서 서리에 약하다.',
     goal: '새벽까지 버텨 숲 예배당의 종을 다시 울린다.',
@@ -395,14 +470,11 @@ export const CHAPTERS: Chapter[] = [
       { kind: 'giant', round: 4, delay: 4, lane: 0 },
       { kind: 'shadow', round: 7, delay: 6, lane: 0 },
     ],
-    companions: [
-      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 타워', text: '서리 타워를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
-    ],
   },
   {
     id: 2,
     theme: 'forest',
-    art: 'dusk',
+    art: 'toon',
     artTheme: 'swamp',
     title: '2챕터 · 두 갈래 늪지',
     intro: '늪 수도원이 포위당했다. 노래를 잃은 늪의 생물들이 두 갈래 길로 밀려오고, 수도사들은 종탑에 갇혀 있다. 늪길에서는 적이 느려진다.',
@@ -432,22 +504,18 @@ export const CHAPTERS: Chapter[] = [
       firstInterval: 1.0,
       intervalStep: 0.06,
       minInterval: 0.4,
-      hpScale: 1.44,
+      hpScale: 1.6, // 2026-12-13 덱 규칙에 맞춰 다시 맞춤(tune.ts)
       hpGrowth: 0.5,
     },
     bosses: [
       { kind: 'toad', round: 4, delay: 4, lane: 1 },
       { kind: 'queen', round: 7, delay: 6, lane: 1 },
     ],
-    companions: [
-      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 타워', text: '서리 타워를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
-      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화염 타워', text: '화염 타워를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
-    ],
   },
   {
     id: 3,
     theme: 'snow',
-    art: 'hires',
+    art: 'toon',
     artTheme: 'snow',
     title: '3챕터 · 서리 고개',
     intro: '서리 고개의 파수꾼들이 마지막 초소에서 버티고 있다. 고요가 바람 소리마저 삼켜, 얼어붙은 짐승들이 얼음길을 미끄러져 내려온다.',
@@ -477,23 +545,18 @@ export const CHAPTERS: Chapter[] = [
       firstInterval: 0.9,
       intervalStep: 0.05,
       minInterval: 0.38,
-      hpScale: 1.1,
+      hpScale: 1.9, // 2026-12-13 덱 규칙에 맞춰 다시 맞춤(tune.ts)
       hpGrowth: 0.5,
     },
     bosses: [
       { kind: 'wolf', round: 4, delay: 4, lane: 1 },
       { kind: 'snowking', round: 7, delay: 6, lane: 0 },
     ],
-    companions: [
-      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 타워', text: '서리 타워를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
-      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화염 타워', text: '화염 타워를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
-      { id: 'bard', afterRound: 3, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '북 타워', text: '북 타워를 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
-    ],
   },
   {
     id: 4,
     theme: 'autumn',
-    art: 'hires',
+    art: 'toon',
     artTheme: 'autumn',
     title: '4챕터 · 단풍 협곡',
     intro: '광부 마을 사람들이 갱도 안으로 몰렸다. 갱도 종이 멈추자 땅속 짐승들이 동굴을 타고 쏟아진다. 동굴 안의 적은 공격할 수 없다.',
@@ -523,24 +586,18 @@ export const CHAPTERS: Chapter[] = [
       firstInterval: 0.85,
       intervalStep: 0.05,
       minInterval: 0.36,
-      hpScale: 1.6,
+      hpScale: 2.3, // 2026-12-13 덱 규칙에 맞춰 다시 맞춤(tune.ts)
       hpGrowth: 0.5,
     },
     bosses: [
       { kind: 'mole', round: 4, delay: 4, lane: 1 },
       { kind: 'bear', round: 7, delay: 6, lane: 0 },
     ],
-    companions: [
-      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 타워', text: '서리 타워를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
-      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화염 타워', text: '화염 타워를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
-      { id: 'bard', afterRound: 3, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '북 타워', text: '북 타워를 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
-      { id: 'gardener', afterRound: 5, name: '정원사', unlock: { tower: 'vine' }, short: '덩굴 타워', text: '덩굴 타워를 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
-    ],
   },
   {
     id: 5,
     theme: 'twilight',
-    art: 'hires',
+    art: 'toon',
     artTheme: 'starlight',
     title: '5챕터 · 별빛 수정 들판',
     intro: '별 관측소가 세 방향에서 공격받고 있다. 고요를 머금은 수정에서 빛나는 것들이 깨어났다. 수정 밭의 타워는 더 세게 친다.',
@@ -570,25 +627,18 @@ export const CHAPTERS: Chapter[] = [
       firstInterval: 0.8,
       intervalStep: 0.05,
       minInterval: 0.34,
-      hpScale: 1.7,
+      hpScale: 1.9, // 2026-12-13 덱 규칙에 맞춰 다시 맞춤(tune.ts)
       hpGrowth: 0.65,
     },
     bosses: [
       { kind: 'golem', round: 4, delay: 4, lane: 1 },
       { kind: 'gatekeeper', round: 7, delay: 6, lane: 1 },
     ],
-    companions: [
-      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 타워', text: '서리 타워를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
-      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화염 타워', text: '화염 타워를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
-      { id: 'bard', afterRound: 3, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '북 타워', text: '북 타워를 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
-      { id: 'gardener', afterRound: 5, name: '정원사', unlock: { tower: 'vine' }, short: '덩굴 타워', text: '덩굴 타워를 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
-      { id: 'mason', afterRound: 6, name: '늙은 석공', unlock: { tower: 'catapult' }, short: '투석 타워', text: '투석 타워를 지을 수 있다 (아주 멀리, 가까운 적은 못 맞힘)', line: '돌은 멀리 던질수록 좋지.' },
-    ],
   },
   {
     id: 6,
     theme: 'meadow',
-    art: 'hires',
+    art: 'toon',
     artTheme: 'meadow',
     title: '6챕터 · 샘물 초원',
     intro: '세 샘에서 맑은 물줄기가 흘러내리는 성소의 초원. 가시를 세운 무리가 샘을 에워쌌다. 샘 옆 타워는 더 빨리 쏘고, 물줄기를 건넌 적은 젖는다.',
@@ -618,7 +668,7 @@ export const CHAPTERS: Chapter[] = [
       firstInterval: 0.8,
       intervalStep: 0.05,
       minInterval: 0.33,
-      hpScale: 1.7,
+      hpScale: 2.5, // 2026-12-13 덱 규칙에 맞춰 다시 맞춤(tune.ts)
       hpGrowth: 0.55,
       specials: [{ kind: 'hedgehog', from: 2, every: 4 }],
     },
@@ -626,19 +676,11 @@ export const CHAPTERS: Chapter[] = [
       { kind: 'hedgeknight', round: 4, delay: 4, lane: 0 },
       { kind: 'oldturtle', round: 7, delay: 6, lane: 1 },
     ],
-    companions: [
-      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 타워', text: '서리 타워를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
-      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화염 타워', text: '화염 타워를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
-      { id: 'bard', afterRound: 2, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '북 타워', text: '북 타워를 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
-      { id: 'gardener', afterRound: 3, name: '정원사', unlock: { tower: 'vine' }, short: '덩굴 타워', text: '덩굴 타워를 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
-      { id: 'mason', afterRound: 3, name: '늙은 석공', unlock: { tower: 'catapult' }, short: '투석 타워', text: '투석 타워를 지을 수 있다 (아주 멀리, 가까운 적은 못 맞힘)', line: '돌은 멀리 던질수록 좋지.' },
-      { id: 'stormcaller', afterRound: 4, name: '번개 술사', unlock: { tower: 'storm' }, short: '번개 타워', text: '번개 타워를 지을 수 있다 (가까운 적에게 번개가 튄다, 날개 적도)', line: '찌릿찌릿! 뭉쳐 있으면 한 번에 지져 줄게.' },
-    ],
   },
   {
     id: 7,
     theme: 'sea',
-    art: 'hires',
+    art: 'toon',
     artTheme: 'sea',
     title: '7챕터 · 물결 군도',
     intro: '섬마을 등대의 불이 꺼졌다. 물속 것들이 다리를 건너 섬마다 올라오고 있다. 물길이 땅을 갈라 지을 자리가 좁다.',
@@ -676,20 +718,11 @@ export const CHAPTERS: Chapter[] = [
       { kind: 'jellyking', round: 4, delay: 4, lane: 0 },
       { kind: 'catfish', round: 7, delay: 6, lane: 1 },
     ],
-    companions: [
-      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 타워', text: '서리 타워를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
-      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화염 타워', text: '화염 타워를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
-      { id: 'bard', afterRound: 2, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '북 타워', text: '북 타워를 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
-      { id: 'gardener', afterRound: 3, name: '정원사', unlock: { tower: 'vine' }, short: '덩굴 타워', text: '덩굴 타워를 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
-      { id: 'mason', afterRound: 3, name: '늙은 석공', unlock: { tower: 'catapult' }, short: '투석 타워', text: '투석 타워를 지을 수 있다 (아주 멀리, 가까운 적은 못 맞힘)', line: '돌은 멀리 던질수록 좋지.' },
-      { id: 'stormcaller', afterRound: 3, name: '번개 술사', unlock: { tower: 'storm' }, short: '번개 타워', text: '번개 타워를 지을 수 있다 (가까운 적에게 번개가 튄다, 날개 적도)', line: '찌릿찌릿! 뭉쳐 있으면 한 번에 지져 줄게.' },
-      { id: 'herbalist', afterRound: 4, name: '약초 마녀', unlock: { tower: 'poison' }, short: '독 타워', text: '독 타워를 지을 수 있다 (방어를 무시하는 독)', line: '딱딱한 껍질도 독은 못 막지. 후후.' },
-    ],
   },
   {
     id: 8,
     theme: 'ruins',
-    art: 'hires',
+    art: 'toon',
     artTheme: 'ruins',
     title: '8챕터 · 옛 성터',
     intro: '옛 기사단의 성이 다시 무너지기 직전이다. 성 예배당 종이 멈추자 쓰러진 갑옷과 돌이 일어나 적이 되었다. 받침돌 위 타워는 더 멀리, 더 세게 친다.',
@@ -727,20 +760,11 @@ export const CHAPTERS: Chapter[] = [
       { kind: 'ghostknight', round: 4, delay: 4, lane: 1 },
       { kind: 'stoneking', round: 7, delay: 6, lane: 0 },
     ],
-    companions: [
-      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 타워', text: '서리 타워를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
-      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화염 타워', text: '화염 타워를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
-      { id: 'bard', afterRound: 2, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '북 타워', text: '북 타워를 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
-      { id: 'gardener', afterRound: 3, name: '정원사', unlock: { tower: 'vine' }, short: '덩굴 타워', text: '덩굴 타워를 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
-      { id: 'mason', afterRound: 3, name: '늙은 석공', unlock: { tower: 'catapult' }, short: '투석 타워', text: '투석 타워를 지을 수 있다 (아주 멀리, 가까운 적은 못 맞힘)', line: '돌은 멀리 던질수록 좋지.' },
-      { id: 'stormcaller', afterRound: 3, name: '번개 술사', unlock: { tower: 'storm' }, short: '번개 타워', text: '번개 타워를 지을 수 있다 (가까운 적에게 번개가 튄다, 날개 적도)', line: '찌릿찌릿! 뭉쳐 있으면 한 번에 지져 줄게.' },
-      { id: 'herbalist', afterRound: 4, name: '약초 마녀', unlock: { tower: 'poison' }, short: '독 타워', text: '독 타워를 지을 수 있다 (방어를 무시하는 독)', line: '딱딱한 껍질도 독은 못 막지. 후후.' },
-    ],
   },
   {
     id: 9,
     theme: 'volcano',
-    art: 'hires',
+    art: 'toon',
     artTheme: 'volcano',
     title: '9챕터 · 용암 기슭',
     intro: '화산 대장간의 대장장이들이 불길 속에서 싸우고 있다. 고요가 불꽃 소리까지 삼켜 불의 생물들이 날뛴다. 불탄 길을 지나는 적은 화상을 입는다.',
@@ -770,7 +794,7 @@ export const CHAPTERS: Chapter[] = [
       firstInterval: 0.8,
       intervalStep: 0.05,
       minInterval: 0.33,
-      hpScale: 1.25,
+      hpScale: 1.75, // 2026-12-13 덱 규칙에 맞춰 다시 맞춤(tune.ts)
       hpGrowth: 0.55,
       specials: [{ kind: 'hedgehog', from: 3, every: 6 }, { kind: 'fairy', from: 2, every: 5 }],
     },
@@ -778,20 +802,11 @@ export const CHAPTERS: Chapter[] = [
       { kind: 'salamander', round: 4, delay: 4, lane: 0 },
       { kind: 'firebird', round: 7, delay: 6, lane: 1 },
     ],
-    companions: [
-      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 타워', text: '서리 타워를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
-      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화염 타워', text: '화염 타워를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
-      { id: 'bard', afterRound: 2, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '북 타워', text: '북 타워를 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
-      { id: 'gardener', afterRound: 3, name: '정원사', unlock: { tower: 'vine' }, short: '덩굴 타워', text: '덩굴 타워를 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
-      { id: 'mason', afterRound: 3, name: '늙은 석공', unlock: { tower: 'catapult' }, short: '투석 타워', text: '투석 타워를 지을 수 있다 (아주 멀리, 가까운 적은 못 맞힘)', line: '돌은 멀리 던질수록 좋지.' },
-      { id: 'stormcaller', afterRound: 3, name: '번개 술사', unlock: { tower: 'storm' }, short: '번개 타워', text: '번개 타워를 지을 수 있다 (가까운 적에게 번개가 튄다, 날개 적도)', line: '찌릿찌릿! 뭉쳐 있으면 한 번에 지져 줄게.' },
-      { id: 'herbalist', afterRound: 4, name: '약초 마녀', unlock: { tower: 'poison' }, short: '독 타워', text: '독 타워를 지을 수 있다 (방어를 무시하는 독)', line: '딱딱한 껍질도 독은 못 막지. 후후.' },
-    ],
   },
   {
     id: 10,
     theme: 'sky',
-    art: 'hires',
+    art: 'toon',
     artTheme: 'sky',
     title: '10챕터 · 구름 위 길 끝',
     intro: '길의 끝, 구름 위 대종탑. 마지막 전장에 지금까지 도운 이들이 모였다. 고요의 한가운데에서 모든 것이 세 갈래로 몰려온다.',
@@ -828,15 +843,6 @@ export const CHAPTERS: Chapter[] = [
     bosses: [
       { kind: 'stormbat', round: 4, delay: 4, lane: 1 },
       { kind: 'cloudguard', round: 7, delay: 6, lane: 0 },
-    ],
-    companions: [
-      { id: 'mage', afterRound: 1, name: '견습 마법사', unlock: { tower: 'frost' }, short: '서리 타워', text: '서리 타워를 지을 수 있다 (주변 적 감속)', line: '종소리를 따라왔어요! 서리는 맡겨 주세요.' },
-      { id: 'cook', afterRound: 2, name: '불꽃 요리사', unlock: { tower: 'oven' }, short: '화염 타워', text: '화염 타워를 지을 수 있다 (범위 피해)', line: '긴 밤엔 불꽃이 최고지. 배도 든든히!' },
-      { id: 'bard', afterRound: 2, name: '북치는 음유시인', unlock: { tower: 'drum' }, short: '북 타워', text: '북 타워를 지을 수 있다 (바로 옆 타워의 피해 증가)', line: '북으로 박자를 맞추면 다들 힘이 날 거야.' },
-      { id: 'gardener', afterRound: 3, name: '정원사', unlock: { tower: 'vine' }, short: '덩굴 타워', text: '덩굴 타워를 길 위에 지을 수 있다 (지나는 적을 찌르고 느리게)', line: '덩굴이 길을 붙잡아 줄 거예요.' },
-      { id: 'mason', afterRound: 3, name: '늙은 석공', unlock: { tower: 'catapult' }, short: '투석 타워', text: '투석 타워를 지을 수 있다 (아주 멀리, 가까운 적은 못 맞힘)', line: '돌은 멀리 던질수록 좋지.' },
-      { id: 'stormcaller', afterRound: 3, name: '번개 술사', unlock: { tower: 'storm' }, short: '번개 타워', text: '번개 타워를 지을 수 있다 (가까운 적에게 번개가 튄다, 날개 적도)', line: '찌릿찌릿! 뭉쳐 있으면 한 번에 지져 줄게.' },
-      { id: 'herbalist', afterRound: 4, name: '약초 마녀', unlock: { tower: 'poison' }, short: '독 타워', text: '독 타워를 지을 수 있다 (방어를 무시하는 독)', line: '딱딱한 껍질도 독은 못 막지. 후후.' },
     ],
   },
 ];
@@ -924,19 +930,14 @@ export function enemyAppearances(): Map<EnemyKind, number[]> {
   return out;
 }
 
-/** 타워가 처음 쓰이는 챕터와 여는 동료(도감용) */
-export function towerOrigin(kind: TowerKind): { chapter: number; companion: string | null } {
-  if (kind === BASE_TOWER) return { chapter: 1, companion: null };
-  for (const ch of CHAPTERS) {
-    const c = ch.companions.find((m) => 'tower' in m.unlock && m.unlock.tower === kind);
-    if (c) return { chapter: ch.id, companion: c.name };
-  }
-  return { chapter: 0, companion: null };
+/** 병과가 처음 열리는 챕터(도감용) */
+export function towerOrigin(kind: TowerKind): { chapter: number } {
+  return { chapter: CLASS_FROM[kind] };
 }
 
 // ---------- 도전과제(2026-12-09) ----------
 // 챕터마다 클리어와 함께 노려 볼 작은 목표 3개. 보상은 메뉴의 표시뿐이고 골드는 주지 않는다(골드는 적 처치로만).
-// 타워 수 기준은 공략 봇이 쓴 최대 타워 수보다 조금 적게 잡은 가안이다.
+// 병사 수 기준은 덱(최대 6명)보다 적게 잡은 가안이다(2026-12-13, 1챕터는 덱이 4명이라 3명). 달성 가능 여부는 아직 확인하지 않았다.
 export type Challenge =
   | { kind: 'flawless' } // 야영지 체력을 하나도 잃지 않고 클리어
   | { kind: 'bossClean' } // 마지막 라운드(최종 보스)에 적을 하나도 흘리지 않고 클리어
@@ -945,14 +946,14 @@ export type Challenge =
   | { kind: 'noHero' }; // 영웅을 부르지 않고 클리어
 
 export const CHALLENGES: Record<number, Challenge[]> = {
-  1: [{ kind: 'bossClean' }, { kind: 'maxTowers', n: 7 }, { kind: 'noSell' }],
-  2: [{ kind: 'flawless' }, { kind: 'maxTowers', n: 5 }, { kind: 'noHero' }],
-  3: [{ kind: 'bossClean' }, { kind: 'maxTowers', n: 6 }, { kind: 'noSell' }],
-  4: [{ kind: 'flawless' }, { kind: 'maxTowers', n: 8 }, { kind: 'noHero' }],
-  5: [{ kind: 'flawless' }, { kind: 'maxTowers', n: 8 }, { kind: 'noSell' }],
-  6: [{ kind: 'flawless' }, { kind: 'maxTowers', n: 8 }, { kind: 'noHero' }],
-  7: [{ kind: 'bossClean' }, { kind: 'maxTowers', n: 10 }, { kind: 'noSell' }],
-  8: [{ kind: 'flawless' }, { kind: 'maxTowers', n: 8 }, { kind: 'noHero' }],
-  9: [{ kind: 'bossClean' }, { kind: 'maxTowers', n: 12 }, { kind: 'noSell' }],
-  10: [{ kind: 'flawless' }, { kind: 'maxTowers', n: 9 }, { kind: 'noHero' }],
+  1: [{ kind: 'bossClean' }, { kind: 'maxTowers', n: 3 }, { kind: 'noSell' }],
+  2: [{ kind: 'flawless' }, { kind: 'maxTowers', n: 4 }, { kind: 'noHero' }],
+  3: [{ kind: 'bossClean' }, { kind: 'maxTowers', n: 4 }, { kind: 'noSell' }],
+  4: [{ kind: 'flawless' }, { kind: 'maxTowers', n: 4 }, { kind: 'noHero' }],
+  5: [{ kind: 'flawless' }, { kind: 'maxTowers', n: 4 }, { kind: 'noSell' }],
+  6: [{ kind: 'flawless' }, { kind: 'maxTowers', n: 4 }, { kind: 'noHero' }],
+  7: [{ kind: 'bossClean' }, { kind: 'maxTowers', n: 4 }, { kind: 'noSell' }],
+  8: [{ kind: 'flawless' }, { kind: 'maxTowers', n: 4 }, { kind: 'noHero' }],
+  9: [{ kind: 'bossClean' }, { kind: 'maxTowers', n: 4 }, { kind: 'noSell' }],
+  10: [{ kind: 'flawless' }, { kind: 'maxTowers', n: 4 }, { kind: 'noHero' }],
 };

@@ -25,9 +25,9 @@ export function challengeName(c: Challenge): string {
     case 'bossClean':
       return '최종 라운드 무피해';
     case 'maxTowers':
-      return `타워 ${c.n}개 이하로`;
+      return `병사 ${c.n}명 이하로`;
     case 'noSell':
-      return '타워 안 팔고 클리어';
+      return '철수 없이 클리어';
     case 'noHero':
       return '영웅 없이 클리어';
   }

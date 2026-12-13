@@ -79,7 +79,7 @@ export class UiKit {
     }
     this.ti++;
     const f = pf(opt.size ?? 11);
-    if (t.style.fontSize !== f.fontSize || t.style.fontFamily !== f.fontFamily) t.setFontFamily(f.fontFamily).setFontSize(f.fontSize);
+    if (t.style.fontSize !== f.fontSize || t.style.fontFamily !== f.fontFamily) t.setFontFamily(f.fontFamily).setFontSize(f.fontSize).setFontStyle(f.fontStyle);
     t.setColor(opt.color ?? UI.bone)
       .setWordWrapWidth(opt.wrap ?? 0)
       .setAlign(opt.align ?? 'left')
@@ -115,28 +115,14 @@ export class UiKit {
     this.hits.push({ x, y, w, h, fn });
   }
 
-  /** 청동 테두리 판(검은 바깥선 → 청동 → 검은 안선 → 바탕) */
+  /** 둥근 판(진한 바깥선 → 금빛 테두리 → 바탕, 위쪽은 살짝 밝게). 2026-12-13 카툰 그림에 맞춰 둥글게 */
   frame(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, fill: number = UI.panel, border: number = UI.bronze): void {
-    g.fillStyle(UI.frameDark, 1).fillRect(x, y, w, h);
-    g.fillStyle(border, 1).fillRect(x + 2, y + 2, w - 4, h - 4);
-    g.fillStyle(UI.frameDark, 1).fillRect(x + 4, y + 4, w - 8, h - 8);
-    g.fillStyle(fill, 1).fillRect(x + 5, y + 5, w - 10, h - 10);
-    // 모서리: 금 마름모 장식(고딕 장식 못)
-    for (const [cx, cy] of [
-      [x + 4, y + 4],
-      [x + w - 4, y + 4],
-      [x + 4, y + h - 4],
-      [x + w - 4, y + h - 4],
-    ]) {
-      g.fillStyle(UI.frameDark, 1).fillTriangle(cx - 6, cy, cx, cy - 6, cx + 6, cy).fillTriangle(cx - 6, cy, cx, cy + 6, cx + 6, cy);
-      g.fillStyle(UI.bronzeLight, 1).fillTriangle(cx - 4, cy, cx, cy - 4, cx + 4, cy).fillTriangle(cx - 4, cy, cx, cy + 4, cx + 4, cy);
-    }
-    // 위 가운데 작은 뾰족 장식
-    if (w > 120) {
-      const mx = x + w / 2;
-      g.fillStyle(UI.frameDark, 1).fillTriangle(mx - 9, y + 3, mx, y - 6, mx + 9, y + 3);
-      g.fillStyle(UI.bronzeLight, 1).fillTriangle(mx - 6, y + 2, mx, y - 3, mx + 6, y + 2);
-    }
+    const r = Math.min(16, h / 4, w / 4);
+    const ir = Math.max(2, r - 3);
+    g.fillStyle(UI.frameDark, 1).fillRoundedRect(x, y, w, h, r);
+    g.fillStyle(border, 1).fillRoundedRect(x + 2, y + 2, w - 4, h - 4, r - 1);
+    g.fillStyle(fill, 1).fillRoundedRect(x + 5, y + 5, w - 10, h - 10, ir);
+    g.fillStyle(0xffffff, 0.05).fillRoundedRect(x + 5, y + 5, w - 10, Math.min(28, h / 3), { tl: ir, tr: ir, bl: 0, br: 0 });
   }
 
   button(
@@ -151,11 +137,13 @@ export class UiKit {
   ): void {
     const state = opt.state ?? 'normal';
     const fill = state === 'danger' ? UI.blood : state === 'on' ? UI.panel2 : state === 'off' ? UI.inset : UI.panel;
-    const border = state === 'danger' ? UI.bloodLight : state === 'on' ? UI.bronzeLight : state === 'off' ? 0x3a2e24 : UI.bronze;
-    g.fillStyle(UI.frameDark, 1).fillRect(x, y, w, h);
-    g.fillStyle(border, 1).fillRect(x + 2, y + 2, w - 4, h - 4);
-    g.fillStyle(fill, 1).fillRect(x + 4, y + 4, w - 8, h - 8);
-    g.fillStyle(0xffffff, state === 'off' ? 0 : 0.06).fillRect(x + 4, y + 4, w - 8, 2);
+    const border = state === 'danger' ? UI.bloodLight : state === 'on' ? UI.bronzeLight : state === 'off' ? 0x4a4060 : UI.bronze;
+    const r = Math.min(12, h / 2);
+    const ir = Math.max(2, r - 3);
+    g.fillStyle(UI.frameDark, 1).fillRoundedRect(x, y + 2, w, h, r);
+    g.fillStyle(border, 1).fillRoundedRect(x, y, w, h - 1, r);
+    g.fillStyle(fill, 1).fillRoundedRect(x + 3, y + 3, w - 6, h - 7, ir);
+    g.fillStyle(0xffffff, state === 'off' ? 0 : 0.1).fillRoundedRect(x + 3, y + 3, w - 6, (h - 7) / 2, { tl: ir, tr: ir, bl: 0, br: 0 });
     this.label(x + w / 2, y + h / 2, text, { size: opt.size ?? 11, color: state === 'off' ? UI.faint : UI.bone, ox: 0.5, oy: 0.5, depth: opt.depth ?? 3, align: 'center' });
     if (fn && state !== 'off') this.hit(x, y, w, h, fn);
   }

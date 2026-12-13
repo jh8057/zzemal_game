@@ -16,7 +16,8 @@ function runWave(w: World, maxSeconds = 900): void {
 
 /** 마지막 라운드 직전까지 건너뛴 뒤, 적이 둥지에서 나오자마자 쓰러지도록 맵을 꽉 채운다 */
 function wonWorld(): World {
-  const w = new World(CH1);
+  // 병사 제한 없이 맵을 꽉 채우려고 시험 모드(덱·1회 배치 규칙 끔)
+  const w = Object.assign(new World(CH1), { sandbox: true });
   w.gold = 1e6;
   const kinds = w.chapterTowers();
   for (let y = 0; y < ROWS; y++)
