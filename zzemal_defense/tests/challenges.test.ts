@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAMP_HP, CHAPTERS, TOWERS } from '../src/config';
-import { challengeId, challengeName, challengeState, chapterChallenges, loadChallenges, recordChallenges } from '../src/logic/challenges';
+import { challengeId, challengeLine, challengeName, challengeState, chapterChallenges, loadChallenges, recordChallenges } from '../src/logic/challenges';
 import { World } from '../src/logic/world';
 
 function memory(): Storage {
@@ -80,5 +80,21 @@ describe('도전과제', () => {
     const second = recordChallenges(1, w, s);
     expect(second.fresh.map(challengeId)).toEqual(['noSell']);
     expect(loadChallenges(s)[1]).toHaveLength(3);
+  });
+});
+
+describe('결과 창 도전과제 줄', () => {
+  const list = chapterChallenges(1);
+  it('새로 깬 것이 없으면 모은 수만 보인다', () => {
+    expect(challengeLine(1, { 1: [challengeId(list[0])] }, [])).toEqual({ text: `도전과제 1/${list.length}`, fresh: false });
+  });
+  it('새로 깬 것은 이름을 늘어놓는다', () => {
+    const ids = [challengeId(list[0]), challengeId(list[1])];
+    const r = challengeLine(1, { 1: ids }, ids);
+    expect(r.fresh).toBe(true);
+    expect(r.text).toBe(`도전과제 달성! ${challengeName(list[0])} · ${challengeName(list[1])} (2/${list.length})`);
+  });
+  it('기록이 없는 챕터는 0개', () => {
+    expect(challengeLine(1, {}, []).text).toBe(`도전과제 0/${list.length}`);
   });
 });
