@@ -41,7 +41,6 @@ import { CODEX_COLS, codexMove, codexTowerOrder } from '../ui/codexNav';
 import { codexEnemyOrder, enemyCounterInfo, levelLine, placementHints, towerBlurb } from '../ui/infoText';
 import { drawEffects, type Effect } from '../ui/effects';
 import { drawEnemyPanel } from '../ui/enemyPanel';
-import { drawEndModal, drawStars } from '../ui/endModal';
 import { GLASS, MAP_BOTTOM, MAP_H, MAP_W, PLACE, RIGHT_X, UI, pf } from '../ui/theme';
 import { loadProgress, recordClear, starsFor, type Progress } from '../logic/progress';
 import { loadEndlessBest, recordEndless, type EndlessBest } from '../logic/endless';
@@ -59,6 +58,7 @@ import { drawBottomBar, type CardRect } from '../ui/bottomBar';
 import { drawDeckPick } from '../ui/deckPick';
 import { drawPartyPanel } from '../ui/partyPanel';
 import { drawTopBar } from '../ui/topBar';
+import { drawEndModal, drawStars } from '../ui/endModal';
 
 type Mode = { kind: 'none' } | { kind: 'soldier'; id: string } | { kind: 'rain' };
 
