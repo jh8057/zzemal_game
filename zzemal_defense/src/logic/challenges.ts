@@ -89,3 +89,13 @@ export function recordChallenges(
   }
   return { fresh, progress: p };
 }
+
+/** 이긴 판 결과 창의 도전과제 줄과, 새로 깬 것이 있는지 */
+export function challengeLine(chapterId: number, challenges: ChallengeProgress, freshIds: string[]): { text: string; fresh: boolean } {
+  const list = chapterChallenges(chapterId);
+  const fresh = list.filter((c) => freshIds.includes(challengeId(c))).map(challengeName);
+  const saved = (challenges[chapterId] ?? []).length;
+  return fresh.length
+    ? { text: `도전과제 달성! ${fresh.join(' · ')} (${saved}/${list.length})`, fresh: true }
+    : { text: `도전과제 ${saved}/${list.length}`, fresh: false };
+}
