@@ -24,6 +24,7 @@ var mods: Dictionary          # 유물·전투 종류 효과 합계 (relic_effec
 var timeline
 var combo := 0                # 이번 차례에 친 평타 수
 var cost_mult := 1.0          # 이번 차례가 끝날 때 다음 차례까지의 간격 배율(질풍 걸음·사신의 낫)
+var perfect_chain := 0        # 이번 전투에서 이어 온 아군 완벽 판정 수(장인의 박자)
 
 
 func _init(ally_units: Array, enemy_units: Array, skill_table: Dictionary, cfg: Dictionary, relic_mods: Dictionary = {}) -> void:
@@ -198,9 +199,13 @@ func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}, ti
 				for t in targets:
 					crits[t] = true
 			var mult := TimingRing.power_mult(timing, config, mods) if actor.is_ally else 1.0
+			var chain := _chain_mult(actor, timing)
+			mult *= chain
 			for t in targets:
 				if t.is_alive():
 					results.append_array(FX.hit(self, actor, t, s, crits.get(t, false), mult))
+			if chain > 1.0:
+				prep["tags"]["chain"] = perfect_chain
 			for r in results:
 				r.merge(prep["tags"])
 			if actor.is_ally and float(mods.get("kill_again", 0)) > 0 and _killed_enemy(results):
@@ -215,6 +220,19 @@ func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}, ti
 		"summon":
 			results.append({"unit": actor, "amount": 0, "kind": "summon", "id": s.get("summon", "ghoul"), "crit": false})
 	return results
+
+
+## 장인의 박자(perfect_chain): 아군 타격의 완벽 판정을 이어 갈수록 피해 배율이 오른다.
+## 완벽이면 이어 온 수 +1, 좋음·빗나감이면 0. 판정이 없는 행동(방어·강화)은 수를 건드리지 않는다.
+## 배율 = 1 + min(value × 이어 온 수, config.timing.perfect_chain_max). 운 요소 없음(실력 보상).
+func _chain_mult(actor, timing: String) -> float:
+	if not actor.is_ally or timing == "":
+		return 1.0
+	perfect_chain = perfect_chain + 1 if timing == TimingRing.PERFECT else 0
+	var step := float(mods.get("perfect_chain", 0))
+	if step <= 0.0 or perfect_chain == 0:
+		return 1.0
+	return 1.0 + minf(step * perfect_chain, float(config.get("timing", {}).get("perfect_chain_max", 0.4)))
 
 
 func _killed_enemy(results: Array) -> bool:

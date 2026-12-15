@@ -217,6 +217,7 @@ func test_relics() -> void:
 	_state([_unit("hero", "units", true)], [cr], {"open_stagger": 1})
 	check(cr.statuses.has("staggered"), "금 간 왕관: 시작 시 비틀거림")
 	_test_tradeoff_relics()
+	_test_perfect_chain()
 
 
 ## 대가가 있는 유물: 사신의 낫(처치하면 곧바로 다시 행동, 판정 구간 −30%)·유리 심장
@@ -240,6 +241,43 @@ func _test_tradeoff_relics() -> void:
 	var t: float = u.next_time
 	st.end_turn(u)
 	check(not e.is_alive() and u.next_time == t and st.next_actor() == u, "사신의 낫: 처치하면 곧바로 다시 행동")
+
+
+## 장인의 박자: 완벽 판정을 이어 갈수록 피해 +10%씩(최대 +40%), 완벽이 아니면 처음부터.
+func _test_perfect_chain() -> void:
+	var mods := RelicEffects.compute(["rhythm_chain"], D["relics"])
+	var u = _unit("hero", "units", true)
+	var e = _unit("ghoul", "enemies", false)
+	e.max_hp = 9999
+	e.hp = 9999
+	var st = _state([u], [e], mods)
+	var base: int = int(st.resolve(u, "slash", [e], {}, TimingRing.GOOD)[0]["amount"])
+	check(st.perfect_chain == 0, "좋음 판정은 박자를 잇지 않음")
+	var crit := 0
+	var got: Array = []
+	for i in 6:
+		var res: Array = st.resolve(u, "slash", [e], {e: true}, TimingRing.PERFECT)
+		got.append(int(res[0]["amount"]))
+		if i == 0:
+			crit = int(res[0]["amount"])
+			check(int(res[0].get("chain", 0)) == 1, "결과에 이어 온 수 표시")
+		st.combo = 0
+	check(got[1] > got[0] and got[3] > got[2], "완벽을 이어 가면 피해가 커진다 (%s)" % str(got))
+	check(got[4] == got[5] and got[3] == got[4], "최대 +40%%에서 멈춘다 (%s)" % str(got))
+	st.resolve(u, "slash", [e], {}, TimingRing.MISS)
+	check(st.perfect_chain == 0, "빗나가면 처음부터")
+	st.resolve(u, "guard", [u])
+	check(st.perfect_chain == 0, "판정 없는 행동은 그대로")
+	check(crit > base, "완벽 첫 타는 치명타 + 10%%")
+	var pu = _unit("hero", "units", true)
+	var pe = _unit("ghoul", "enemies", false)
+	pe.max_hp = 9999
+	pe.hp = 9999
+	var plain = _state([pu], [pe])
+	var a: int = int(plain.resolve(pu, "slash", [pe], {pe: true}, TimingRing.PERFECT)[0]["amount"])
+	plain.combo = 0
+	var b: int = int(plain.resolve(pu, "slash", [pe], {pe: true}, TimingRing.PERFECT)[0]["amount"])
+	check(a == b and a < got[3], "유물 없으면 피해가 쌓이지 않음 (%d, %d)" % [a, b])
 
 
 func test_enemy_ai() -> void:

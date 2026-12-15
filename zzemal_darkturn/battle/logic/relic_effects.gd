@@ -2,7 +2,7 @@ extends RefCounted
 ## 보유 유물 → 효과 합계(mods). 효과 type별로 value를 더한다.
 ## 사용처: atk/def/speed/hp(스탯), crit_mult_bonus, crit_heal, thorns, damage_reduction, post_battle_heal,
 ##        timing_window_pct·ring_slow_ms·miss_forgive(타이밍), guard_bonus, guard_bless, stagger_bonus,
-##        open_stagger, first_strike, ambush_stagger, kill_again
+##        open_stagger, first_strike, ambush_stagger, kill_again, perfect_chain(battle_state._chain_mult)
 
 
 static func compute(relic_ids: Array, relic_table: Dictionary) -> Dictionary:
