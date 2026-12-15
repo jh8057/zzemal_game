@@ -7,35 +7,30 @@ import {
   AIM_NAMES,
   CHAPTERS,
   PROLOGUE,
-  towerOrigin,
   COLS,
   ENEMIES,
-  enemyTraits,
   HEIGHT,
   MAP_X,
   MAX_LEVEL,
   HERO_LEVEL,
-  towerLevel,
   ROWS,
   TILE,
   TOP,
   TOWERS,
   WIDTH,
-  CLASS_NAME,
   DECK_SIZE,
   defaultDeck,
-  rosterFor,
   soldierById,
   type EnemyKind,
   type TowerKind,
 } from '../config';
 import type { Point } from '../logic/grid';
 import { Sfx } from '../audio/sfx';
-import { CODEX_COLS, codexMove, codexTowerOrder } from '../ui/codexNav';
-import { codexEnemyOrder, enemyCounterInfo, levelLine, placementHints, towerBlurb } from '../ui/infoText';
+import { codexMove } from '../ui/codexNav';
+import { placementHints } from '../ui/infoText';
 import { drawEffects, type Effect } from '../ui/effects';
 import { drawEnemyPanel } from '../ui/enemyPanel';
-import { GLASS, MAP_BOTTOM, MAP_H, MAP_W, PLACE, RIGHT_X, UI, pf } from '../ui/theme';
+import { MAP_BOTTOM, MAP_H, MAP_W, PLACE, RIGHT_X, UI, pf } from '../ui/theme';
 import { loadProgress, recordClear, starsFor, type Progress } from '../logic/progress';
 import { loadEndlessBest, recordEndless, type EndlessBest } from '../logic/endless';
 import { challengeId, challengeName, challengeState, chapterChallenges, loadChallenges, recordChallenges, type ChallengeProgress } from '../logic/challenges';
@@ -54,6 +49,7 @@ import { drawDeckPick } from '../ui/deckPick';
 import { drawPartyPanel } from '../ui/partyPanel';
 import { drawTopBar } from '../ui/topBar';
 import { drawEndModal, drawStars } from '../ui/endModal';
+import { drawCodex } from '../ui/codex';
 
 type Mode = { kind: 'none' } | { kind: 'soldier'; id: string } | { kind: 'rain' };
 
@@ -1313,7 +1309,17 @@ export class GameScene extends Phaser.Scene {
     g.fillStyle(0x000000, 0.7).fillRect(0, 0, WIDTH, HEIGHT);
     // 메뉴 밖은 눌러도 아무 일 없게 막는다
     this.hit(0, 0, WIDTH, HEIGHT, () => {});
-    if (this.codex) return this.drawCodex(g);
+    if (this.codex)
+      return drawCodex(this.ui, g, {
+        tab: this.codex,
+        sel: this.codexSel,
+        setSel: (i) => (this.codexSel = i),
+        open: (tab) => this.openCodex(tab),
+        close: () => (this.codex = null),
+        now: this.time.now,
+        style: this.prefix,
+        fitScale: (key, box, max) => this.fitScale(key, box, max),
+      });
     const pw = WAR_MAP_W + 60;
     const ph = WAR_MAP_H + 200;
     const px = WIDTH / 2 - pw / 2;
@@ -1365,127 +1371,5 @@ export class GameScene extends Phaser.Scene {
     if (!this.textures.exists(key)) return 1;
     const img = this.textures.get(key).getSourceImage() as HTMLCanvasElement;
     return Math.min(box / img.width, box / img.height, max);
-  }
-
-  private drawCodex(g: Phaser.GameObjects.Graphics): void {
-    const pw = 1040;
-    const ph = 640;
-    const px = WIDTH / 2 - pw / 2;
-    const py = HEIGHT / 2 - ph / 2;
-    this.frame(g, px, py, pw, ph, UI.panel, UI.bronzeLight);
-    const enemyTab = this.codex === 'enemy';
-    this.label(px + 30, py + 22, enemyTab ? '몬스터 도감' : '병사 도감', { size: 22, color: UI.goldText, depth: 11 });
-    this.button(g, px + 250, py + 18, 120, 30, '몬스터', () => this.openCodex('enemy'), { state: enemyTab ? 'on' : 'normal', depth: 11 });
-    this.button(g, px + 378, py + 18, 120, 30, '병사', () => this.openCodex('tower'), { state: enemyTab ? 'normal' : 'on', depth: 11 });
-    this.button(g, px + pw - 150, py + 18, 120, 30, '메뉴로 (Esc)', () => (this.codex = null), { depth: 11 });
-    g.fillStyle(UI.bronze, 1).fillRect(px + 20, py + 60, pw - 40, 1);
-    const frame = Math.floor(this.time.now / 110) % ENEMY_FRAMES;
-    const style = this.prefix;
-
-    if (enemyTab) {
-      const list = codexEnemyOrder();
-      this.codexSel = Math.min(this.codexSel, list.length - 1);
-      const cell = 66;
-      const gx = px + 30;
-      const gy = py + 76;
-      list.forEach((e, i) => {
-        const cols = CODEX_COLS.enemy;
-        const cx = gx + (i % cols) * (cell + 6);
-        const cy = gy + Math.floor(i / cols) * (cell + 6);
-        const def = ENEMIES[e.kind];
-        const sel = i === this.codexSel;
-        // 그림자 군단은 어두워서 밝은 칸 위에 둔다(보스는 붉은 칸)
-        g.fillStyle(UI.frameDark, 1).fillRoundedRect(cx, cy, cell, cell, 8);
-        g.fillStyle(sel ? 0xe8dcc0 : def.boss ? 0xc08a70 : 0xc4b494, 1).fillRoundedRect(cx + 2, cy + 2, cell - 4, cell - 4, 7);
-        if (sel) g.lineStyle(3, UI.gold, 1).strokeRoundedRect(cx - 1, cy - 1, cell + 2, cell + 2, 9);
-        const key = `${style}-${e.kind}-${sel ? frame : 0}`;
-        this.icon(cx + cell / 2, cy + cell / 2 + 4, key, { scale: this.fitScale(key, cell - 14, 2), depth: 11 });
-        this.label(cx + 5, cy + 3, `${e.chapters[0]}`, { color: def.boss ? '#8a1f1f' : '#5a4e70', depth: 11 });
-        this.hit(cx, cy, cell, cell, () => (this.codexSel = i));
-      });
-      this.label(gx, py + ph - 34, '칸을 누르거나 방향키로 고른다. 왼쪽 위 숫자는 처음 나오는 챕터.', { color: UI.faint, depth: 11 });
-
-      // 오른쪽: 자세히
-      const sel = list[this.codexSel];
-      const def = ENEMIES[sel.kind];
-      const dx = px + 420;
-      const dy = py + 80;
-      g.fillStyle(UI.frameDark, 1).fillRoundedRect(dx, dy, 170, 170, 12);
-      g.fillStyle(def.boss ? 0xc08a70 : 0xcfc0a0, 1).fillRoundedRect(dx + 3, dy + 3, 164, 164, 10);
-      const big = `${style}-${sel.kind}-${frame}`;
-      this.icon(dx + 85, dy + 92, big, { scale: this.fitScale(big, 140, 5), depth: 11 });
-      const tx = dx + 190;
-      this.label(tx, dy, def.name, { size: 22, color: def.boss ? UI.red : UI.goldText, depth: 11 });
-      const traits = enemyTraits(def);
-      this.label(tx, dy + 34, [def.boss ? '보스' : '일반 적', ...traits].join(' · '), { color: traits.length ? UI.goldText : UI.dim, depth: 11 });
-      const stats = [
-        `기본 체력 ${def.hp}${def.boss ? '' : ' (챕터·라운드마다 늘어난다)'}`,
-        `속도 ${def.speed}칸/초 · 처치 골드 ${def.gold}`,
-        `진지에 닿으면 체력 −${def.leak}`,
-      ];
-      if (def.split) stats.push(`쓰러지면 ${ENEMIES[def.split.kind].name} ${def.split.count}마리로 나뉜다`);
-      this.label(tx, dy + 62, stats.join('\n'), { color: UI.bone, depth: 11, wrap: pw - (tx - px) - 30 });
-      this.label(tx, dy + 140, `나오는 곳: ${sel.chapters.map((c) => `${c}챕터`).join(', ')}`, { color: UI.dim, depth: 11, wrap: pw - (tx - px) - 30 });
-      g.fillStyle(UI.bronze, 1).fillRect(dx, dy + 190, pw - (dx - px) - 30, 1);
-      this.label(dx, dy + 206, '상대하는 법', { size: 14, color: UI.goldText, depth: 11 });
-      this.label(dx, dy + 232, enemyCounterInfo(sel.kind), { color: UI.bone, depth: 11, wrap: pw - (dx - px) - 40 });
-      if (def.lore) {
-        this.label(dx, dy + 320, '사연', { size: 14, color: UI.goldText, depth: 11 });
-        this.label(dx, dy + 346, def.lore, { color: UI.dim, depth: 11, wrap: pw - (dx - px) - 40 });
-      }
-      return;
-    }
-
-    // 타워 도감
-    const kinds = codexTowerOrder();
-    this.codexSel = Math.min(this.codexSel, kinds.length - 1);
-    const cell = 108;
-    const gx = px + 30;
-    const gy = py + 80;
-    kinds.forEach((kind, i) => {
-      const cols = CODEX_COLS.tower;
-      const cx = gx + (i % cols) * (cell + 10);
-      const cy = gy + Math.floor(i / cols) * (cell + 34);
-      const sel = i === this.codexSel;
-      g.fillStyle(UI.frameDark, 1).fillRect(cx, cy, cell, cell);
-      g.fillStyle(sel ? UI.panel2 : UI.inset, 1).fillRect(cx + 2, cy + 2, cell - 4, cell - 4);
-      g.fillStyle(GLASS[kind], 0.35).fillRect(cx + 2, cy + 2, cell - 4, cell - 4);
-      if (sel) g.lineStyle(2, UI.gold, 1).strokeRect(cx - 1, cy - 1, cell + 2, cell + 2);
-      const key = `${style}-${kind}-3`;
-      this.icon(cx + cell / 2, cy + cell - 8, key, { scale: this.fitScale(key, cell - 20, 3), oy: 1, depth: 11 });
-      this.label(cx + cell / 2, cy + cell + 6, CLASS_NAME[kind], { ox: 0.5, color: sel ? UI.goldText : UI.bone, depth: 11 });
-      this.hit(cx, cy, cell, cell + 24, () => (this.codexSel = i));
-    });
-
-    const kind = kinds[this.codexSel];
-    const def = TOWERS[kind];
-    const origin = towerOrigin(kind);
-    const dx = px + 420;
-    const dy = py + 80;
-    this.label(dx, dy, def.name, { size: 22, color: UI.goldText, depth: 11 });
-    const members = rosterFor(CHAPTERS[CHAPTERS.length - 1]).filter((x) => x.cls === kind);
-    this.label(dx, dy + 32, `${origin.chapter}챕터부터 · 병사 ${members.map((m) => `${m.name}(${m.trait}: ${m.traitDesc})`).join(', ')}`, { color: UI.dim, depth: 11, wrap: pw - (dx - px) - 40 });
-    this.label(dx, dy + 56, towerBlurb(kind), { color: UI.bone, depth: 11, wrap: pw - (dx - px) - 40 });
-    // 단계별 그림과 수치
-    const top = def.hero ? HERO_LEVEL : MAX_LEVEL;
-    const cw = top === 4 ? 140 : 184;
-    for (let lv = 1; lv <= top; lv++) {
-      const L = towerLevel(kind, lv);
-      const isHero = lv >= HERO_LEVEL;
-      const bx = dx + (lv - 1) * (cw + 10);
-      const by = dy + 118;
-      g.fillStyle(isHero ? UI.bronzeLight : UI.frameDark, 1).fillRect(bx, by, cw, 300);
-      g.fillStyle(isHero ? 0x4a3a2a : UI.inset, 1).fillRect(bx + 2, by + 2, cw - 4, 296);
-      const key = `${style}-${kind}-${lv}`;
-      this.icon(bx + cw / 2, by + 128, key, { scale: this.fitScale(key, 110, 4), oy: 1, depth: 11 });
-      this.label(bx + cw / 2, by + 140, isHero ? '영웅' : `${lv}단계 ${'★'.repeat(lv)}`, { ox: 0.5, size: 14, color: UI.goldText, depth: 11 });
-      const lines = [lv === 1 ? `배치 ${L.cost}G` : isHero ? `각성 ${L.cost}G` : `강화 ${L.cost}G`];
-      if (isHero) lines.push(def.hero!.name);
-      lines.push(...levelLine(kind, L).split(' · '));
-      if (L.cooldown) lines.push(`재사용 ${L.cooldown}초`);
-      if (L.minRange) lines.push(`${L.minRange}칸 안은 못 맞힘`);
-      this.label(bx + 12, by + 168, lines.join('\n'), { color: UI.bone, depth: 11, wrap: cw - 20 });
-    }
-    this.label(gx, py + ph - 34, '칸을 누르거나 방향키로 고른다.', { color: UI.faint, depth: 11 });
   }
 }
