@@ -1,4 +1,4 @@
-// 위 막대: 챕터 이름 · 체력 · 골드 · 라운드 · 소리/배속/정지/메뉴 버튼.
+// 위 막대: 챕터 이름 · 체력 · 골드 · 라운드(무피해 연속) · 소리/배속/정지/메뉴 버튼.
 // GameScene에서 떼어 냈다(아래 막대 bottomBar.ts와 같은 방식). 장면 상태·동작은 TopBarHost로 받는다.
 import type Phaser from 'phaser';
 import { TOP, WIDTH } from '../config';
@@ -38,6 +38,8 @@ export function drawTopBar(ui: UiKit, g: Phaser.GameObjects.Graphics, h: TopBarH
   const roundText = w.round === 0 ? `출발 전 · ${w.finalRound}라운드` : w.endless ? `${w.round} 라운드 · 끝없이` : `${w.round} / ${w.finalRound} 라운드`;
   ui.label(x + 14, cy, roundText, { size: 14, color: UI.bone, oy: 0.5 });
   if (boss && w.phase === 'wave') ui.label(x + 140, cy, '보스', { size: 14, color: UI.red, oy: 0.5 });
+  // 무피해 연속(2번부터): 다음 라운드도 막으면 받을 보너스를 기대하게 한다
+  if (w.cleanStreak >= 2) ui.label(x + 190, cy, `무피해 ${w.cleanStreak}연속`, { color: UI.green, oy: 0.5 });
 
   // 오른쪽: 소리 · 배속 · 정지 · 메뉴
   const by = 6;

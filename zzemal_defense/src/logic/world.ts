@@ -4,6 +4,7 @@ import {
   FROST_BREATH,
   DECK_SIZE,
   NEXT_ROUND,
+  CLEAN_STREAK,
   defaultDeck,
   rosterFor,
   soldierById,
@@ -193,6 +194,10 @@ export class World {
   /** 화살비를 다시 쓸 수 있는 시각(time 기준, 전투 중에만 흐른다) */
   rainReadyAt = 0;
   breathReadyAt = 0;
+  /** 적을 하나도 흘리지 않고 막은 라운드가 몇 번 이어졌나(CLEAN_STREAK 보너스) */
+  cleanStreak = 0;
+  /** 지난 라운드 끝 뒤로 적이 샌 적이 있나 */
+  private leakedSinceClear = false;
 
   private pathKeys: Set<string>;
   /** 나올 적(at은 world.time 기준 절대 시각). 라운드를 겹쳐 부르면 뒤에 이어 붙는다 */
@@ -778,15 +783,16 @@ export class World {
   /** 다음 라운드를 지금 부를 수 있는지: 정비 중이거나, 전투 중 이번 라운드 마지막 적이 callWindow초 안에 나올 때 */
   canCallNext(): boolean {
     if (!this.endless && this.round >= this.finalRound) return false;
-    if (this.time - this.lastStartAt < NEXT_ROUND.callCooldown) return false; // 연달아 부르기 막기
+    // 연달아 부르기 막기는 전투 중에만. 정비 중에는 시간이 흐르지 않아, 10초 안에 막은 라운드 뒤에 판이 멈췄다
+    if (this.phase === 'wave' && this.time - this.lastStartAt < NEXT_ROUND.callCooldown) return false;
     if (this.phase === 'build') return true;
     return this.phase === 'wave' && this.lastSpawnAt - this.time <= NEXT_ROUND.callWindow;
   }
 
   /** 미리 부르기가 열리기까지 남은 초(라운드 시작 직후 대기, 전투 중이면 마지막 적 20초 전까지. 열렸으면 0) */
   callOpensIn(): number {
+    if (this.phase !== 'wave') return 0;
     const cool = Math.max(0, NEXT_ROUND.callCooldown - (this.time - this.lastStartAt));
-    if (this.phase !== 'wave') return cool;
     return Math.max(cool, this.lastSpawnAt - this.time - NEXT_ROUND.callWindow);
   }
 
@@ -1002,6 +1008,7 @@ export class World {
         const leak = def.leak;
         this.campHp = Math.max(0, this.campHp - leak);
         this.events.push({ type: 'leak', amount: leak, kind: e.kind });
+        this.leakedSinceClear = true;
         if (!this.record.leakedRounds.includes(this.round)) this.record.leakedRounds.push(this.round);
         this.record.leaks.push({ kind: e.kind, nest: e.nest, amount: leak });
         continue;
@@ -1179,12 +1186,28 @@ export class World {
     this.event = null;
     // 라운드를 막으면 서 있는 병사의 체력이 다시 찬다
     for (const t of this.towers) t.hp = t.maxHp;
+    // 마지막 라운드도 센다(깬 뒤 끝없이 버티기로 이어 가면 연속이 그대로 이어진다)
+    const bonus = this.rewardCleanRound();
     if (!this.endless && this.round >= this.finalRound) {
       this.phase = 'won';
       return;
     }
     this.phase = 'build';
     this.nextIn = NEXT_ROUND.autoDelay;
-    this.emit(`${this.round}라운드를 막아 냈다!`);
+    this.emit(bonus > 0 ? `${this.round}라운드를 막아 냈다! 무피해 ${this.cleanStreak}연속 +${bonus}골드` : `${this.round}라운드를 막아 냈다!`);
+  }
+
+  /** 막은 라운드의 무피해 연속 보너스를 주고 그 골드를 돌려준다(샜으면 연속을 끊고 0) */
+  private rewardCleanRound(): number {
+    const leaked = this.leakedSinceClear;
+    this.leakedSinceClear = false;
+    if (leaked) {
+      this.cleanStreak = 0;
+      return 0;
+    }
+    this.cleanStreak++;
+    const bonus = Math.min(CLEAN_STREAK.step * this.cleanStreak, CLEAN_STREAK.max);
+    this.gold += bonus;
+    return bonus;
   }
 }
