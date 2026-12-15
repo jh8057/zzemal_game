@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NEXT_ROUND, ARROW_RAIN, FROST_BREATH, BRIDGE_SLOW, HERO_LEVEL, WET_FROST_MUL, roundEvent, CHAPTERS, COLS, CRYSTAL_DAMAGE_BONUS, ENEMIES, HILL_RANGE_BONUS, ROWS, TOWERS, enemyTraits, rosterFor } from '../src/config';
+import { NEXT_ROUND, CLEAN_STREAK, ARROW_RAIN, FROST_BREATH, BRIDGE_SLOW, HERO_LEVEL, WET_FROST_MUL, roundEvent, CHAPTERS, COLS, CRYSTAL_DAMAGE_BONUS, ENEMIES, HILL_RANGE_BONUS, ROWS, TOWERS, enemyTraits, rosterFor } from '../src/config';
 import { key, parseMap } from '../src/logic/grid';
 import { buildWave, normalCount } from '../src/logic/waves';
 import { World } from '../src/logic/world';
@@ -414,7 +414,7 @@ describe('라운드 흐름', () => {
     expect(ice.enemies[0].dist).toBeGreaterThan(plain.enemies[0].dist);
   });
 
-  it('1라운드를 막으면 처치 골드 외 보상은 없고, 다음 라운드 초읽기가 시작된다', () => {
+  it('1라운드를 새지 않고 막으면 처치 골드에 무피해 보너스를 더하고, 다음 라운드 초읽기가 시작된다', () => {
     const w = W(CH1);
     w.gold = 1000;
     for (const p of [{ x: 16, y: 4 }, { x: 15, y: 3 }, { x: 13, y: 3 }, { x: 15, y: 1 }]) expect(w.placeTower('arrow', p).ok).toBe(true);
@@ -424,7 +424,8 @@ describe('라운드 흐름', () => {
     expect(w.phase).toBe('build');
     expect(w.nextIn).toBe(NEXT_ROUND.autoDelay);
     expect(w.campHp).toBe(20);
-    expect(w.gold).toBe(CH1.wave.baseCount * ENEMIES.mushroom.gold);
+    expect(w.gold).toBe(CH1.wave.baseCount * ENEMIES.mushroom.gold + CLEAN_STREAK.step);
+    expect(w.cleanStreak).toBe(1);
   });
 
   for (const ch of CHAPTERS) {

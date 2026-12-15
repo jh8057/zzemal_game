@@ -413,6 +413,9 @@ export function defaultDeck(ch: Chapter): string[] {
 /** 다음 라운드: 저절로 시작까지(초), 전투 중 미리 부르기가 열리는 때(마지막 적 나오기 전 초), 아낀 1초당 골드,
  *  라운드를 시작한 뒤 다시 부를 수 있을 때까지(초, 2026-12-13 사용자 피드백: 미리 시작 연타 막기) */
 export const NEXT_ROUND = { autoDelay: 20, callWindow: 20, goldPerSec: 2, callCooldown: 10 };
+/** 무피해 연속 보너스(AI 가안, 2026-12-16): 적을 하나도 흘리지 않고 막은 라운드가 이어질수록
+ *  라운드 끝에 step × 연속 수 골드(최대 max). 한 마리라도 새면 0부터. 무작위 없음 */
+export const CLEAN_STREAK = { step: 5, max: 20 };
 
 // ---------- 이야기 ----------
 // 전제(AI 가안, 보관함 03-Projects/인디 디펜스 게임/스토리 설계안.md):
