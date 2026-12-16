@@ -40,16 +40,17 @@ import { HERALD_LINES } from '../pixel/heralds';
 import { ENEMY_COLOR, ENEMY_MOTION } from '../pixel/sprites';
 import { TOON_ICONS, TOON_PREFIX, buildToonSprites } from '../art/toon';
 import { renderToonMap } from '../art/toonMap';
-import { WAR_SPOTS, drawWarMap, drawWarToken } from '../art/warMap';
+import { drawWarMap, drawWarToken } from '../art/warMap';
 import { ENEMY_FRAMES } from '../art/shadowArmy';
-import { UiKit, type ButtonOpt, type IconOpt, type LabelOpt } from '../ui/kit';
+import { UiKit, type LabelOpt } from '../ui/kit';
 import { drawBottomBar, type CardRect } from '../ui/bottomBar';
 import { drawTowerPopup } from '../ui/towerPopup';
 import { drawDeckPick } from '../ui/deckPick';
 import { drawPartyPanel } from '../ui/partyPanel';
 import { drawTopBar } from '../ui/topBar';
-import { drawEndModal, drawStars } from '../ui/endModal';
+import { drawEndModal } from '../ui/endModal';
 import { drawCodex } from '../ui/codex';
+import { WAR_MAP_H, WAR_MAP_W, drawMenu } from '../ui/menu';
 
 type Mode = { kind: 'none' } | { kind: 'soldier'; id: string } | { kind: 'rain' };
 
@@ -76,11 +77,9 @@ function saveDeck(chapterId: number, deck: string[]): void {
 
 type Tone = 'info' | 'warn' | 'good';
 
-/** 작전 지도 크기와 말 테 색(지금 챕터 금색, 깬 챕터 파랑, 남은 챕터 빨강) */
-const WAR_MAP_W = 940;
-const WAR_MAP_H = 430;
 /** 화면에서 깡충 뛰는 덩어리 적 */
 const BLOB_KINDS = new Set<EnemyKind>(['jelly', 'jellet', 'jellyking']);
+/** 작전 지도 말 테 색(지금 챕터 금색, 깬 챕터 파랑, 남은 챕터 빨강) */
 const WAR_RINGS = { now: '#e0b040', won: '#2f6fb3', foe: '#b8382c' } as const;
 
 export class GameScene extends Phaser.Scene {
@@ -1105,21 +1104,10 @@ export class GameScene extends Phaser.Scene {
     return this.ui.label(x, y, s, opt);
   }
 
-  private icon(x: number, y: number, key: string, opt?: IconOpt): void {
-    this.ui.icon(x, y, key, opt);
-  }
-
   private hit(x: number, y: number, w: number, h: number, fn: () => void): void {
     this.ui.hit(x, y, w, h, fn);
   }
 
-  private frame(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, fill?: number, border?: number): void {
-    this.ui.frame(g, x, y, w, h, fill, border);
-  }
-
-  private button(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, text: string, fn: (() => void) | null, opt?: ButtonOpt): void {
-    this.ui.button(g, x, y, w, h, text, fn, opt);
-  }
   private drawUi(dt: number): void {
     const g = this.uiG;
     this.modalG.clear();
@@ -1188,7 +1176,7 @@ export class GameScene extends Phaser.Scene {
         reset: () => (this.deckPick = defaultDeck(this.world.chapter)),
         confirm: () => this.confirmDeck(),
       });
-    this.drawMenu();
+    this.drawMenuModal();
 
     this.ui.end();
   }
@@ -1303,7 +1291,7 @@ export class GameScene extends Phaser.Scene {
     this.label(MAP_X + MAP_W / 2, top + h - 14, '전투 시작(Space)을 누르면 사라집니다', { ox: 0.5, oy: 0.5, color: UI.faint, alpha: a, depth: 5 });
   }
 
-  private drawMenu(): void {
+  private drawMenuModal(): void {
     if (!this.menuOpen) return;
     const g = this.modalG;
     g.fillStyle(0x000000, 0.7).fillRect(0, 0, WIDTH, HEIGHT);
@@ -1320,43 +1308,14 @@ export class GameScene extends Phaser.Scene {
         style: this.prefix,
         fitScale: (key, box, max) => this.fitScale(key, box, max),
       });
-    const pw = WAR_MAP_W + 60;
-    const ph = WAR_MAP_H + 200;
-    const px = WIDTH / 2 - pw / 2;
-    const py = HEIGHT / 2 - ph / 2;
-    this.frame(g, px, py, pw, ph, UI.panel, UI.bronzeLight);
-    this.label(px + 30, py + 24, '메뉴', { size: 22, color: UI.goldText, depth: 11 });
-    const bw = 170;
-    const bx0 = px + pw - 30 - bw * 4 - 30;
-    this.button(g, bx0, py + 22, bw, 34, '계속하기', () => (this.menuOpen = false), { state: 'on', size: 14, depth: 11 });
-    this.button(g, bx0 + bw + 10, py + 22, bw, 34, '이 챕터 처음부터', () => this.newGame(this.chapterIndex), { state: 'danger', size: 14, depth: 11 });
-    this.button(g, bx0 + (bw + 10) * 2, py + 22, bw, 34, '몬스터 도감', () => this.openCodex('enemy'), { size: 14, depth: 11 });
-    this.button(g, bx0 + (bw + 10) * 3, py + 22, bw, 34, '병사 도감', () => this.openCodex('tower'), { size: 14, depth: 11 });
-    // 작전 지도: 챕터마다 그 땅의 최종 보스가 새겨진 말. 누르면 그 챕터로 출전
-    this.label(px + 30, py + 78, '작전 지도 — 출전할 챕터를 고르세요', { size: 14, color: UI.goldText, depth: 11 });
-    const top = this.modalTopG;
-    const mx = px + 30;
-    const my = py + 104;
-    this.icon(mx, my, 'war-map', { scale: 1, ox: 0, oy: 0, depth: 10.5 });
-    CHAPTERS.forEach((ch, i) => {
-      const [fx, fy] = WAR_SPOTS[i];
-      const x = mx + fx * WAR_MAP_W;
-      const y = my + fy * WAR_MAP_H;
-      const stars = this.progress[ch.id] ?? 0;
-      const state = i === this.chapterIndex ? 'now' : stars > 0 ? 'won' : 'foe';
-      const sz = i === this.chapterIndex ? 84 : 70;
-      this.icon(x, y, `war-${ch.id}-${state}`, { scale: sz / 96, depth: 11 });
-      const name = ch.title.split('·').pop()!.trim();
-      const t = this.label(x, y + sz * 0.42, `${ch.id}. ${name}`, { ox: 0.5, color: '#3a2614', depth: 11 });
-      top.fillStyle(0xf3e6c8, 0.85).fillRoundedRect(x - t.width / 2 - 5, y + sz * 0.42 - 2, t.width + 10, t.height + 3, 5);
-      drawStars(top, x, y + sz * 0.42 + 24, stars, 5);
-      // 도전과제 달성 수(작은 칸)
-      const total = chapterChallenges(ch.id).length;
-      const got = (this.challenges[ch.id] ?? []).length;
-      for (let k = 0; k < total; k++) top.fillStyle(k < got ? 0x5fa83a : 0x8a7454, 1).fillRect(x - (total * 8) / 2 + k * 8 + 1, y + sz * 0.42 + 32, 6, 3);
-      this.hit(x - sz / 2, y - sz / 2, sz, sz, () => this.newGame(i));
+    drawMenu(this.ui, g, this.modalTopG, {
+      chapterIndex: this.chapterIndex,
+      progress: this.progress,
+      challenges: this.challenges,
+      close: () => (this.menuOpen = false),
+      newGame: (i) => this.newGame(i),
+      openCodex: (tab) => this.openCodex(tab),
     });
-    this.label(px + pw / 2, py + ph - 26, '빨강 테: 아직 그림자 군단의 땅 · 파랑 테: 되찾은 땅 · 금색 테: 지금 싸우는 곳.  다시 시작하거나 챕터를 바꾸면 지금 진행은 사라집니다.', { ox: 0.5, oy: 0.5, color: UI.faint, depth: 11 });
   }
 
   // ---------- 도감 ----------
