@@ -2,14 +2,14 @@ extends RefCounted
 ## 전투 1회의 상태와 규칙(자리·대상·쿨다운·상태·피해). 노드/화면/시간에 의존하지 않는다.
 ## 순수 턴제(2026-12-13): 이동·사거리 없음. 유닛은 고정된 자리에 서 있고, 한 차례에 행동 하나.
 ## 결과는 반환값과 자체 시그널로 알리고, EventBus 중계는 battle_flow가 한다.
-## 상태: taunt·staggered·barrier·guard = 자기 차례 시작에 해제 / blessed·marked·evade = 다음 타격에 소모 / enraged = 계속.
+## 상태: taunt·staggered·barrier·guard·last_stand = 자기 차례 시작에 해제 / blessed·marked·evade = 다음 타격에 소모 / enraged = 계속.
 
 const Timeline = preload("res://battle/logic/timeline.gd")
 const FX = preload("res://battle/logic/skill_effects.gd")
 const Combo = preload("res://battle/logic/combo.gd")
 const TimingRing = preload("res://battle/logic/timing_ring.gd")
 
-const CLEAR_ON_TURN := ["taunt", "staggered", "barrier", "guard"]
+const CLEAR_ON_TURN := ["taunt", "staggered", "barrier", "guard", "last_stand"]
 
 signal unit_damaged(unit, amount: int, crit: bool)
 signal unit_healed(unit, amount: int)
@@ -25,6 +25,7 @@ var timeline
 var combo := 0                # 이번 차례에 친 평타 수
 var cost_mult := 1.0          # 이번 차례가 끝날 때 다음 차례까지의 간격 배율(질풍 걸음·사신의 낫)
 var perfect_chain := 0        # 이번 전투에서 이어 온 아군 완벽 판정 수(장인의 박자)
+var last_stand_used := false  # 이번 전투에서 꺼지지 않는 불씨를 이미 썼는지
 
 
 func _init(ally_units: Array, enemy_units: Array, skill_table: Dictionary, cfg: Dictionary, relic_mods: Dictionary = {}) -> void:
@@ -260,6 +261,7 @@ func def_of(u) -> int:
 ## 피해 적용. 적이 광폭 기준(config.enrage.hp_pct) 아래로 떨어지면 한 번 광폭해진다(enrage: true인 적만).
 func apply_damage(target, dmg: int, crit: bool) -> int:
 	var was_alive: bool = target.is_alive()
+	dmg = _last_stand(target, dmg)
 	var dealt: int = target.take_damage(dmg)
 	unit_damaged.emit(target, dealt, crit)
 	if was_alive and not target.is_alive():
@@ -271,3 +273,17 @@ func apply_damage(target, dmg: int, crit: bool) -> int:
 			target.statuses["enraged"] = true
 			status_changed.emit(target)
 	return dealt
+
+
+## 꺼지지 않는 불씨(last_stand): 전투마다 한 번, 쓰러질 피해를 받은 아군이 HP 1로 버틴다.
+## HP가 2 이상일 때만 걸린다(이미 HP 1이면 막지 않음). 버티면 last_stand 상태로 알린다(자기 차례에 해제).
+## 운 요소 없음: 확률이 아니라 정해진 한 번이라, 위기에서 기대할 수 있는 크기만큼만 버텨 준다.
+func _last_stand(target, dmg: int) -> int:
+	if last_stand_used or not target.is_ally or float(mods.get("last_stand", 0)) <= 0:
+		return dmg
+	if dmg < target.hp or target.hp <= 1:
+		return dmg
+	last_stand_used = true
+	target.statuses["last_stand"] = true
+	status_changed.emit(target)
+	return target.hp - 1
