@@ -21,7 +21,8 @@ var _lean := 0.0
 var _shown_status: Array = []
 var _lunge_tw: Tween       # 다가가기·돌아오기 트윈(연타 중 겹치지 않게 하나만 둔다)
 const STATUS_TEXT := {"staggered": ["비틀거림", Color(1, 0.85, 0.35)], "rooted": ["속박", Color(0.6, 0.8, 1)],
-	"barrier": ["방벽", Color(0.6, 0.85, 1)], "marked": ["표식", Color(1, 0.6, 0.3)]}
+	"barrier": ["방벽", Color(0.6, 0.85, 1)], "marked": ["표식", Color(1, 0.6, 0.3)],
+	"last_stand": ["버텼다!", Color(1, 0.78, 0.35)]}
 
 
 func setup(u, emerge: bool = false) -> void:

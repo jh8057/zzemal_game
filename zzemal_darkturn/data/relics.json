@@ -206,5 +206,15 @@
         "value": 0.1
       }
     ]
+  },
+  "undying_ember": {
+    "name": "꺼지지 않는 불씨",
+    "desc": "전투마다 한 번, 쓰러질 피해를 받은 아군이 HP 1로 버틴다",
+    "effects": [
+      {
+        "type": "last_stand",
+        "value": 1
+      }
+    ]
   }
 }

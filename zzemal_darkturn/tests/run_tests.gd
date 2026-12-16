@@ -218,6 +218,7 @@ func test_relics() -> void:
 	check(cr.statuses.has("staggered"), "금 간 왕관: 시작 시 비틀거림")
 	_test_tradeoff_relics()
 	_test_perfect_chain()
+	_test_last_stand()
 
 
 ## 대가가 있는 유물: 사신의 낫(처치하면 곧바로 다시 행동, 판정 구간 −30%)·유리 심장
@@ -278,6 +279,38 @@ func _test_perfect_chain() -> void:
 	plain.combo = 0
 	var b: int = int(plain.resolve(pu, "slash", [pe], {pe: true}, TimingRing.PERFECT)[0]["amount"])
 	check(a == b and a < got[3], "유물 없으면 피해가 쌓이지 않음 (%d, %d)" % [a, b])
+
+
+## 꺼지지 않는 불씨: 전투마다 한 번, 쓰러질 피해를 받은 아군이 HP 1로 버틴다.
+func _test_last_stand() -> void:
+	var mods := RelicEffects.compute(["undying_ember"], D["relics"])
+	var a = _unit("hero", "units", true)
+	var b = _unit("archer", "units", true)
+	var e = _unit("ghoul", "enemies", false)
+	var st = _state([a, b], [e], mods)
+	a.hp = 10
+	var dealt: int = st.apply_damage(a, 50, false)
+	check(a.is_alive() and a.hp == 1 and dealt == 9, "불씨: 쓰러질 피해를 HP 1로 버팀 (hp %d, 피해 %d)" % [a.hp, dealt])
+	check(a.statuses.has("last_stand"), "불씨: 버텼다 표시 상태")
+	st.begin_turn(a)
+	check(not a.statuses.has("last_stand"), "불씨: 자기 차례에 표시 해제")
+	b.hp = 10
+	st.apply_damage(b, 50, false)
+	check(not b.is_alive(), "불씨: 전투마다 한 번만(다른 아군도 두 번째는 쓰러짐)")
+	st.apply_damage(e, 9999, false)
+	check(not e.is_alive(), "불씨: 적에게는 걸리지 않음")
+	var c = _unit("hero", "units", true)
+	var st2 = _state([c], [_unit("ghoul", "enemies", false)], mods)
+	c.hp = 30
+	st2.apply_damage(c, 10, false)
+	check(c.hp == 20 and not st2.last_stand_used, "불씨: 쓰러지지 않는 피해에는 쓰지 않음")
+	c.hp = 1
+	st2.apply_damage(c, 5, false)
+	check(not c.is_alive(), "불씨: 이미 HP 1이면 막지 않음")
+	var d = _unit("hero", "units", true)
+	d.hp = 10
+	_state([d], [_unit("ghoul", "enemies", false)]).apply_damage(d, 50, false)
+	check(not d.is_alive(), "불씨 없으면 그대로 쓰러짐")
 
 
 func test_enemy_ai() -> void:
