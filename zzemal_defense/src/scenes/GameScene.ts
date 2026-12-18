@@ -28,6 +28,7 @@ import type { Point } from '../logic/grid';
 import { Sfx } from '../audio/sfx';
 import { codexMove } from '../ui/codexNav';
 import { placementHints } from '../ui/infoText';
+import { drawBanner, drawBossBars, drawToasts, type Banner, type Toast, type Tone } from '../ui/mapOverlays';
 import { drawEffects, type Effect } from '../ui/effects';
 import { drawEnemyPanel } from '../ui/enemyPanel';
 import { MAP_BOTTOM, MAP_H, MAP_W, PLACE, RIGHT_X, UI, pf } from '../ui/theme';
@@ -75,7 +76,6 @@ function saveDeck(chapterId: number, deck: string[]): void {
   }
 }
 
-type Tone = 'info' | 'warn' | 'good';
 
 /** 화면에서 깡충 뛰는 덩어리 적 */
 const BLOB_KINDS = new Set<EnemyKind>(['jelly', 'jellet', 'jellyking']);
@@ -113,7 +113,7 @@ export class GameScene extends Phaser.Scene {
   private previewSprite: Phaser.GameObjects.Image | null = null;
   // 챕터 시작 연출(컨셉 방향 18차): 전령이 달려와 외치고 야영지로 들어간다
   private fxG!: Phaser.GameObjects.Graphics;
-  private intro: { route: { x: number; y: number }[]; start: number; sprite: Phaser.GameObjects.Image; banner: { title: string; lines: string[]; life: number } } | null = null;
+  private intro: { route: { x: number; y: number }[]; start: number; sprite: Phaser.GameObjects.Image; banner: Banner } | null = null;
   // 도감
   private codex: 'enemy' | 'tower' | null = null;
   private codexSel = 0;
@@ -127,8 +127,8 @@ export class GameScene extends Phaser.Scene {
   // 즉시 모드 UI: 글자·아이콘 풀과 이번 프레임의 클릭 영역(src/ui/kit.ts)
   private ui = new UiKit(this);
   private cardRects: CardRect[] = [];
-  private toasts: { text: string; tone: Tone; life: number }[] = [];
-  private banner: { title: string; lines: string[]; life: number } | null = null;
+  private toasts: Toast[] = [];
+  private banner: Banner | null = null;
   private effects: Effect[] = [];
   /** 끝없이 버티기 최고 기록과, 이번 판에서 새 기록을 세웠는지 */
   private endlessBest: EndlessBest = loadEndlessBest();
@@ -675,7 +675,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** 챕터 시작 연출: 전령이 길을 따라 야영지 앞까지 달려와 외치고, 야영지로 들어간다. 끝나면 챕터 띠를 띄운다 */
-  private startIntro(banner: { title: string; lines: string[]; life: number }): void {
+  private startIntro(banner: Banner): void {
     this.intro?.sprite.destroy();
     this.intro = null;
     const w = this.world;
@@ -1142,7 +1142,7 @@ export class GameScene extends Phaser.Scene {
       hasTexture: (key) => this.textures.exists(key),
       fitScale: (key, box, max) => this.fitScale(key, box, max),
     });
-    this.drawBossBars(g);
+    drawBossBars(this.ui, g, this.world);
     this.drawBottomBar(g);
     drawTowerPopup(this.ui, g, {
       world: this.world,
@@ -1153,8 +1153,9 @@ export class GameScene extends Phaser.Scene {
       cycleAim: () => this.cycleAimSelected(),
     });
     this.drawPlaceHint(g);
-    this.drawToasts(g, dt);
-    this.drawBanner(g, dt);
+    this.toasts = drawToasts(this.ui, g, this.toasts, dt);
+    // 타워를 고르거나 지으려 하면 띠를 걷는다(창과 겹치지 않게)
+    this.banner = drawBanner(this.ui, g, this.banner, dt, this.world.round > 0 || this.selectedTower !== null || this.mode.kind !== 'none');
     this.drawIntro();
     drawEndModal(this.ui, this.modalG, {
       world: this.world,
@@ -1218,77 +1219,6 @@ export class GameScene extends Phaser.Scene {
     const ty = y < TOP + 4 ? TOP + (h.y + 1) * TILE + 8 : y;
     const t = this.label(cx, ty, text, { ox: 0.5, color: UI.goldText, depth: 5 });
     g.fillStyle(UI.frameDark, 0.85).fillRoundedRect(cx - t.width / 2 - 6, ty - 3, t.width + 12, t.height + 6, 6);
-  }
-
-  /** 살아 있는 보스의 큰 체력 막대(맵 아래쪽 가운데). 여럿이면 위로 쌓는다 */
-  private drawBossBars(g: Phaser.GameObjects.Graphics): void {
-    const w = this.world;
-    if (w.phase !== 'wave') return;
-    const bosses = w.enemies.filter((e) => e.hp > 0 && ENEMIES[e.kind].boss);
-    const bw = 420;
-    const bh = 34;
-    const x = MAP_X + MAP_W / 2 - bw / 2;
-    bosses.forEach((e, i) => {
-      const y = MAP_BOTTOM - 12 - bh - i * (bh + 6);
-      const ratio = Math.max(0, Math.min(1, e.hp / e.maxHp));
-      g.fillStyle(UI.frameDark, 0.85).fillRect(x, y, bw, bh);
-      g.fillStyle(UI.bloodLight, 1).fillRect(x, y, 3, bh).fillRect(x + bw - 3, y, 3, bh);
-      // 체력 칸: 3픽셀 단위로 맞춰 다른 픽셀 막대와 결을 맞춘다
-      const inner = bw - 24;
-      const fill = Math.round((inner * ratio) / 3) * 3;
-      g.fillStyle(0x5a2a2a, 1).fillRect(x + 12, y + 22, inner, 6);
-      g.fillStyle(0xff6b4a, 1).fillRect(x + 12, y + 22, fill, 6);
-      g.fillStyle(0xffffff, 0.25).fillRect(x + 12, y + 22, fill, 2);
-      this.label(x + 12, y + 5, ENEMIES[e.kind].name, { color: UI.red, depth: 4 });
-      this.label(x + bw - 12, y + 5, `${Math.ceil(ratio * 100)}%`, { color: UI.bone, ox: 1, depth: 4 });
-    });
-  }
-
-  private drawToasts(g: Phaser.GameObjects.Graphics, dt: number): void {
-    this.toasts = this.toasts.filter((t) => (t.life -= dt) > 0);
-    let y = TOP + 14;
-    for (const t of this.toasts) {
-      const a = Math.min(1, t.life / 0.6);
-      const txt = this.label(MAP_X + MAP_W / 2, y + 14, t.text, { size: 14, ox: 0.5, oy: 0.5, depth: 5, alpha: a, color: t.tone === 'warn' ? '#f0a090' : t.tone === 'good' ? '#c8e6a8' : UI.bone });
-      const tw = txt.width + 36;
-      const x = MAP_X + MAP_W / 2 - tw / 2;
-      const border = t.tone === 'warn' ? UI.bloodLight : t.tone === 'good' ? 0x5a7a3a : UI.bronze;
-      g.fillStyle(UI.frameDark, 0.85 * a).fillRect(x, y, tw, 28);
-      g.fillStyle(border, a).fillRect(x, y, 3, 28);
-      g.fillStyle(border, a).fillRect(x + tw - 3, y, 3, 28);
-      y += 34;
-    }
-  }
-
-  private drawBanner(g: Phaser.GameObjects.Graphics, dt: number): void {
-    const b = this.banner;
-    if (!b) return;
-    b.life -= dt;
-    // 타워를 고르거나 지으려 하면 띠를 걷는다(창과 겹치지 않게)
-    if (b.life <= 0 || this.world.round > 0 || this.selectedTower !== null || this.mode.kind !== 'none') {
-      this.banner = null;
-      return;
-    }
-    const a = Math.min(1, b.life / 0.8);
-    // 문단마다 줄바꿈된 실제 높이를 재서 차례로 쌓는다(긴 문단이 다음 줄과 겹치지 않게)
-    const texts = b.lines.map((l, i) => {
-      const goal = i === b.lines.length - 1;
-      return this.label(0, 0, l, { size: goal ? 14 : 11, ox: 0.5, oy: 0, color: goal ? UI.goldText : UI.bone, alpha: a, depth: 5, wrap: MAP_W - 160, align: 'center' });
-    });
-    const GAP = 10;
-    const bodyH = texts.reduce((sum, t) => sum + t.height, 0) + GAP * (texts.length - 1);
-    const h = 58 + bodyH + 40;
-    const top = TOP + MAP_H * 0.42 - h / 2;
-    g.fillStyle(0x15111f, 0.85 * a).fillRect(MAP_X, top, MAP_W, h);
-    g.fillStyle(UI.bronze, a).fillRect(MAP_X, top, MAP_W, 2).fillRect(MAP_X, top + h - 2, MAP_W, 2);
-    this.label(MAP_X + MAP_W / 2, top + 30, b.title, { size: 22, ox: 0.5, oy: 0.5, color: UI.goldText, alpha: a, depth: 5 });
-    let y = top + 58;
-    texts.forEach((t, i) => {
-      if (i === texts.length - 1) y += 4; // 목표 줄은 조금 띄운다
-      t.setPosition(Math.round(MAP_X + MAP_W / 2), Math.round(y));
-      y += t.height + GAP;
-    });
-    this.label(MAP_X + MAP_W / 2, top + h - 14, '전투 시작(Space)을 누르면 사라집니다', { ox: 0.5, oy: 0.5, color: UI.faint, alpha: a, depth: 5 });
   }
 
   private drawMenuModal(): void {
