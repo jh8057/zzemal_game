@@ -216,5 +216,15 @@
         "value": 1
       }
     ]
+  },
+  "executioner_hook": {
+    "name": "처형인의 갈고리",
+    "desc": "HP가 30% 이하인 적에게 주는 피해 +40%",
+    "effects": [
+      {
+        "type": "execute_bonus",
+        "value": 0.4
+      }
+    ]
   }
 }

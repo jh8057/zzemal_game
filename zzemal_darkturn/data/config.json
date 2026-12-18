@@ -130,6 +130,7 @@
     "perfect_chain_max": 0.4
   },
   "stagger_mult": 1.3,
+  "execute_hp_ratio": 0.3,
   "guard_mult": 0.5,
   "enrage": {
     "hp_pct": 0.4,
