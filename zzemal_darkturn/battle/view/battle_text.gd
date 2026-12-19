@@ -1,5 +1,5 @@
 extends Control
-## 화면 글자 연출: 타이밍 판정, 연타·마무리, 장인의 박자 연속 수, 행동 불가 사유, 회피, 대기, 광폭, 승리/전멸 배너. 시그널만 받는다.
+## 화면 글자 연출: 타이밍 판정, 연타·마무리, 처형(유물), 장인의 박자 연속 수, 행동 불가 사유, 회피, 대기, 광폭, 승리/전멸 배너. 시그널만 받는다.
 ## locate: Callable(unit) -> Vector2 (유닛 머리 위 화면 좌표).
 
 const ThemeSetup = preload("res://ui/theme_setup.gd")
@@ -39,6 +39,8 @@ func _on_resolved(actor, _skill_id: String, results: Array) -> void:
 		words.append("마무리!")
 	elif int(first.get("combo", 0)) > 0:
 		words.append("%d연타" % int(first["combo"]))
+	if results.any(func(r): return r.get("execute", false)):
+		words.append("처형")
 	if int(first.get("chain", 0)) >= 2:
 		words.append("박자 ×%d" % int(first["chain"]))
 	if not words.is_empty() and actor.is_ally:

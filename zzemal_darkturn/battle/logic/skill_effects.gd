@@ -1,6 +1,6 @@
 extends RefCounted
 ## 스킬 효과 계산(battle_state.resolve가 호출). 피해 배율, 흡혈, 죽음 폭발, 상태 부여.
-## 피해 배율 순서: 타이밍(빗나감) × 치명타 × 비틀거림 × 표식 × 방벽 × 방어 × 유물 피해 감소.
+## 피해 배율 순서: 타이밍(빗나감) × 치명타 × 비틀거림 × 처형(유물) × 표식 × 방벽 × 방어 × 유물 피해 감소.
 ## 회피 자세(evade)인 대상은 다음 한 번의 타격을 피한다(kind = dodge).
 ## 결과 항목: {unit, amount, kind, crit}
 
@@ -17,6 +17,11 @@ static func hit(st, actor, target, s: Dictionary, crit: bool, timing_mult: float
 	var mult: float = timing_mult * (st.crit_mult() if crit else 1.0)
 	if target.statuses.has("staggered"):
 		mult *= float(cfg.get("stagger_mult", 1.3)) + (float(mods.get("stagger_bonus", 0)) if actor.is_ally else 0.0)
+	# 처형인의 갈고리(execute_bonus): 맞기 전 HP가 execute_hp_ratio 이하인 적에게 아군이 주는 피해 증가
+	var execute: bool = actor.is_ally and float(mods.get("execute_bonus", 0)) > 0 \
+		and target.hp <= target.max_hp * float(cfg.get("execute_hp_ratio", 0.3))
+	if execute:
+		mult *= 1.0 + float(mods["execute_bonus"])
 	var marker = target.statuses.get("marked")
 	if marker != null and marker != actor:
 		mult *= float(cfg.get("mark_mult", 1.3))
@@ -30,7 +35,7 @@ static func hit(st, actor, target, s: Dictionary, crit: bool, timing_mult: float
 	if not actor.is_ally:
 		mult *= maxf(0.0, 1.0 - float(mods.get("damage_reduction", 0)))
 	var dmg := Damage.calc(actor.atk, float(s.get("power", 1.0)), st.def_of(target), mult)
-	var out: Array = [{"unit": target, "amount": st.apply_damage(target, dmg, crit), "kind": "damage", "crit": crit, "guard": guarded}]
+	var out: Array = [{"unit": target, "amount": st.apply_damage(target, dmg, crit), "kind": "damage", "crit": crit, "guard": guarded, "execute": execute}]
 	if not target.is_alive():
 		out.append_array(burst(st, target))
 	if target.is_alive():

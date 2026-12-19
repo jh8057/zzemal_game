@@ -219,6 +219,7 @@ func test_relics() -> void:
 	_test_tradeoff_relics()
 	_test_perfect_chain()
 	_test_last_stand()
+	_test_execute()
 
 
 ## 대가가 있는 유물: 사신의 낫(처치하면 곧바로 다시 행동, 판정 구간 −30%)·유리 심장
@@ -311,6 +312,36 @@ func _test_last_stand() -> void:
 	d.hp = 10
 	_state([d], [_unit("ghoul", "enemies", false)]).apply_damage(d, 50, false)
 	check(not d.is_alive(), "불씨 없으면 그대로 쓰러짐")
+
+
+## 처형인의 갈고리: 맞기 전 HP가 30% 이하인 적에게 아군이 주는 피해 +40%.
+func _test_execute() -> void:
+	var mods := RelicEffects.compute(["executioner_hook"], D["relics"])
+	var u = _unit("hero", "units", true)
+	var e = _unit("ghoul", "enemies", false)
+	e.max_hp = 1000
+	var st = _state([u], [e], mods)
+	var hit := func(hp: int) -> Dictionary:
+		e.hp = hp
+		st.combo = 0
+		return st.resolve(u, "slash", [e], {}, TimingRing.GOOD)[0]
+	var high: Dictionary = hit.call(301)
+	var low: Dictionary = hit.call(300)
+	check(not high.get("execute", false) and low.get("execute", false), "처형: HP 30%% 이하에서만 걸림")
+	# 배율은 반올림 전 기본 피해에 곱하므로 반올림 차이 1까지 허용
+	check(absf(int(low["amount"]) - int(high["amount"]) * 1.4) <= 1.0,
+		"처형: 피해 +40%% (%d → %d)" % [int(high["amount"]), int(low["amount"])])
+	var ally = _unit("archer", "units", true)
+	ally.hp = 1
+	ally.max_hp = 100
+	var r: Array = _state([ally], [_unit("ghoul", "enemies", false)], mods).resolve(_unit("ghoul", "enemies", false), "claw", [ally])
+	check(not r[0].get("execute", false), "처형: 적이 아군을 칠 때는 걸리지 않음")
+	var pu = _unit("hero", "units", true)
+	var pe = _unit("ghoul", "enemies", false)
+	pe.max_hp = 1000
+	pe.hp = 100
+	var plain: Dictionary = _state([pu], [pe]).resolve(pu, "slash", [pe], {}, TimingRing.GOOD)[0]
+	check(not plain.get("execute", false) and int(plain["amount"]) == int(high["amount"]), "유물 없으면 그대로 (%d)" % int(plain["amount"]))
 
 
 func test_enemy_ai() -> void:
