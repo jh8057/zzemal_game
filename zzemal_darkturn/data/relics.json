@@ -226,5 +226,15 @@
         "value": 0.4
       }
     ]
+  },
+  "harvest_cup": {
+    "name": "거두는 잔",
+    "desc": "적을 쓰러뜨린 아군이 HP 8 회복",
+    "effects": [
+      {
+        "type": "kill_heal",
+        "value": 8
+      }
+    ]
   }
 }

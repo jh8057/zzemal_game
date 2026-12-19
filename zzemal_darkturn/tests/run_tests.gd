@@ -220,6 +220,7 @@ func test_relics() -> void:
 	_test_perfect_chain()
 	_test_last_stand()
 	_test_execute()
+	_test_kill_heal()
 
 
 ## 대가가 있는 유물: 사신의 낫(처치하면 곧바로 다시 행동, 판정 구간 −30%)·유리 심장
@@ -342,6 +343,38 @@ func _test_execute() -> void:
 	pe.hp = 100
 	var plain: Dictionary = _state([pu], [pe]).resolve(pu, "slash", [pe], {}, TimingRing.GOOD)[0]
 	check(not plain.get("execute", false) and int(plain["amount"]) == int(high["amount"]), "유물 없으면 그대로 (%d)" % int(plain["amount"]))
+
+
+## 거두는 잔: 이 타격으로 적을 쓰러뜨린 아군이 HP 8 회복. 못 쓰러뜨리면, 적이 칠 때는, 유물이 없으면 회복 없음.
+func _test_kill_heal() -> void:
+	var mods := RelicEffects.compute(["harvest_cup"], D["relics"])
+	var u = _unit("hero", "units", true)
+	u.max_hp = 100
+	u.hp = 50
+	var e = _unit("ghoul", "enemies", false)
+	e.hp = 1
+	_state([u], [e], mods).resolve(u, "slash", [e], {}, TimingRing.GOOD)
+	check(not e.is_alive() and u.hp == 58, "거두는 잔: 처치하면 HP 8 회복 (%d)" % u.hp)
+	var tough = _unit("ghoul", "enemies", false)
+	tough.max_hp = 1000
+	tough.hp = 1000
+	u.hp = 50
+	_state([u], [tough], mods).resolve(u, "slash", [tough], {}, TimingRing.GOOD)
+	check(tough.is_alive() and u.hp == 50, "거두는 잔: 못 쓰러뜨리면 회복 없음")
+	var foe = _unit("ghoul", "enemies", false)
+	var victim = _unit("archer", "units", true)
+	victim.hp = 1
+	foe.max_hp = 100
+	foe.hp = 40
+	_state([victim], [foe], mods).resolve(foe, "claw", [victim])
+	check(not victim.is_alive() and foe.hp == 40, "거두는 잔: 적이 아군을 쓰러뜨릴 때는 안 걸림")
+	var pu = _unit("hero", "units", true)
+	pu.max_hp = 100
+	pu.hp = 50
+	var pe = _unit("ghoul", "enemies", false)
+	pe.hp = 1
+	_state([pu], [pe]).resolve(pu, "slash", [pe], {}, TimingRing.GOOD)
+	check(pu.hp == 50, "유물 없으면 처치해도 회복 없음")
 
 
 func test_enemy_ai() -> void:
