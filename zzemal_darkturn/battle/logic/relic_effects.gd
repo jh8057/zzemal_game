@@ -3,7 +3,8 @@ extends RefCounted
 ## 사용처: atk/def/speed/hp(스탯), crit_mult_bonus, crit_heal, thorns, damage_reduction, post_battle_heal,
 ##        timing_window_pct·ring_slow_ms·miss_forgive(타이밍), guard_bonus, guard_bless, stagger_bonus,
 ##        open_stagger, first_strike, ambush_stagger, kill_again, perfect_chain(battle_state._chain_mult),
-##        last_stand(battle_state._last_stand), execute_bonus(skill_effects.hit, config.execute_hp_ratio)
+##        last_stand(battle_state._last_stand), execute_bonus(skill_effects.hit, config.execute_hp_ratio),
+##        kill_heal(skill_effects.hit)
 
 
 static func compute(relic_ids: Array, relic_table: Dictionary) -> Dictionary:

@@ -1,5 +1,5 @@
 extends RefCounted
-## 스킬 효과 계산(battle_state.resolve가 호출). 피해 배율, 흡혈, 죽음 폭발, 상태 부여.
+## 스킬 효과 계산(battle_state.resolve가 호출). 피해 배율, 흡혈, 처치 회복(유물), 죽음 폭발, 상태 부여.
 ## 피해 배율 순서: 타이밍(빗나감) × 치명타 × 비틀거림 × 처형(유물) × 표식 × 방벽 × 방어 × 유물 피해 감소.
 ## 회피 자세(evade)인 대상은 다음 한 번의 타격을 피한다(kind = dodge).
 ## 결과 항목: {unit, amount, kind, crit}
@@ -56,6 +56,11 @@ static func hit(st, actor, target, s: Dictionary, crit: bool, timing_mult: float
 	if actor.is_ally and crit and float(mods.get("crit_heal", 0)) > 0:
 		var healed: int = actor.heal(int(mods["crit_heal"]))
 		st.unit_healed.emit(actor, healed)
+	# 거두는 잔(kill_heal): 이 타격으로 적을 쓰러뜨린 아군이 HP를 회복한다(폭발 연쇄로 쓰러진 적은 세지 않음)
+	if actor.is_ally and not target.is_alive() and float(mods.get("kill_heal", 0)) > 0:
+		var reaped: int = actor.heal(int(mods["kill_heal"]))
+		if reaped > 0:
+			st.unit_healed.emit(actor, reaped)
 	return out
 
 
