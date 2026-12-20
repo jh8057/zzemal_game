@@ -31,6 +31,7 @@ import { placementHints } from '../ui/infoText';
 import { drawBanner, drawBossBars, drawToasts, type Banner, type Toast, type Tone } from '../ui/mapOverlays';
 import { drawEffects, type Effect } from '../ui/effects';
 import { drawTerrainFx } from '../ui/terrainFx';
+import { drawHerald, type HeraldIntro } from '../ui/herald';
 import { drawEnemyPanel } from '../ui/enemyPanel';
 import { MAP_BOTTOM, MAP_H, MAP_W, PLACE, RIGHT_X, UI, pf } from '../ui/theme';
 import { loadProgress, recordClear, starsFor, type Progress } from '../logic/progress';
@@ -38,7 +39,6 @@ import { loadEndlessBest, recordEndless, type EndlessBest } from '../logic/endle
 import { challengeId, challengeName, challengeState, chapterChallenges, loadChallenges, recordChallenges, type ChallengeProgress } from '../logic/challenges';
 import { World, type Enemy } from '../logic/world';
 import { Bgm, type Mood } from '../audio/bgm';
-import { HERALD_LINES } from '../pixel/heralds';
 import { ENEMY_COLOR, ENEMY_MOTION } from '../pixel/sprites';
 import { TOON_ICONS, TOON_PREFIX, buildToonSprites } from '../art/toon';
 import { renderToonMap } from '../art/toonMap';
@@ -114,7 +114,7 @@ export class GameScene extends Phaser.Scene {
   private previewSprite: Phaser.GameObjects.Image | null = null;
   // 챕터 시작 연출(컨셉 방향 18차): 전령이 달려와 외치고 야영지로 들어간다
   private fxG!: Phaser.GameObjects.Graphics;
-  private intro: { route: { x: number; y: number }[]; start: number; sprite: Phaser.GameObjects.Image; banner: Banner } | null = null;
+  private intro: HeraldIntro | null = null;
   // 도감
   private codex: 'enemy' | 'tower' | null = null;
   private codexSel = 0;
@@ -704,61 +704,7 @@ export class GameScene extends Phaser.Scene {
     const g = this.fxG;
     g.clear();
     drawTerrainFx(g, this.world, this.time.now);
-    const it = this.intro;
-    if (!it) return;
-    const RUN = 0.32; // 칸당 초
-    const SHOUT = 2.8;
-    const legs = it.route.length - 2; // 야영지 바로 앞 칸까지
-    const t = (this.time.now - it.start) / 1000;
-    const tRun = legs * RUN;
-    let pos: { x: number; y: number };
-    let alpha = 1;
-    let shouting = false;
-    if (t < tRun) {
-      const f = t / RUN;
-      const i = Math.floor(f);
-      const a = it.route[i];
-      const b = it.route[i + 1];
-      pos = { x: a.x + (b.x - a.x) * (f - i), y: a.y + (b.y - a.y) * (f - i) };
-    } else if (t < tRun + SHOUT) {
-      pos = it.route[legs];
-      shouting = true;
-    } else if (t < tRun + SHOUT + 0.5) {
-      const k = (t - tRun - SHOUT) / 0.5;
-      const a = it.route[legs];
-      const b = it.route[legs + 1];
-      pos = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
-      alpha = 1 - k;
-    } else {
-      this.endIntro();
-      return;
-    }
-    // 다음 목표 쪽을 본다(그림은 오른쪽을 본다)
-    const seg = Math.min(legs, Math.floor(Math.min(t, tRun) / RUN));
-    const next = shouting ? it.route[0] : it.route[Math.min(it.route.length - 1, seg + 1)];
-    const here = shouting ? pos : it.route[seg];
-    const frame = shouting ? (Math.floor(t * 5) % 2) * 2 : Math.floor(t * 10) % 4; // 외칠 때는 제자리에서 폴짝
-    it.sprite
-      .setTexture(`${this.prefix}-herald-${this.world.chapter.id}-${frame}`)
-      .setPosition(Math.round(pos.x), Math.round(pos.y))
-      .setFlipX(next.x < here.x)
-      .setAlpha(alpha);
-    if (!shouting) return;
-    // 말풍선(맵 좌표계인 fxG 기준으로 그린다)
-    const text = HERALD_LINES[this.world.chapter.id] ?? '저기 몬스터가 몰려온다!';
-    const lb = this.label(0, 0, text, { size: 14, color: '#2a1e2e', depth: 1.95 });
-    const bw = lb.width + 24;
-    const bh = 32;
-    const bx = Math.min(Math.max(pos.x - bw / 2, MAP_X + 6), MAP_X + MAP_W - bw - 6);
-    const by = pos.y - it.sprite.displayHeight - 14 - bh; // 머리 위로 띄운다
-    lb.setPosition(Math.round(bx + 12), Math.round(by + 8));
-    const ox = bx - MAP_X;
-    const oy = by - TOP;
-    g.fillStyle(UI.frameDark, 1).fillRect(ox - 2, oy - 2, bw + 4, bh + 4);
-    g.fillStyle(0xfff8e8, 1).fillRect(ox, oy, bw, bh);
-    const tx = pos.x - MAP_X;
-    g.fillStyle(UI.frameDark, 1).fillTriangle(tx - 7, oy + bh, tx + 7, oy + bh, tx, oy + bh + 10);
-    g.fillStyle(0xfff8e8, 1).fillTriangle(tx - 5, oy + bh - 1, tx + 5, oy + bh - 1, tx, oy + bh + 7);
+    if (this.intro && !drawHerald(this.ui, g, this.intro, this.prefix, this.world.chapter.id, this.time.now)) this.endIntro();
   }
 
   /** 챕터가 바뀔 때 맵 그림과 스프라이트를 새로 준비한다 */
