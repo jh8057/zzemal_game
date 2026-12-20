@@ -4,7 +4,7 @@ extends RefCounted
 ##        timing_window_pct·ring_slow_ms·miss_forgive(타이밍), guard_bonus, guard_bless, stagger_bonus,
 ##        open_stagger, first_strike, ambush_stagger, kill_again, perfect_chain(battle_state._chain_mult),
 ##        last_stand(battle_state._last_stand), execute_bonus(skill_effects.hit, config.execute_hp_ratio),
-##        kill_heal(skill_effects.hit)
+##        kill_heal(skill_effects.hit), guard_heal(battle_state.resolve)
 
 
 static func compute(relic_ids: Array, relic_table: Dictionary) -> Dictionary:

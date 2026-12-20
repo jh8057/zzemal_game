@@ -221,6 +221,7 @@ func test_relics() -> void:
 	_test_last_stand()
 	_test_execute()
 	_test_kill_heal()
+	_test_guard_heal()
 
 
 ## 대가가 있는 유물: 사신의 낫(처치하면 곧바로 다시 행동, 판정 구간 −30%)·유리 심장
@@ -375,6 +376,25 @@ func _test_kill_heal() -> void:
 	pe.hp = 1
 	_state([pu], [pe]).resolve(pu, "slash", [pe], {}, TimingRing.GOOD)
 	check(pu.hp == 50, "유물 없으면 처치해도 회복 없음")
+
+
+## 망자의 기도문: 방어를 고른 아군이 HP 6 회복. 가득 차 있으면 그대로, 유물이 없으면 회복 없음.
+func _test_guard_heal() -> void:
+	var mods := RelicEffects.compute(["grave_prayer"], D["relics"])
+	var u = _unit("hero", "units", true)
+	u.max_hp = 100
+	u.hp = 50
+	var e = _unit("ghoul", "enemies", false)
+	_state([u], [e], mods).resolve(u, "guard", [u])
+	check(u.hp == 56 and u.statuses.has("guard"), "망자의 기도문: 방어하면 HP 6 회복 (%d)" % u.hp)
+	u.hp = 98
+	_state([u], [e], mods).resolve(u, "guard", [u])
+	check(u.hp == 100, "망자의 기도문: 최대 HP를 넘지 않음 (%d)" % u.hp)
+	var p = _unit("hero", "units", true)
+	p.max_hp = 100
+	p.hp = 50
+	_state([p], [e]).resolve(p, "guard", [p])
+	check(p.hp == 50 and p.statuses.has("guard"), "유물 없으면 방어해도 회복 없음")
 
 
 func test_enemy_ai() -> void:

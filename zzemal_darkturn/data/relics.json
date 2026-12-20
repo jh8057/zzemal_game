@@ -236,5 +236,15 @@
         "value": 8
       }
     ]
+  },
+  "grave_prayer": {
+    "name": "망자의 기도문",
+    "desc": "방어하면 그 아군이 HP 6 회복",
+    "effects": [
+      {
+        "type": "guard_heal",
+        "value": 6
+      }
+    ]
   }
 }
