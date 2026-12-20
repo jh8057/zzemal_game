@@ -7,6 +7,8 @@ const ThemeSetup = preload("res://ui/theme_setup.gd")
 
 const STATUS_NAMES := {"taunt": "도발", "blessed": "축복", "staggered": "비틀거림", "marked": "표식", "barrier": "방벽",
 	"guard": "방어", "evade": "회피 자세", "enraged": "광폭"}
+const EXECUTE_TICK := Color(1, 0.85, 0.45)       # 처형 기준선(금빛)
+const EXECUTE_FILL := Color(1, 0.55, 0.15)       # 처형 범위에 들어온 적 HP(주황)
 
 var locate: Callable
 var state
@@ -30,6 +32,7 @@ func _draw() -> void:
 		return
 	var mine: bool = _actor != null and _actor.is_ally
 	var order: Array = _enemy_order() if mine else []
+	var exec_ratio := _execute_ratio()
 	for u in state.all_units():
 		if not u.is_alive():
 			continue
@@ -38,7 +41,14 @@ func _draw() -> void:
 		var r := Rect2(p - Vector2(w / 2, 0), Vector2(w, 6))
 		draw_rect(r.grow(1.5), Color(0, 0, 0, 0.75))
 		var fill := Color(0.85, 0.22, 0.18) if not u.is_ally else Color(0.55, 0.8, 0.45)
+		var in_execute: bool = exec_ratio > 0 and not u.is_ally and u.hp <= u.max_hp * exec_ratio
+		if in_execute:
+			fill = EXECUTE_FILL
 		draw_rect(Rect2(r.position, Vector2(w * float(u.hp) / u.max_hp, 6)), fill)
+		if exec_ratio > 0 and not u.is_ally:
+			# 처형 눈금: 이 아래로 떨어진 적은 처형인의 갈고리 피해 증가를 받는다
+			var x := r.position.x + w * exec_ratio
+			draw_line(Vector2(x, r.position.y - 2), Vector2(x, r.end.y + 2), EXECUTE_TICK, 2.0)
 		var tag := ""
 		var aimed := false
 		if u == _actor:
@@ -58,6 +68,13 @@ func _draw() -> void:
 			if aimed:
 				col = Color(1, 0.3, 0.22)
 			draw_string(_font, pos, tag, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+
+
+## 처형인의 갈고리(execute_bonus)가 있으면 처형 기준 HP 비율(config.execute_hp_ratio), 없으면 0.
+func _execute_ratio() -> float:
+	if float(state.mods.get("execute_bonus", 0)) <= 0:
+		return 0.0
+	return float(state.config.get("execute_hp_ratio", 0.3))
 
 
 ## 적 의도: "1 할퀴기 → 방랑기사". 숫자 = 지금부터 적이 움직이는 순서(행동 순서 미리보기 기준).
