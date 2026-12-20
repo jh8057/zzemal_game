@@ -129,4 +129,39 @@ describe('병사 둘레 저지', () => {
     expect(bat).toBeDefined();
     expect(bat!.heldBy).toBe(0);
   });
+
+  it('대각선으로 붙잡은 적도 사거리가 짧은 방패병이 친다', () => {
+    const w = W(ROAD);
+    w.gold = 5000;
+    expect(w.placeTower('shield', { x: 10, y: 2 }).ok).toBe(true);
+    const t = w.towers[0];
+    t.hp = t.maxHp = 1e9;
+    w.startRound();
+    for (let i = 0; i < 60 * 30; i++) {
+      w.step(1 / 60);
+      const diag = w.enemies.find((e) => e.heldBy === t.id && e.tx !== t.x && e.ty !== t.y);
+      if (diag && diag.hp < diag.maxHp) return;
+    }
+    throw new Error('대각선으로 붙잡힌 적이 맞지 않았다');
+  });
+
+  it('붙잡힌 적이 땅속으로 숨으면 풀려난다', () => {
+    const w = W(ROAD);
+    w.gold = 5000;
+    expect(w.placeTower('shield', { x: 15, y: 2 }).ok).toBe(true);
+    const t = w.towers[0];
+    t.hp = t.maxHp = 1e9;
+    w.startRound();
+    for (let i = 0; i < 60 * 8 && !w.enemies.some((e) => e.heldBy === t.id); i++) w.step(1 / 60);
+    const held = w.enemies.find((e) => e.heldBy === t.id)!;
+    expect(held).toBeDefined();
+    (held as { kind: string }).kind = 'digger';
+    held.hp = held.maxHp = 1e9;
+    let freed = false;
+    for (let i = 0; i < 60 * 5 && !freed; i++) {
+      w.step(1 / 60);
+      if (w.burrowed(held) && held.heldBy === 0) freed = true;
+    }
+    expect(freed).toBe(true);
+  });
 });

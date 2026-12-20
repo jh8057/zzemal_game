@@ -645,7 +645,7 @@ export const CHAPTERS: Chapter[] = [
       firstInterval: 0.85,
       intervalStep: 0.05,
       minInterval: 0.36,
-      hpScale: 1.15, // 2026-12-21 넓은 길 맵에 맞춰 다시 맞춤(tune.ts)
+      hpScale: 1.2, // 2026-12-21 넓은 길 맵에 맞춰 다시 맞춤(tune.ts)
       hpGrowth: 0.5,
     },
     bosses: [

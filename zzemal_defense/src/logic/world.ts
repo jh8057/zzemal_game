@@ -1021,7 +1021,8 @@ export class World {
     const holding = new Map<number, number>();
     for (const e of this.enemies) {
       if (!e.heldBy) continue;
-      if (this.towers.some((t) => t.id === e.heldBy)) holding.set(e.heldBy, (holding.get(e.heldBy) ?? 0) + 1);
+      // 땅속으로 숨은 적은 붙잡힌 채로 있지 않고 빠져나간다
+      if (!this.burrowed(e) && this.towers.some((t) => t.id === e.heldBy)) holding.set(e.heldBy, (holding.get(e.heldBy) ?? 0) + 1);
       else e.heldBy = 0;
     }
     for (const e of this.enemies) {
@@ -1130,8 +1131,10 @@ export class World {
         // 덩굴 타워는 땅속에 숨은 적도 찌른다. 지상 공격 타워는 날개 달린 적을 못 맞힌다
         if (t.kind === 'vine' ? e.hp <= 0 || !this.visibleOnPath(e) : !this.targetable(e)) return false;
         if (groundOnly && ENEMIES[e.kind].flying) return false;
-        if (shapeKeys) return shapeKeys.has(`${Math.floor(e.x)},${Math.floor(e.y)}`);
         const d = Math.hypot(e.x - cx, e.y - cy);
+        // 붙잡은 적(대각선이면 √2칸)은 사거리가 짧은 근접 병사도 친다
+        if (e.heldBy === t.id) return d >= minRange;
+        if (shapeKeys) return shapeKeys.has(`${Math.floor(e.x)},${Math.floor(e.y)}`);
         return d <= range && d >= minRange;
       });
       if (inRange.length === 0) continue;
