@@ -152,9 +152,12 @@ function buildPhase(bot: BotKind, w: World, _base: Map<string, number>): void {
       if (!free && w.gold < cost) continue;
       let spot: Point | null = null;
       let cov = 0;
+      // 공략 봇: 넓은 길(2026-12-21)에서는 붙잡는 힘이 약한 병과를 적이 지나는 칸 밖에 세워 둘러싸여 쓰러지지 않게 한다
+      const lane = bot === 'smart' && w.holdCap({ kind, level: 1 }) < 2 ? new Set(w.routeTiles().map(key)) : null;
       for (let y = 0; y < w.map.height; y++)
         for (let x = 0; x < w.map.width; x++) {
           const p = { x, y };
+          if (lane?.has(key(p))) continue;
           if (!w.checkTower(kind, p).ok) continue;
           const c = kind === 'drum' ? drumValue(bot, w, weight, th, 1, p) : coverage(bot, w, weight, kind, 1, p) * spotFactor(bot, w, p);
           if (c > cov) {

@@ -938,17 +938,23 @@ export class GameScene extends Phaser.Scene {
       return fl.life > 0;
     });
 
-    // 열린 전장(27차): 둥지마다 적이 지금 올 길을 흐르는 점선으로 보여 준다. 병사를 세우면 바로 바뀐다
+    // 열린 전장(27차): 둥지 입구 칸마다 적이 지금 올 길(넓은 길의 줄)을 흐르는 점선으로 보여 준다. 병사를 세우면 바로 바뀐다.
+    // 여러 줄이 지나는 칸에는 점을 한 번만 찍는다
     {
       const flowT = (this.time.now / 600) % 1;
-      w.map.nests.forEach((n, ni) => {
-        const pts = [n, ...w.routeFrom(ni)].map((p) => ({ x: (p.x + 0.5) * TILE, y: TOP + (p.y + 0.5) * TILE }));
-        for (let i = 1; i < pts.length; i++) {
-          const f = flowT;
-          const x = pts[i - 1].x + (pts[i].x - pts[i - 1].x) * f;
-          const y = pts[i - 1].y + (pts[i].y - pts[i - 1].y) * f;
-          g.fillStyle(0x0b0807, w.phase === 'build' ? 0.55 : 0.3).fillCircle(x, y, 4.5);
-          g.fillStyle(0xd8a050, w.phase === 'build' ? 0.75 : 0.35).fillCircle(x, y, 3);
+      const drawn = new Set<string>();
+      w.map.nests.forEach((_, ni) => {
+        for (const { start, route } of w.laneRoutes(ni)) {
+          const tiles = [start, ...route];
+          for (let i = 1; i < tiles.length; i++) {
+            const k = `${tiles[i - 1].x},${tiles[i - 1].y}>${tiles[i].x},${tiles[i].y}`;
+            if (drawn.has(k)) continue;
+            drawn.add(k);
+            const x = (tiles[i - 1].x + 0.5 + (tiles[i].x - tiles[i - 1].x) * flowT) * TILE;
+            const y = TOP + (tiles[i - 1].y + 0.5 + (tiles[i].y - tiles[i - 1].y) * flowT) * TILE;
+            g.fillStyle(0x0b0807, w.phase === 'build' ? 0.55 : 0.3).fillCircle(x, y, 4.5);
+            g.fillStyle(0xd8a050, w.phase === 'build' ? 0.75 : 0.35).fillCircle(x, y, 3);
+          }
         }
       });
     }

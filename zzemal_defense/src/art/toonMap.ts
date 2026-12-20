@@ -320,25 +320,39 @@ export function renderToonMap(w: World, theme = 'forest'): HTMLCanvasElement {
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) if (terr(x, y) === 'tree') drawTree(ctx, x * T + T / 2 + (rnd(x, y, 70) - 0.5) * 16, y * T + T * 0.86, String(P.tree), rnd(x, y, 71));
 
-  // 둥지: 어두운 굴 입구와 빛나는 눈
-  for (const n of w.map.nests) {
-    const cx = n.x * T + T / 2;
-    const cy = n.y * T + T / 2;
-    fillStroke(ctx, (() => {
-      const p = new Path2D();
-      p.moveTo(cx - 44, cy + 36);
-      p.bezierCurveTo(cx - 46, cy - 40, cx + 46, cy - 40, cx + 44, cy + 36);
-      p.closePath();
-      return p;
-    })(), '#7a6474', 4);
+  // 둥지: 어두운 굴 입구와 빛나는 눈. 넓은 길의 입구(S 여러 칸)는 입구 칸을 모두 덮는 큰 굴 하나로 그린다
+  for (const gate of w.map.gates) {
+    const xs = gate.map((g) => g.x);
+    const ys = gate.map((g) => g.y);
+    const x0 = Math.min(...xs) * T;
+    const x1 = (Math.max(...xs) + 1) * T;
+    const y0 = Math.min(...ys) * T;
+    const y1 = (Math.max(...ys) + 1) * T;
+    // 돌로 두른 굴 입구(입구 칸 묶음을 감싸는 둥근 틀)와 그 안의 어둠
+    const frame = new Path2D();
+    frame.roundRect(x0 - 6, y0 - 6, x1 - x0 + 12, y1 - y0 + 12, 22);
+    fillStroke(ctx, frame, '#7a6474', 4);
+    const dark = new Path2D();
+    dark.roundRect(x0 + 5, y0 + 5, x1 - x0 - 10, y1 - y0 - 10, 16);
     ctx.fillStyle = '#24162a';
-    ctx.fill(ell(cx, cy + 14, 28, 24));
+    ctx.fill(dark);
     ctx.fillStyle = '#ff6a8a';
-    for (const s of [-1, 1]) ctx.fill(ell(cx + s * 9, cy + 10, 4, 5));
+    for (const g of gate) for (const s of [-1, 1]) ctx.fill(ell(g.x * T + T / 2 + s * 9, g.y * T + T / 2 + 6, 4, 5));
   }
 
   // 진지(지킬 곳): 성벽 문과 깃발
   {
+    // 넓은 길 끝의 진지는 여러 칸이다: 진지 칸마다 성벽 토막을 잇고, 대표 칸에 성문과 깃발을 세운다
+    for (const t of w.map.camps) {
+      const tx = t.x * T;
+      const ty = t.y * T;
+      const seg = new Path2D();
+      seg.roundRect(tx + 6, ty + 2, T - 12, T - 4, 6);
+      const sg = ctx.createLinearGradient(0, ty, 0, ty + T);
+      sg.addColorStop(0, '#d8d0e4');
+      sg.addColorStop(1, '#9890ac');
+      fillStroke(ctx, seg, sg, 3);
+    }
     const c = w.map.camp;
     const cx = c.x * T + T / 2;
     const cy = c.y * T + T / 2;

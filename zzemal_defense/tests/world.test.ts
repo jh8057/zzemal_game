@@ -32,25 +32,30 @@ describe('맵과 데이터', () => {
     }
   });
 
-  it('1챕터: 둥지 하나, 강은 다리로 건넌다, 언덕·절벽이 있다', () => {
+  it('1챕터: 넓은 입구 하나, 넓은 길이 U자로 굽고, 강은 넓은 다리로 건넌다, 언덕·절벽이 있다', () => {
     const m = parseMap(CH1.map);
-    expect(m.camp).toEqual({ x: 1, y: 7 });
+    expect(m.camp).toEqual({ x: 19, y: 8 });
+    expect(m.camps).toHaveLength(4);
     expect(m.nests).toEqual([{ x: 19, y: 2 }]);
+    expect(m.gates[0]).toHaveLength(4);
     expect(m.paths[0][0]).toEqual({ x: 18, y: 2 });
-    expect(m.paths[0][m.paths[0].length - 1]).toEqual({ x: 2, y: 7 });
+    const last = m.paths[0][m.paths[0].length - 1];
+    expect(m.camps.some((c) => Math.abs(c.x - last.x) + Math.abs(c.y - last.y) === 1)).toBe(true);
+    // 길은 왼쪽에서 꺾여 돌아온다
+    expect(m.paths[0].some((p) => p.x <= 4 && p.y === 5)).toBe(true);
     expect(m.terrain[8][11]).toBe('water'); // 다리
-    expect(m.terrain[4][16]).toBe('hill');
+    expect(m.terrain[5][6]).toBe('hill');
     expect(m.terrain[0][0]).toBe('void');
   });
 
   it('2챕터: 둥지 둘의 길이 가운데서 합쳐지고, 늪길이 있다', () => {
     const m = parseMap(CH2.map);
-    expect(m.nests).toEqual([{ x: 14, y: 0 }, { x: 19, y: 9 }]);
+    expect(m.nests).toEqual([{ x: 4, y: 0 }, { x: 0, y: 2 }]);
     const a = new Set(m.paths[0].map(key));
     const shared = m.paths[1].filter((p) => a.has(key(p)));
     expect(shared.length).toBeGreaterThan(10);
-    expect(m.terrain[5][6]).toBe('swamp');
-    expect(shared.some((p) => p.x === 6 && p.y === 5)).toBe(true);
+    expect(m.terrain[5][2]).toBe('swamp');
+    expect(shared.some((p) => m.terrain[p.y][p.x] === 'swamp')).toBe(true);
   });
 
   it('27차: 흙길(옛길)은 그림일 뿐이라 이어지지 않거나 남는 칸이 있어도 된다', () => {
@@ -87,19 +92,19 @@ describe('맵과 데이터', () => {
     for (const path of m.paths) expect(path.some((p) => m.terrain[p.y][p.x] === 'tunnel')).toBe(true);
   });
 
-  it('5챕터: 둥지 셋의 길이 한곳에서 만나고, 수정 밭이 있다', () => {
+  it('5챕터: 둥지 둘의 길이 오른쪽 굽이에서 만나고, 수정 밭이 있다', () => {
     const m = parseMap(CH5.map);
-    expect(m.nests).toHaveLength(3);
-    for (const path of m.paths) expect(path.some((p) => p.x === 7 && p.y === 6)).toBe(true);
-    expect(m.terrain[7][6]).toBe('crystal');
+    expect(m.nests).toHaveLength(2);
+    for (const path of m.paths) expect(path.some((p) => p.x >= 15 && p.y === 6)).toBe(true);
+    expect(m.terrain[5][2]).toBe('crystal');
   });
 
   it('3챕터: 둥지 둘, 얼음길과 빙판이 있다', () => {
     const m = parseMap(CH3.map);
     expect(m.nests).toHaveLength(2);
-    expect(m.terrain[7][6]).toBe('ice'); // 얼음길
-    expect(m.pathTiles.some((p) => p.x === 6 && p.y === 7)).toBe(true);
-    expect(m.terrain[5][16]).toBe('ice'); // 빙판
+    expect(m.terrain[7][12]).toBe('ice'); // 얼음길
+    expect(m.pathTiles.some((p) => p.x === 12 && p.y === 7)).toBe(true);
+    expect(m.terrain[6][5]).toBe('ice'); // 빙판
   });
 
   it('몬스터 수는 라운드마다 정해진 만큼 늘어나고, 2챕터는 두 둥지에서 번갈아 나온다', () => {
@@ -128,26 +133,27 @@ describe('타워 건설', () => {
     expect(w.checkTower('arrow', { x: 3, y: 7 }).ok).toBe(true); // 옛길
     for (const p of [
       { x: 11, y: 8 }, // 다리
-      { x: 2, y: 2 }, // 바위
       { x: 4, y: 0 }, // 나무
       { x: 0, y: 0 }, // 절벽
-      { x: 1, y: 7 }, // 야영지
+      { x: 19, y: 8 }, // 야영지
+      { x: 19, y: 10 }, // 야영지(넓은 성벽의 끝 칸)
       { x: 19, y: 2 }, // 둥지
+      { x: 19, y: 4 }, // 둥지(넓은 입구의 끝 칸)
     ])
       expect(w.placeTower('arrow', p).ok).toBe(false);
   });
 
   it('늪은 적이 지나갈 수 있는 땅이라 병사도 선다(27차 열린 전장)', () => {
     const w = W(CH2);
-    expect(w.terrainAt({ x: 5, y: 5 })).toBe('swamp');
-    expect(w.placeTower('arrow', { x: 5, y: 5 }).ok).toBe(true);
+    expect(w.terrainAt({ x: 2, y: 5 })).toBe('swamp');
+    expect(w.placeTower('arrow', { x: 2, y: 5 }).ok).toBe(true);
   });
 
   it('언덕 위 타워는 사거리가 늘어난다', () => {
     const w = W(CH1);
     w.gold = 1000;
-    w.placeTower('arrow', { x: 16, y: 4 });
-    w.placeTower('arrow', { x: 15, y: 5 });
+    w.placeTower('arrow', { x: 6, y: 5 });
+    w.placeTower('arrow', { x: 8, y: 5 });
     const [hill, flat] = w.towers;
     expect(w.towerRange(hill) - w.towerRange(flat)).toBeCloseTo(HILL_RANGE_BONUS);
   });
@@ -257,10 +263,10 @@ describe('4·5챕터 규칙', () => {
   it('27차: 모든 병사는 동굴 밖 지나갈 수 있는 칸이면 어디든 선다', () => {
     const w = W(CH4);
     w.gold = 1000;
-    expect(w.placeTower('vine', { x: 15, y: 5 }).ok).toBe(true); // 풀밭
-    expect(w.placeTower('vine', { x: 11, y: 4 }).ok).toBe(false); // 동굴
-    expect(w.placeTower('vine', { x: 6, y: 5 }).ok).toBe(true); // 옛길
-    expect(w.placeTower('arrow', { x: 6, y: 6 }).ok).toBe(true); // 다른 병사도 옛길 위에 선다
+    expect(w.placeTower('vine', { x: 12, y: 5 }).ok).toBe(true); // 풀밭
+    expect(w.placeTower('vine', { x: 9, y: 4 }).ok).toBe(false); // 동굴
+    expect(w.placeTower('vine', { x: 6, y: 1 }).ok).toBe(true); // 옛길
+    expect(w.placeTower('arrow', { x: 6, y: 2 }).ok).toBe(true); // 다른 병사도 옛길 위에 선다
   });
 
   it('덩굴 타워는 지나는 적에게 피해와 감속을 준다', () => {
@@ -285,8 +291,8 @@ describe('4·5챕터 규칙', () => {
   it('수정 밭 위 타워는 피해가 CRYSTAL_DAMAGE_BONUS만큼 늘어난다', () => {
     const w = W(CH5);
     w.gold = 1000;
-    w.placeTower('arrow', { x: 6, y: 7 }); // 수정
-    w.placeTower('arrow', { x: 4, y: 7 }); // 풀밭
+    w.placeTower('arrow', { x: 2, y: 5 }); // 수정
+    w.placeTower('arrow', { x: 1, y: 5 }); // 풀밭
     const [onCrystal, plain] = w.towers;
     expect(w.damageOf(onCrystal)).toBeCloseTo(w.damageOf(plain) * (1 + CRYSTAL_DAMAGE_BONUS));
   });
@@ -301,8 +307,8 @@ describe('6~10챕터 규칙', () => {
   it('샘 바로 옆 타워는 더 빨리 쏜다', () => {
     const w = W(CH6);
     w.gold = 1000;
-    w.placeTower('arrow', { x: 11, y: 1 }); // 샘(10,1) 옆
-    w.placeTower('arrow', { x: 4, y: 1 });
+    w.placeTower('arrow', { x: 11, y: 6 }); // 샘(12,6) 옆
+    w.placeTower('arrow', { x: 6, y: 6 });
     const [near, far] = w.towers;
     expect(w.cooldownOf(near)).toBeLessThan(w.cooldownOf(far));
   });
@@ -336,8 +342,8 @@ describe('6~10챕터 규칙', () => {
   it('받침돌 위 타워는 사거리와 피해가 늘어난다', () => {
     const w = W(CH8);
     w.gold = 1000;
-    w.placeTower('arrow', { x: 13, y: 4 }); // 받침돌
-    w.placeTower('arrow', { x: 14, y: 4 });
+    w.placeTower('arrow', { x: 5, y: 5 }); // 받침돌
+    w.placeTower('arrow', { x: 6, y: 5 });
     const [ped, plain] = w.towers;
     expect(w.towerRange(ped)).toBeGreaterThan(w.towerRange(plain));
     expect(w.damageOf(ped)).toBeGreaterThan(w.damageOf(plain));
@@ -379,8 +385,9 @@ describe('라운드 흐름', () => {
     const w = W(CH1);
     w.startRound();
     w.step(0.05);
+    // 넓은 입구의 첫 칸에서 나온다
     expect(Math.floor(w.enemies[0].x)).toBe(19);
-    expect(Math.floor(w.enemies[0].y)).toBe(2);
+    expect(Math.floor(w.enemies[0].y)).toBe(w.map.gates[0][0].y);
     for (let i = 0; i < 30 * 3; i++) w.step(1 / 30);
     const e = w.enemies[0];
     expect(w.isPath({ x: Math.floor(e.x), y: Math.floor(e.y) })).toBe(true);
@@ -417,7 +424,7 @@ describe('라운드 흐름', () => {
   it('1라운드를 새지 않고 막으면 처치 골드에 무피해 보너스를 더하고, 다음 라운드 초읽기가 시작된다', () => {
     const w = W(CH1);
     w.gold = 1000;
-    for (const p of [{ x: 16, y: 4 }, { x: 15, y: 3 }, { x: 13, y: 3 }, { x: 15, y: 1 }]) expect(w.placeTower('arrow', p).ok).toBe(true);
+    for (const p of [{ x: 13, y: 5 }, { x: 14, y: 5 }, { x: 15, y: 5 }, { x: 5, y: 5 }, { x: 6, y: 5 }, { x: 7, y: 5 }]) expect(w.placeTower('arrow', p).ok).toBe(true);
     w.gold = 0;
     w.startRound();
     runWave(w);
@@ -519,9 +526,9 @@ describe('강(2026-11-29 컨셉 방향 17차)', () => {
   it('젖은 적은 서리 타워에 더 느려진다', () => {
     const { w, e } = spawnAtBridge();
     w.step(0.05);
-    // 서리 타워를 적 바로 옆 풀밭에 짓는다
+    // 서리 타워를 적 바로 옆 땅(넓은 길이면 다리 옆 길 위)에 짓는다
     w.gold = 999;
-    const spot = [[0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dy]) => ({ x: Math.floor(e.x) + dx, y: Math.floor(e.y) + dy })).find((p) => w.inBounds(p) && !w.isPath(p) && w.terrainAt(p) !== 'water');
+    const spot = [[0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dy]) => ({ x: Math.floor(e.x) + dx, y: Math.floor(e.y) + dy })).find((p) => w.inBounds(p) && w.terrainAt(p) !== 'water');
     w.towers.push({ id: 999, soldier: '', kind: 'frost', x: spot!.x, y: spot!.y, level: 1, cooldown: 0, invested: 70, hp: 110, maxHp: 110 });
     w.step(1 / 30);
     expect(e.slowFactor).toBeCloseTo(TOWERS.frost.levels[0].slow! * WET_FROST_MUL, 5);
@@ -702,7 +709,8 @@ describe('노림(2026-12-09)', () => {
     w.gold = 5000;
     const path = w.map.paths[0];
     const mid = path[Math.floor(path.length / 2)];
-    const spot = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([dx, dy]) => ({ x: mid.x + dx, y: mid.y + dy })).find((p) => w.placeTower('arrow', p).ok)!;
+    // 길 밖 칸에 세운다(길 위에 서면 적의 길이 바뀐다)
+    const spot = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([dx, dy]) => ({ x: mid.x + dx, y: mid.y + dy })).find((p) => !w.isPath(p) && w.placeTower('arrow', p).ok)!;
     expect(spot).toBeTruthy();
     w.phase = 'wave';
     const idx = path.indexOf(mid);
