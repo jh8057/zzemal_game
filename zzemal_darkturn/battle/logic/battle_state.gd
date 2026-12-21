@@ -213,6 +213,11 @@ func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}, ti
 				cost_mult = 0.0
 		"status":
 			results = FX.add_status_all(self, targets, String(s.get("status", "")), true)
+			# 망자의 기도문(guard_heal): 방어를 고른 아군이 HP를 회복한다
+			if s.get("status", "") == "guard" and actor.is_ally and float(mods.get("guard_heal", 0)) > 0:
+				var prayed: int = actor.heal(int(mods["guard_heal"]))
+				if prayed > 0:
+					unit_healed.emit(actor, prayed)
 		"taunt":
 			results = FX.add_status_all(self, [actor], "taunt", true)
 		"haste":
