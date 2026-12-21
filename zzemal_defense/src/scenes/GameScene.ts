@@ -21,8 +21,6 @@ import {
   DECK_SIZE,
   defaultDeck,
   soldierById,
-  type EnemyKind,
-  type TowerKind,
 } from '../config';
 import type { Point } from '../logic/grid';
 import { Sfx } from '../audio/sfx';
@@ -37,13 +35,12 @@ import { MAP_BOTTOM, MAP_H, MAP_W, PLACE, RIGHT_X, UI, pf } from '../ui/theme';
 import { loadProgress, recordClear, starsFor, type Progress } from '../logic/progress';
 import { loadEndlessBest, recordEndless, type EndlessBest } from '../logic/endless';
 import { challengeId, challengeName, challengeState, chapterChallenges, loadChallenges, recordChallenges, type ChallengeProgress } from '../logic/challenges';
-import { World, type Enemy } from '../logic/world';
+import { World } from '../logic/world';
 import { Bgm, type Mood } from '../audio/bgm';
-import { ENEMY_COLOR, ENEMY_MOTION } from '../pixel/sprites';
+import { ENEMY_COLOR } from '../pixel/sprites';
 import { TOON_ICONS, TOON_PREFIX, buildToonSprites } from '../art/toon';
-import { renderToonMap } from '../art/toonMap';
 import { drawWarMap, drawWarToken } from '../art/warMap';
-import { ENEMY_FRAMES } from '../art/shadowArmy';
+import { PX_SCALE, UnitSprites, enemyKey, soldierKey } from '../ui/unitSprites';
 import { UiKit, type LabelOpt } from '../ui/kit';
 import { drawBottomBar, type CardRect } from '../ui/bottomBar';
 import { drawTowerPopup } from '../ui/towerPopup';
@@ -78,8 +75,6 @@ function saveDeck(chapterId: number, deck: string[]): void {
 }
 
 
-/** 화면에서 깡충 뛰는 덩어리 적 */
-const BLOB_KINDS = new Set<EnemyKind>(['jelly', 'jellet', 'jellyking']);
 /** 작전 지도 말 테 색(지금 챕터 금색, 깬 챕터 파랑, 남은 챕터 빨강) */
 const WAR_RINGS = { now: '#e0b040', won: '#2f6fb3', foe: '#b8382c' } as const;
 
@@ -108,10 +103,7 @@ export class GameScene extends Phaser.Scene {
   /** 챕터 시작 덱 고르기 창(고른 병사 id). null이면 닫힘 */
   private deckPick: string[] | null = null;
   // 픽셀 아트 챕터용
-  private mapImage: Phaser.GameObjects.Image | null = null;
-  private towerSprites = new Map<number, { body: Phaser.GameObjects.Image; raft: Phaser.GameObjects.Image | null }>();
-  private enemySprites = new Map<number, { img: Phaser.GameObjects.Image; lastX: number; flip: boolean; lastHp: number; flashUntil: number; born: number }>();
-  private previewSprite: Phaser.GameObjects.Image | null = null;
+  private sprites!: UnitSprites;
   // 챕터 시작 연출(컨셉 방향 18차): 전령이 달려와 외치고 야영지로 들어간다
   private fxG!: Phaser.GameObjects.Graphics;
   private intro: HeraldIntro | null = null;
@@ -173,6 +165,7 @@ export class GameScene extends Phaser.Scene {
     this.modalTopG = this.add.graphics().setDepth(10.8);
     this.fxG = this.add.graphics().setDepth(1.92).setPosition(MAP_X, TOP);
     this.createVignette();
+    this.sprites = new UnitSprites(this);
 
     this.input.mouse?.disableContextMenu();
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
@@ -265,7 +258,7 @@ export class GameScene extends Phaser.Scene {
     this.floaters.forEach((f) => f.text.destroy());
     this.floaters = [];
     this.codex = null;
-    this.setupPixelArt();
+    this.sprites.reset(this.world);
     const ch = this.world.chapter;
     // 챕터 시작 띠: 1챕터는 전제부터
     this.banner = null;
@@ -655,26 +648,6 @@ export class GameScene extends Phaser.Scene {
     return TOON_PREFIX;
   }
 
-  /** 그림을 화면에서 줄이는 배율(한 칸 96px 그림 → 48px) */
-  private get pxScale(): number {
-    return 0.5;
-  }
-
-  /** 병과 대표 그림(그 병과 첫 병사) */
-  private towerKey(kind: TowerKind, lv: number): string {
-    return `${this.prefix}-${kind}-${lv}`;
-  }
-
-  /** 병사 그림(soldier가 ''이면 병과 대표) */
-  private soldierKey(soldier: string, kind: TowerKind, lv: number): string {
-    return soldier ? `${this.prefix}-s-${soldier}-${lv}` : this.towerKey(kind, lv);
-  }
-
-
-  private enemyKey(kind: EnemyKind, frame: number): string {
-    return `${this.prefix}-${kind}-${frame}`;
-  }
-
   /** 챕터 시작 연출: 전령이 길을 따라 야영지 앞까지 달려와 외치고, 야영지로 들어간다. 끝나면 챕터 띠를 띄운다 */
   private startIntro(banner: Banner): void {
     this.intro?.sprite.destroy();
@@ -688,7 +661,7 @@ export class GameScene extends Phaser.Scene {
     // 진지 앞 마지막 여섯 칸 + 진지(지금 적이 올 길을 따라)
     const tiles = path.slice(-7);
     const route = tiles.map((p) => ({ x: MAP_X + (p.x + 0.5) * TILE, y: TOP + (p.y + 0.8) * TILE }));
-    const sprite = this.add.image(route[0].x, route[0].y, `${this.prefix}-herald-${this.world.chapter.id}-0`).setOrigin(0.5, 1).setScale(this.pxScale).setDepth(1.9);
+    const sprite = this.add.image(route[0].x, route[0].y, `${this.prefix}-herald-${this.world.chapter.id}-0`).setOrigin(0.5, 1).setScale(PX_SCALE).setDepth(1.9);
     this.intro = { route, start: this.time.now, sprite, banner };
   }
 
@@ -707,135 +680,6 @@ export class GameScene extends Phaser.Scene {
     if (this.intro && !drawHerald(this.ui, g, this.intro, this.prefix, this.world.chapter.id, this.time.now)) this.endIntro();
   }
 
-  /** 챕터가 바뀔 때 맵 그림과 스프라이트를 새로 준비한다 */
-  private setupPixelArt(): void {
-    this.towerSprites.forEach((s) => {
-      s.body.destroy();
-      s.raft?.destroy();
-    });
-    this.towerSprites.clear();
-    this.enemySprites.forEach((s) => s.img.destroy());
-    this.enemySprites.clear();
-    this.previewSprite?.destroy();
-    this.previewSprite = null;
-    this.mapImage?.destroy();
-    this.mapImage = null;
-    const key = 'px-map';
-    if (this.textures.exists(key)) this.textures.remove(key);
-    this.textures.addCanvas(key, renderToonMap(this.world, this.world.chapter.artTheme ?? 'forest'));
-    this.mapImage = this.add.image(MAP_X, TOP, key).setOrigin(0, 0).setScale(this.pxScale).setDepth(0.5);
-    this.previewSprite = this.add.image(0, 0, this.towerKey('arrow', 1)).setOrigin(0.5, 1).setScale(this.pxScale).setAlpha(0.6).setDepth(1.5).setVisible(false);
-  }
-
-  /** 스프라이트 챕터: 타워·적 그림을 규칙 상태에 맞춘다 */
-  private syncPixelSprites(): void {
-    const w = this.world;
-
-    const PX_SCALE = this.pxScale;
-    const scale = PX_SCALE;
-    const seenT = new Set<number>();
-    for (const tw of w.towers) {
-      seenT.add(tw.id);
-      let s = this.towerSprites.get(tw.id);
-      const bx = MAP_X + tw.x * TILE + TILE / 2;
-      const by = TOP + (tw.y + 1) * TILE;
-      if (!s) {
-        s = { body: this.add.image(bx, by, this.soldierKey(tw.soldier, tw.kind, 1)).setOrigin(0.5, 1).setScale(scale), raft: null };
-        this.towerSprites.set(tw.id, s);
-      }
-      const key = this.soldierKey(tw.soldier, tw.kind, tw.level);
-      if (s.body.texture.key !== key && this.textures.exists(key)) s.body.setTexture(key);
-      s.body.setPosition(bx, by + 4).setDepth(1 + tw.y * 0.01);
-      s.raft?.setDepth(1 + tw.y * 0.01 - 0.001);
-    }
-    for (const [id, s] of this.towerSprites)
-      if (!seenT.has(id)) {
-        s.body.destroy();
-        s.raft?.destroy();
-        this.towerSprites.delete(id);
-      }
-
-    const seenE = new Set<number>();
-    const now = this.time.now;
-    for (const e of w.enemies) {
-      seenE.add(e.id);
-      let s = this.enemySprites.get(e.id);
-      if (!s) {
-        if (!this.textures.exists(this.enemyKey(e.kind, 0))) continue;
-        s = {
-          img: this.add.image(0, 0, this.enemyKey(e.kind, 0)).setOrigin(0.5, 0.75).setScale(scale),
-          lastX: e.x,
-          flip: e.x > w.map.width / 2,
-          lastHp: e.hp,
-          flashUntil: 0,
-          born: now,
-        };
-        this.enemySprites.set(e.id, s);
-      }
-      if (Math.abs(e.x - s.lastX) > 0.001) s.flip = e.x < s.lastX; // 왼쪽으로 가면 좌우 반전(그림은 오른쪽을 본다)
-      s.lastX = e.x;
-      if (e.hp < s.lastHp - 0.01) s.flashUntil = now + 90; // 맞으면 잠깐 붉게
-      s.lastHp = e.hp;
-      const slow = e.slowUntil > w.time ? e.slowFactor : 1;
-      const age = (now - s.born) / 250;
-      {
-        const motion = ENEMY_MOTION[e.kind] ?? { fps: 6, style: 'plod' };
-        // 걸음 한 바퀴 = 예전 4프레임 시간. 그림이 8프레임으로 걷고 내려앉으므로 화면 흔들기는 덩어리 깡충·공중 둥실만 남긴다
-        const phase = ((now / 1000) * motion.fps * slow * this.speed + e.id * 0.37) % 4;
-        const frame = Math.floor(phase * (ENEMY_FRAMES / 4)) % ENEMY_FRAMES;
-        const t = phase / 4;
-        let dy = 0;
-        const dx = 0;
-        if (BLOB_KINDS.has(e.kind)) dy = -Math.abs(Math.sin(t * Math.PI * 2)) * 9;
-        else if (motion.style === 'float') dy = Math.sin(t * Math.PI * 2) * 4;
-        let lx = 0;
-        let ly = 0;
-        if (e.attacking) {
-          // 병사를 때릴 때: 앞으로 찌르듯 들썩인다
-          const tw = w.towers.find((t) => t.id === e.attacking);
-          if (tw) {
-            const ax = tw.x + 0.5 - e.x;
-            const ay = tw.y + 0.5 - e.y;
-            const al = Math.hypot(ax, ay) || 1;
-            const hitT = Math.max(0, Math.sin((now / 1000) * 9 + e.id));
-            lx = (ax / al) * hitT * 10;
-            ly = (ay / al) * hitT * 10;
-            s.flip = ax < 0;
-          }
-        }
-        const sx = MAP_X + e.x * TILE + (s.flip ? -dx : dx) + lx;
-        const sy = TOP + e.y * TILE + dy + ly;
-        s.img
-          .setTexture(this.enemyKey(e.kind, frame))
-          .setFlipX(s.flip)
-          .setPosition(sx, sy)
-          .setDepth(1 + e.y * 0.01 + 0.005)
-          .setVisible(w.targetable(e))
-          .setAlpha(Math.min(1, age));
-      }
-      // 맞으면 잠깐 붉게(그림자까지 칠하지 않도록 덧칠 대신 색조)
-      if (e.elite) s.img.setScale(scale * 1.3);
-      if (now < s.flashUntil) s.img.setTint(0xff7070);
-      else if (slow === 0) s.img.setTint(0x7fc8ff); // 얼음 숨결로 꽁꽁 언 적
-      else if (slow < 1) s.img.setTint(0xb8e4ff);
-      else if (e.elite) s.img.setTint(0xffe08a); // 정예: 금빛, 크게
-      else if (e.armorBonus) s.img.setTint(0xc8ccdc); // 갑옷 무리: 쇳빛
-      else if (e.poisonUntil > w.time) s.img.setTint(0xb8f08a);
-      else s.img.setTint(0xffffff);
-    }
-    for (const [id, s] of this.enemySprites)
-      if (!seenE.has(id)) {
-        s.img.destroy();
-        this.enemySprites.delete(id);
-      }
-  }
-
-  /** 픽셀 챕터에서 적 그림의 높이(화면 픽셀). 체력 막대를 그 위에 둔다 */
-  private enemyTop(e: Enemy): number {
-    const s = this.enemySprites.get(e.id);
-    return s ? s.img.y - s.img.displayHeight * s.img.originY : TOP + e.y * TILE - ENEMIES[e.kind].radius * TILE;
-  }
-
   // ---------- 타워·적 그리기 ----------
 
   private drawEntities(realDt: number): void {
@@ -843,7 +687,7 @@ export class GameScene extends Phaser.Scene {
     const w = this.world;
     g.clear();
     const t = this.time.now / 1000;
-    this.syncPixelSprites();
+    this.sprites.sync(w, this.speed);
     this.shadowG.clear();
 
     for (const tw of w.towers) {
@@ -890,7 +734,7 @@ export class GameScene extends Phaser.Scene {
       const bw = Math.max(24, r * 2);
       // 픽셀 체력 막대: 3픽셀 단위, 검은 테두리
       const bx = Math.round((e.x * TILE - bw / 2) / 3) * 3;
-      const by = Math.round((this.enemyTop(e) - 9) / 3) * 3;
+      const by = Math.round((this.sprites.enemyTop(e) - 9) / 3) * 3;
       const fill = Math.round(((bw - 6) * Math.max(0, e.hp)) / e.maxHp / 3) * 3;
       g.fillStyle(0x2a1d17, 1);
       g.fillRect(bx, by, bw, 9);
@@ -985,7 +829,8 @@ export class GameScene extends Phaser.Scene {
         if (w.targetable(e) && Math.hypot(e.x * TILE - cx, TOP + e.y * TILE - cy) <= r) g.lineStyle(2, 0xff7a8a, 0.9).strokeCircle(e.x * TILE, TOP + e.y * TILE, 10);
     }
 
-    // 배치 미리보기
+    // 배치 미리보기(마우스가 맵을 벗어나거나 배치 모드가 끝나면 숨긴다)
+    if (!this.hover || this.mode.kind !== 'soldier') this.sprites.hidePreview();
     if (this.hover && this.mode.kind === 'soldier') {
       const h = this.hover;
       const px = h.x * TILE;
@@ -995,12 +840,7 @@ export class GameScene extends Phaser.Scene {
       const ok = w.checkSoldier(sid, h).ok;
       g.fillStyle(ok ? PLACE.ok : PLACE.bad, 0.3);
       g.fillRoundedRect(px, py, TILE, TILE, 8);
-      if (this.previewSprite) {
-        this.previewSprite
-          .setTexture(this.soldierKey(sid, kind, 1))
-          .setPosition(MAP_X + px + TILE / 2, py + TILE + 4)
-          .setVisible(ok);
-      }
+      this.sprites.showPreview(soldierKey(sid, kind, 1), MAP_X + px + TILE / 2, py + TILE + 4, ok);
       const shape = w.shapeOfTower({ kind, level: 1, x: h.x, y: h.y });
       if (shape) {
         this.drawShape(g, shape, ok ? 0x6ad86a : 0xe8506a, 0.3);
@@ -1058,7 +898,7 @@ export class GameScene extends Phaser.Scene {
     drawPartyPanel(this.ui, g, {
       world: this.world,
       challenges: this.challenges,
-      soldierKey: (id, kind, lv) => this.soldierKey(id, kind, lv),
+      soldierKey: (id, kind, lv) => soldierKey(id, kind, lv),
       fitScale: (key, box, max) => this.fitScale(key, box, max),
       onPick: (id) => this.toggleMode({ kind: 'soldier', id }),
     });
@@ -1067,7 +907,7 @@ export class GameScene extends Phaser.Scene {
       pointer: this.pointer,
       hover: this.hover,
       cardRects: this.cardRects,
-      enemyKey: (kind, f) => this.enemyKey(kind, f),
+      enemyKey: (kind, f) => enemyKey(kind, f),
       hasTexture: (key) => this.textures.exists(key),
       fitScale: (key, box, max) => this.fitScale(key, box, max),
     });
@@ -1100,7 +940,7 @@ export class GameScene extends Phaser.Scene {
       drawDeckPick(this.ui, this.modalG, {
         world: this.world,
         pick: this.deckPick,
-        soldierKey: (id, kind, lv) => this.soldierKey(id, kind, lv),
+        soldierKey: (id, kind, lv) => soldierKey(id, kind, lv),
         fitScale: (key, box, max) => this.fitScale(key, box, max),
         toggle: (id) => this.toggleDeckPick(id),
         reset: () => (this.deckPick = defaultDeck(this.world.chapter)),
@@ -1124,7 +964,7 @@ export class GameScene extends Phaser.Scene {
       world: this.world,
       activeSoldier: m.kind === 'soldier' ? m.id : null,
       aimingRain: m.kind === 'rain',
-      soldierKey: (id, kind, lv) => this.soldierKey(id, kind, lv),
+      soldierKey: (id, kind, lv) => soldierKey(id, kind, lv),
       fitScale: (key, box, max) => this.fitScale(key, box, max),
       pickSoldier: (id) => this.toggleMode({ kind: 'soldier', id }),
       startRound: () => this.startRound(),
