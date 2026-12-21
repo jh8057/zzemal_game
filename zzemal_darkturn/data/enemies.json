@@ -193,6 +193,25 @@
     ],
     "desc": "비명으로 모두를 할퀸다."
   },
+  "bell_warden": {
+    "name": "장례 종지기",
+    "hp": 55,
+    "atk": 11,
+    "def": 1,
+    "speed": 8,
+    "telegraph_ms": 650,
+    "skills": [
+      "dark_bolt"
+    ],
+    "model": "bell_warden",
+    "color": [
+      0.32,
+      0.3,
+      0.36
+    ],
+    "ward": 0.3,
+    "desc": "종이 울리는 동안 다른 적이 받는 피해 -30%. 먼저 쓰러뜨려라."
+  },
   "risen": {
     "name": "되살아난 시체",
     "hp": 40,

@@ -1,6 +1,7 @@
 extends RefCounted
 ## 스킬 효과 계산(battle_state.resolve가 호출). 피해 배율, 흡혈, 처치 회복(유물), 죽음 폭발, 상태 부여.
-## 피해 배율 순서: 타이밍(빗나감) × 치명타 × 비틀거림 × 처형(유물) × 표식 × 방벽 × 방어 × 유물 피해 감소.
+## 피해 배율 순서: 타이밍(빗나감) × 치명타 × 비틀거림 × 처형(유물) × 표식 × 방벽 × 방어 × 종의 가호(장례 종지기) × 유물 피해 감소.
+## 죽음 폭발(burst)은 고정 피해라 위 배율을 받지 않는다(종의 가호도 무시).
 ## 회피 자세(evade)인 대상은 다음 한 번의 타격을 피한다(kind = dodge).
 ## 결과 항목: {unit, amount, kind, crit}
 
@@ -32,10 +33,13 @@ static func hit(st, actor, target, s: Dictionary, crit: bool, timing_mult: float
 	var guarded: bool = target.statuses.has("guard")
 	if guarded:
 		mult *= maxf(0.0, float(cfg.get("guard_mult", 0.5)) - float(mods.get("guard_bonus", 0)))
+	var ward := ward_mult(st, target)
+	var warded := ward < 1.0
+	mult *= ward
 	if not actor.is_ally:
 		mult *= maxf(0.0, 1.0 - float(mods.get("damage_reduction", 0)))
 	var dmg := Damage.calc(actor.atk, float(s.get("power", 1.0)), st.def_of(target), mult)
-	var out: Array = [{"unit": target, "amount": st.apply_damage(target, dmg, crit), "kind": "damage", "crit": crit, "guard": guarded, "execute": execute}]
+	var out: Array = [{"unit": target, "amount": st.apply_damage(target, dmg, crit), "kind": "damage", "crit": crit, "guard": guarded, "execute": execute, "warded": warded}]
 	if not target.is_alive():
 		out.append_array(burst(st, target))
 	if target.is_alive():
@@ -62,6 +66,18 @@ static func hit(st, actor, target, s: Dictionary, crit: bool, timing_mult: float
 		if reaped > 0:
 			st.unit_healed.emit(actor, reaped)
 	return out
+
+
+## 장례 종지기(ward): 살아 있는 다른 적이 ward를 가졌으면 이 적이 받는 피해 배율(여럿이면 가장 큰 것 하나만, 겹치지 않음).
+## 종지기 자신과 아군에게는 걸리지 않는다. 없으면 1.0. 화면 표시(머리 위·툴팁)도 이 값을 쓴다.
+static func ward_mult(st, target) -> float:
+	if target.is_ally:
+		return 1.0
+	var best := 0.0
+	for e in st.enemies:
+		if e != target and e.is_alive():
+			best = maxf(best, e.ward)
+	return 1.0 - best
 
 
 ## 쓰러진 u가 burst_damage를 가졌으면 burst_radius 안의 살아 있는 유닛(아군·적 모두)에게 고정 피해.

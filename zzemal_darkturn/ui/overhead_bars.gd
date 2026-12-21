@@ -4,9 +4,11 @@ extends Control
 ## locate: Callable(unit) -> Vector2 (머리 위 화면 좌표), state: battle_state(유닛 목록 조회).
 
 const ThemeSetup = preload("res://ui/theme_setup.gd")
+const FX = preload("res://battle/logic/skill_effects.gd")
 
 const STATUS_NAMES := {"taunt": "도발", "blessed": "축복", "staggered": "비틀거림", "marked": "표식", "barrier": "방벽",
 	"guard": "방어", "evade": "회피 자세", "enraged": "광폭"}
+const WARD_NAME := "종의 가호"  # 장례 종지기가 살아 있는 동안 다른 적에게 붙는 표시(skill_effects.ward_mult)
 const EXECUTE_TICK := Color(1, 0.85, 0.45)       # 처형 기준선(금빛)
 const EXECUTE_FILL := Color(1, 0.55, 0.15)       # 처형 범위에 들어온 적 HP(주황)
 
@@ -59,6 +61,8 @@ func _draw() -> void:
 		for key in STATUS_NAMES:
 			if u.statuses.has(key):
 				tag += ("  " if tag != "" else "") + STATUS_NAMES[key]
+		if FX.ward_mult(state, u) < 1.0:
+			tag += ("  " if tag != "" else "") + WARD_NAME
 		if tag != "":
 			var size := 15 if u == _actor else 12
 			var tw := _font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x

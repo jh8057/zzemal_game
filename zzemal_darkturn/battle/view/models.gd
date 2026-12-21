@@ -27,6 +27,7 @@ static func build(model_id: String, color: Color) -> Node3D:
 		"hollow_king": _king(body, color)
 		"mimic": _mimic(body, color)
 		"weeper": _weeper(body, color)
+		"bell_warden": _bell_warden(body, color)
 		_: L.part(body, L.cyl(0.35, 0.35, 1.6), color, Vector3(0, 0.8, 0))
 	return root
 
@@ -167,3 +168,15 @@ static func _weeper(b: Node3D, c: Color) -> void:
 	_eyes(b, 1.68, -0.15, 0.07, Color(0.6, 0.8, 1.0))
 	for s in [-1, 1]:
 		L.part(b, L.box(0.08, 1.1, 0.09), c.darkened(0.1), Vector3(0.33 * s, 0.85, -0.05), Vector3(0, 0, 8 * s))
+
+
+## 장례 종지기: 두건 쓴 굽은 몸, 긴 장대 끝에 매단 구리 종(은은하게 빛남). 다른 적을 지키는 적이라 종을 눈에 띄게 둔다.
+static func _bell_warden(b: Node3D, c: Color) -> void:
+	L.part(b, L.cyl(0.18, 0.45, 1.3, 6), c, Vector3(0, 0.65, 0))
+	L.part(b, L.cyl(0.03, 0.28, 0.6, 6), c.darkened(0.35), Vector3(0, 1.55, -0.05), Vector3(-12, 0, 0))
+	L.part(b, L.ball(0.12, 5, 3), DARK, Vector3(0, 1.45, -0.15))
+	_eyes(b, 1.47, -0.26, 0.05, Color(1.0, 0.75, 0.35))
+	L.part(b, L.box(0.06, 2.1, 0.06), Color(0.3, 0.22, 0.15), Vector3(0.42, 1.05, -0.2), Vector3(0, 0, -6))
+	L.part(b, L.box(0.5, 0.05, 0.05), Color(0.3, 0.22, 0.15), Vector3(0.6, 2.05, -0.2))
+	L.part(b, L.cyl(0.08, 0.2, 0.28, 8), Color(0.72, 0.45, 0.2), Vector3(0.8, 1.85, -0.2), Vector3.ZERO, 0.8, Color(0.5, 0.3, 0.1))
+	L.part(b, L.ball(0.05, 5, 3), Color(0.9, 0.7, 0.35), Vector3(0.8, 1.68, -0.2), Vector3.ZERO, 0.8)

@@ -11,6 +11,7 @@ const Damage = preload("res://battle/logic/damage.gd")
 const BattleState = preload("res://battle/logic/battle_state.gd")
 const EnemyAI = preload("res://battle/logic/enemy_ai.gd")
 const RelicEffects = preload("res://battle/logic/relic_effects.gd")
+const FX = preload("res://battle/logic/skill_effects.gd")
 const MapGenerator = preload("res://map/map_generator.gd")
 const DungeonRun = preload("res://map/dungeon_run.gd")
 const Rewards = preload("res://map/rewards.gd")
@@ -46,6 +47,7 @@ func _init() -> void:
 	test_combo()
 	test_blood_ghoul()
 	test_bloater()
+	test_bell_warden()
 	test_map()
 	test_sight()
 	test_run()
@@ -568,6 +570,32 @@ func test_bloater() -> void:
 	hp_a = a.hp
 	st2.resolve(a, "slash", [c], {}, TimingRing.GOOD)
 	check(a.hp == hp_a, "보통 적은 쓰러져도 터지지 않음")
+
+
+## 장례 종지기(2026-12-22, 임시): 살아 있는 동안 다른 적이 받는 피해 -30%. 자신·아군·폭발에는 안 걸리고, 여럿이어도 겹치지 않는다.
+func test_bell_warden() -> void:
+	var a = _runit("hero", "units", true)
+	var w = _runit("bell_warden", "enemies", false)
+	var g = _runit("ghoul", "enemies", false)
+	check(w.ward > 0.0, "종지기: 가호 수치 읽음")
+	var plain = _runit("ghoul", "enemies", false)
+	var st0 = _rstate([a], [plain])
+	var hp0: int = plain.hp
+	st0.resolve(a, "heavy_strike", [plain], {}, TimingRing.GOOD)
+	var base: int = hp0 - plain.hp
+	var st = _rstate([a], [w, g])
+	check(is_equal_approx(FX.ward_mult(st, g), 1.0 - w.ward), "종지기가 살아 있으면 다른 적에게 가호")
+	check(FX.ward_mult(st, w) == 1.0 and FX.ward_mult(st, a) == 1.0, "가호: 종지기 자신과 아군에게는 없음")
+	var hp_g: int = g.hp
+	var res: Array = st.resolve(a, "heavy_strike", [g], {}, TimingRing.GOOD)
+	var got: int = hp_g - g.hp
+	check(got < base and got == maxi(1, roundi(base * (1.0 - w.ward))), "가호: 받는 피해 감소 (%d → %d)" % [base, got])
+	check(res[0].get("warded", false), "가호: 결과에 표시")
+	var w2 = _runit("bell_warden", "enemies", false)
+	var st2 = _rstate([a], [w, w2, g])
+	check(is_equal_approx(FX.ward_mult(st2, g), 1.0 - w.ward), "가호: 종지기가 둘이어도 겹치지 않음")
+	w.hp = 0
+	check(FX.ward_mult(st, g) == 1.0, "종지기가 쓰러지면 가호가 사라짐")
 
 
 func test_map() -> void:

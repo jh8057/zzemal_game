@@ -3,8 +3,10 @@ extends PanelContainer
 ## locate: Callable(unit) -> Vector2 (머리 위 화면 좌표), state: battle_state.
 
 const ThemeSetup = preload("res://ui/theme_setup.gd")
+const FX = preload("res://battle/logic/skill_effects.gd")
 const STATUS_NAMES := {"taunt": "도발", "blessed": "축복", "staggered": "비틀거림", "marked": "표식", "barrier": "방벽",
 	"guard": "방어", "evade": "회피 자세", "enraged": "광폭"}
+const WARD_NAME := "종의 가호"  # 장례 종지기가 살아 있는 동안 다른 적에게 붙는 표시(skill_effects.ward_mult)
 
 var locate: Callable
 var state
@@ -54,6 +56,8 @@ func _describe(u) -> String:
 	for k in u.statuses:
 		if STATUS_NAMES.has(k):
 			st.append(STATUS_NAMES[k])
+	if FX.ward_mult(state, u) < 1.0:
+		st.append("%s(받는 피해 -%d%%)" % [WARD_NAME, roundi((1.0 - FX.ward_mult(state, u)) * 100)])
 	if not st.is_empty():
 		lines.append("상태: " + ", ".join(st))
 	if u.desc != "":

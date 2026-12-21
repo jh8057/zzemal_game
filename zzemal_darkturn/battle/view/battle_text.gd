@@ -41,6 +41,8 @@ func _on_resolved(actor, _skill_id: String, results: Array) -> void:
 		words.append("%d연타" % int(first["combo"]))
 	if results.any(func(r): return r.get("execute", false)):
 		words.append("처형")
+	if results.any(func(r): return r.get("warded", false)):
+		words.append("종의 가호")
 	if int(first.get("chain", 0)) >= 2:
 		words.append("박자 ×%d" % int(first["chain"]))
 	if not words.is_empty() and actor.is_ally:
