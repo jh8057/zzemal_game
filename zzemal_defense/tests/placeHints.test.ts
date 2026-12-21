@@ -15,7 +15,7 @@ function find(ok: (p: { x: number; y: number }) => boolean) {
 describe('배치 미리보기 힌트', () => {
   it('언덕 칸은 사거리 보너스를 알리고, 닿는 길 칸 수를 센다', () => {
     const w = W(CH1);
-    const hill = { x: 16, y: 4 };
+    const hill = { x: 6, y: 5 };
     expect(w.terrainAt(hill)).toBe('hill');
     const hints = placementHints(w, 'arrow', hill);
     expect(hints[0]).toContain('언덕');

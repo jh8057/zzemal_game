@@ -12,13 +12,16 @@ export interface ParsedMap {
   height: number;
   /** [y][x]. 길 칸은 밑바탕 지형으로 둔다(길 풀밭, 다리 물, 늪길 늪, 얼음길 빙판) */
   terrain: Terrain[][];
+  /** 진지 대표 칸(진지 칸 묶음의 가운데) */
   camp: Point;
-  /** 둥지. 맵 문자열에서 위→아래, 왼→오른 순서 */
+  /** 진지 칸 전부. 넓은 길 끝의 진지는 여러 칸(성벽)이고, 적이 어느 칸에 닿든 진지 피해를 준다 */
+  camps: Point[];
+  /** 둥지. 맞붙은 S 칸 묶음 하나가 둥지 하나다(넓은 길의 입구). 대표 칸은 묶음의 가운데 칸. 맵 문자열에서 위→아래, 왼→오른 순서 */
   nests: Point[];
+  /** 둥지마다 입구 칸 전부(대표 칸 포함). 적은 이 칸들을 번갈아 나와 넓은 길의 여러 줄로 걷는다 */
+  gates: Point[][];
   /** 둥지마다 옛길(흙길)로 진지 옆까지 가는 가장 짧은 길(없으면 빈 배열). 27차부터 적은 이 길에 묶이지 않는다 */
   paths: Point[][];
-  /** 갈림길까지 포함한 모든 길(둥지 번호와 칸 순서). 갈림길이 없으면 paths와 같다 */
-  routes: { nest: number; path: Point[] }[];
   /** 모든 길 칸 */
   pathTiles: Point[];
 }
@@ -55,8 +58,8 @@ export function parseMap(rows: string[]): ParsedMap {
   const terrain: Terrain[][] = [];
   const pathSet = new Set<string>();
   const pathTiles: Point[] = [];
-  const nests: Point[] = [];
-  let camp: Point | null = null;
+  const nestTiles: Point[] = [];
+  const campTiles: Point[] = [];
 
   rows.forEach((row, y) => {
     if (row.length !== width) throw new Error(`맵 ${y}행 길이가 ${row.length}이다 (기대 ${width})`);
@@ -68,29 +71,34 @@ export function parseMap(rows: string[]): ParsedMap {
         pathSet.add(key({ x, y }));
         pathTiles.push({ x, y });
       } else if (ch === 'C') {
-        if (camp) throw new Error('야영지가 둘 이상이다');
-        camp = { x, y };
+        campTiles.push({ x, y });
         line.push('camp');
       } else if (ch === 'S') {
-        nests.push({ x, y });
+        nestTiles.push({ x, y });
         line.push('nest');
       } else throw new Error(`알 수 없는 맵 문자 '${ch}' (${x},${y})`);
     });
     terrain.push(line);
   });
-  if (!camp) throw new Error('야영지가 없다');
-  if (nests.length === 0) throw new Error('둥지가 없다');
-  const campP: Point = camp;
+  if (campTiles.length === 0) throw new Error('야영지가 없다');
+  if (nestTiles.length === 0) throw new Error('둥지가 없다');
+  const campGroups = groups(campTiles);
+  if (campGroups.length > 1) throw new Error('야영지가 둘 이상이다');
+  const camps = campGroups[0];
+  const campP = middle(camps);
+  // 맞붙은 S 칸을 한 둥지(입구)로 묶는다
+  const gates = groups(nestTiles);
+  const nests = gates.map(middle);
   const inMap = (p: Point) => p.x >= 0 && p.y >= 0 && p.x < width && p.y < height;
-  const nearCamp = (p: Point) => Math.abs(p.x - campP.x) + Math.abs(p.y - campP.y) === 1;
+  const nearCamp = (p: Point) => camps.some((c) => Math.abs(p.x - c.x) + Math.abs(p.y - c.y) === 1);
 
-  // 둥지마다 길 칸만 밟아 야영지 옆까지 가는 가장 짧은 길(너비 우선 탐색). blocked 칸은 피한다
-  const shortest = (nest: Point, blocked: Set<string>): Point[] | null => {
+  // 둥지마다 길 칸만 밟아 야영지 옆까지 가는 가장 짧은 길(너비 우선 탐색)
+  const shortest = (nest: Point): Point[] | null => {
     const prev = new Map<string, Point | null>();
     const queue: Point[] = [];
     for (const d of DIRS) {
       const n = { x: nest.x + d.x, y: nest.y + d.y };
-      if (inMap(n) && pathSet.has(key(n)) && !blocked.has(key(n)) && !prev.has(key(n))) {
+      if (inMap(n) && pathSet.has(key(n)) && !prev.has(key(n))) {
         prev.set(key(n), null);
         queue.push(n);
       }
@@ -104,7 +112,7 @@ export function parseMap(rows: string[]): ParsedMap {
       }
       for (const d of DIRS) {
         const n = { x: cur.x + d.x, y: cur.y + d.y };
-        if (inMap(n) && pathSet.has(key(n)) && !blocked.has(key(n)) && !prev.has(key(n))) {
+        if (inMap(n) && pathSet.has(key(n)) && !prev.has(key(n))) {
           prev.set(key(n), cur);
           queue.push(n);
         }
@@ -112,26 +120,38 @@ export function parseMap(rows: string[]): ParsedMap {
     }
     return null;
   };
-  const used = new Set<string>();
-  const routes: { nest: number; path: Point[] }[] = [];
-  const paths = nests.map((nest, ni) => {
-    // 27차 열린 전장: 흙길(옛길)은 그림·지형일 뿐이라 둥지에서 진지까지 이어지지 않아도 된다
-    const main = shortest(nest, new Set());
-    if (!main) return [];
-    // 갈림길: 가장 짧은 길의 칸을 하나씩 막아 보며 다른 길을 찾는다(조금 더 길어도 된다)
-    const mine: Point[][] = [main];
-    const sig = (p: Point[]) => p.map(key).join('|');
-    for (const t of main) {
-      const alt = shortest(nest, new Set([key(t)]));
-      if (alt && alt.length <= main.length + 8 && !mine.some((m) => sig(m) === sig(alt))) mine.push(alt);
-      if (mine.length >= 3) break;
-    }
-    for (const path of mine) {
-      routes.push({ nest: ni, path });
-      path.forEach((p) => used.add(key(p)));
-    }
-    return main;
-  });
+  // 27차 열린 전장: 흙길(옛길)은 그림·지형일 뿐이라 둥지에서 진지까지 이어지지 않아도 된다
+  const paths = nests.map((nest) => shortest(nest) ?? []);
 
-  return { width, height, terrain, camp: campP, nests, paths, routes, pathTiles };
+  return { width, height, terrain, camp: campP, camps, nests, gates, paths, pathTiles };
 }
+
+/** 맞붙은(상하좌우) 칸끼리 묶는다. 묶음은 처음 나온 순서, 묶음 안은 위→아래, 왼→오른 순서 */
+function groups(tiles: Point[]): Point[][] {
+  const out: Point[][] = [];
+  const seen = new Set<string>();
+  const all = new Set(tiles.map(key));
+  for (const s of tiles) {
+    if (seen.has(key(s))) continue;
+    const g: Point[] = [];
+    const stack = [s];
+    seen.add(key(s));
+    while (stack.length) {
+      const cur = stack.pop()!;
+      g.push(cur);
+      for (const d of DIRS) {
+        const n = { x: cur.x + d.x, y: cur.y + d.y };
+        if (all.has(key(n)) && !seen.has(key(n))) {
+          seen.add(key(n));
+          stack.push(n);
+        }
+      }
+    }
+    g.sort((a, b) => a.y - b.y || a.x - b.x);
+    out.push(g);
+  }
+  return out;
+}
+
+/** 묶음의 가운데 칸(짝수면 앞쪽) */
+const middle = (g: Point[]): Point => g[Math.floor((g.length - 1) / 2)];

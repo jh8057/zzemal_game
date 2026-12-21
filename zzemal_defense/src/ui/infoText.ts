@@ -60,7 +60,7 @@ export function towerBlurb(kind: TowerKind): string {
     case 'drum':
       return '쏘지 않는다. 바로 옆 병사의 피해를 올린다(단단한 적을 뚫는다).';
     case 'vine':
-      return '길 위에 선다. 지나는 적을 찌르고 느리게 한다. 땅속에 숨은 적도 찌른다. 날개 달린 적은 못 막는다.';
+      return '길 위에 선다. 지나는 적을 찌르고 느리게 한다. 둘레 한 칸을 지나는 적을 둘까지 붙잡는다. 땅속에 숨은 적도 찌른다. 날개 달린 적은 못 막는다.';
     case 'catapult':
       return '아주 멀리 넓게 친다. 2칸 안은 못 맞힌다. 단단한 적에게 강하다. 날개 달린 적은 못 맞힌다.';
     case 'storm':
@@ -68,7 +68,7 @@ export function towerBlurb(kind: TowerKind): string {
     case 'poison':
       return '사거리 안 적에게 독을 건다. 독은 단단함(방어)을 무시한다. 적이 오래 머무는 곳에 좋다. 날개 달린 적은 못 맞힌다.';
     case 'shield':
-      return '체력이 아주 높아 길을 오래 막는다. 공격은 약하다. 강화하면 받는 피해가 줄고, 영웅은 옆 병사도 지킨다. 날개 달린 적은 못 막는다.';
+      return '체력이 아주 높아 길을 오래 막는다. 둘레 한 칸을 지나는 적을 셋까지 붙잡아 넓은 길을 막는다. 공격은 약하다. 강화하면 받는 피해가 줄고, 영웅은 옆 병사도 지킨다. 날개 달린 적은 못 막는다.';
   }
 }
 
@@ -129,6 +129,8 @@ export function placementHints(w: World, kind: TowerKind, p: Point, soldier = ''
     if (d.kind === 'drum' && Math.hypot(d.x - p.x, d.y - p.y) <= w.towerRange(d)) buff = Math.max(buff, w.stats(d).buff ?? 0);
   if (buff > 0) out.push(`고수 피해 +${Math.round(buff * 100)}%`);
   out.push(`적 길 ${pathTilesInReach(w, kind, p, soldier)}칸에 닿음`);
+  // 넓은 길 저지(2026-12-21): 둘레 한 칸을 지나는 적을 붙잡는 수
+  out.push(`둘레 적 ${w.holdCap({ kind, level: 1 })}명 붙잡음`);
   // 열린 전장(27차): 지금 적이 오는 길 위에 서면 길을 막는다
   if (w.routeTiles().some((q) => q.x === p.x && q.y === p.y)) out.push('길을 막음');
   return out;

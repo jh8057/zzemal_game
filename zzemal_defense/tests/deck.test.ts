@@ -53,8 +53,8 @@ describe('병사와 덱', () => {
   it('병사 특성이 수치에 붙는다(사거리·피해·재사용)', () => {
     const w = new World(CH1, CH1.map, ['rina', 'dodam']);
     w.gold = 1000;
-    w.placeSoldier('rina', { x: 15, y: 5 });
-    w.placeSoldier('dodam', { x: 18, y: 4 }); // 둘 다 풀밭
+    w.placeSoldier('rina', { x: 9, y: 5 });
+    w.placeSoldier('dodam', { x: 17, y: 5 }); // 둘 다 풀밭
     const [rina, dodam] = w.towers;
     expect(w.towerRange(rina) - w.towerRange(dodam)).toBeCloseTo(0.3);
     expect(w.cooldownOf(dodam)).toBeCloseTo(TOWERS.arrow.levels[0].cooldown * 0.88);
