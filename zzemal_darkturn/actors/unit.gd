@@ -25,6 +25,7 @@ var intent: Dictionary = {}    # 적: 다음 차례에 할 행동 {skill, target
 var enrage := false            # 적: HP가 config.enrage.hp_pct 아래로 떨어지면 공격력이 오른다
 var burst_damage: int = 0     # 쓰러질 때 터져 burst_radius 안 모두에게 주는 피해(부푼 시체)
 var burst_radius: float = 0.0
+var ward: float = 0.0          # 살아 있는 동안 다른 적이 받는 피해를 이 비율만큼 줄인다(장례 종지기)
 var desc: String = ""
 
 
@@ -47,6 +48,7 @@ static func from_data(unit_id: String, data: Dictionary, ally: bool, unit_slot: 
 	u.enrage = bool(data.get("enrage", false))
 	u.burst_damage = int(data.get("burst_damage", 0))
 	u.burst_radius = float(data.get("burst_radius", 0))
+	u.ward = float(data.get("ward", 0))
 	u.desc = data.get("desc", "")
 	var c: Array = data.get("color", [0.5, 0.5, 0.5])
 	u.color = Color(c[0], c[1], c[2])
