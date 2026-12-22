@@ -10,36 +10,16 @@ const Damage = preload("res://battle/logic/damage.gd")
 
 ## actor → target 한 번의 타격. 반사·흡혈 결과까지 포함해 배열로 돌려준다. timing_mult = 타이밍 판정 배율.
 static func hit(st, actor, target, s: Dictionary, crit: bool, timing_mult: float = 1.0) -> Array:
-	var cfg: Dictionary = st.config
 	var mods: Dictionary = st.mods
 	if target.statuses.erase("evade"):
 		st.status_changed.emit(target)
 		return [{"unit": target, "amount": 0, "kind": "dodge", "crit": false}]
-	var mult: float = timing_mult * (st.crit_mult() if crit else 1.0)
-	if target.statuses.has("staggered"):
-		mult *= float(cfg.get("stagger_mult", 1.3)) + (float(mods.get("stagger_bonus", 0)) if actor.is_ally else 0.0)
-	# 처형인의 갈고리(execute_bonus): 맞기 전 HP가 execute_hp_ratio 이하인 적에게 아군이 주는 피해 증가
-	var execute: bool = actor.is_ally and float(mods.get("execute_bonus", 0)) > 0 \
-		and target.hp <= target.max_hp * float(cfg.get("execute_hp_ratio", 0.3))
-	if execute:
-		mult *= 1.0 + float(mods["execute_bonus"])
-	var marker = target.statuses.get("marked")
-	if marker != null and marker != actor:
-		mult *= float(cfg.get("mark_mult", 1.3))
+	var parts := damage_parts(st, actor, target, s, crit, timing_mult)
+	var dmg: int = parts["amount"]
+	if parts["marked"]:
 		target.statuses.erase("marked")
 		st.status_changed.emit(target)
-	if target.statuses.has("barrier"):
-		mult *= float(cfg.get("barrier_mult", 0.6))
-	var guarded: bool = target.statuses.has("guard")
-	if guarded:
-		mult *= maxf(0.0, float(cfg.get("guard_mult", 0.5)) - float(mods.get("guard_bonus", 0)))
-	var ward := ward_mult(st, target)
-	var warded := ward < 1.0
-	mult *= ward
-	if not actor.is_ally:
-		mult *= maxf(0.0, 1.0 - float(mods.get("damage_reduction", 0)))
-	var dmg := Damage.calc(actor.atk, float(s.get("power", 1.0)), st.def_of(target), mult)
-	var out: Array = [{"unit": target, "amount": st.apply_damage(target, dmg, crit), "kind": "damage", "crit": crit, "guard": guarded, "execute": execute, "warded": warded}]
+	var out: Array = [{"unit": target, "amount": st.apply_damage(target, dmg, crit), "kind": "damage", "crit": crit, "guard": parts["guard"], "execute": parts["execute"], "warded": parts["warded"]}]
 	if not target.is_alive():
 		out.append_array(burst(st, target))
 	if target.is_alive():
@@ -66,6 +46,47 @@ static func hit(st, actor, target, s: Dictionary, crit: bool, timing_mult: float
 		if reaped > 0:
 			st.unit_healed.emit(actor, reaped)
 	return out
+
+
+## 한 번의 타격이 줄 피해와 걸린 배율. 상태를 바꾸지 않는다(실제 타격 hit과 예상 피해 preview_hit이 함께 쓴다).
+## 반환: {amount, marked, guard, execute, warded}
+static func damage_parts(st, actor, target, s: Dictionary, crit: bool, timing_mult: float = 1.0) -> Dictionary:
+	var cfg: Dictionary = st.config
+	var mods: Dictionary = st.mods
+	var mult: float = timing_mult * (st.crit_mult() if crit else 1.0)
+	if target.statuses.has("staggered"):
+		mult *= float(cfg.get("stagger_mult", 1.3)) + (float(mods.get("stagger_bonus", 0)) if actor.is_ally else 0.0)
+	# 처형인의 갈고리(execute_bonus): 맞기 전 HP가 execute_hp_ratio 이하인 적에게 아군이 주는 피해 증가
+	var execute: bool = actor.is_ally and float(mods.get("execute_bonus", 0)) > 0 \
+		and target.hp <= target.max_hp * float(cfg.get("execute_hp_ratio", 0.3))
+	if execute:
+		mult *= 1.0 + float(mods["execute_bonus"])
+	var marker = target.statuses.get("marked")
+	var marked: bool = marker != null and marker != actor
+	if marked:
+		mult *= float(cfg.get("mark_mult", 1.3))
+	if target.statuses.has("barrier"):
+		mult *= float(cfg.get("barrier_mult", 0.6))
+	var guarded: bool = target.statuses.has("guard")
+	if guarded:
+		mult *= maxf(0.0, float(cfg.get("guard_mult", 0.5)) - float(mods.get("guard_bonus", 0)))
+	var ward := ward_mult(st, target)
+	mult *= ward
+	if not actor.is_ally:
+		mult *= maxf(0.0, 1.0 - float(mods.get("damage_reduction", 0)))
+	var amount := Damage.calc(actor.atk, float(s.get("power", 1.0)), st.def_of(target), mult)
+	return {"amount": amount, "marked": marked, "guard": guarded, "execute": execute, "warded": ward < 1.0}
+
+
+## 적이 지금 이 스킬로 치면 target이 입을 피해 예상(화면 표시용, 상태를 바꾸지 않음).
+## 적 공격에는 치명타·편차가 없어 지금 상태가 그대로면 실제 피해와 같다. 반환: {amount, dodge, lethal}
+static func preview_hit(st, actor, target, s: Dictionary) -> Dictionary:
+	if target.statuses.has("evade"):
+		return {"amount": 0, "dodge": true, "lethal": false}
+	var dmg: int = damage_parts(st, actor, target, s, false)["amount"]
+	if st.will_last_stand(target, dmg):
+		dmg = target.hp - 1
+	return {"amount": dmg, "dodge": false, "lethal": dmg >= target.hp}
 
 
 ## 장례 종지기(ward): 살아 있는 다른 적이 ward를 가졌으면 이 적이 받는 피해 배율(여럿이면 가장 큰 것 하나만, 겹치지 않음).
