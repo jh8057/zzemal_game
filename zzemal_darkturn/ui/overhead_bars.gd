@@ -103,8 +103,7 @@ func _damage_text(e, s: Dictionary) -> String:
 		return ""
 	var nums: Array = []
 	var lethal := false
-	for t in state.targets_for(e, e.intent["skill"], e.intent.get("target")):
-		var hit: Dictionary = FX.preview_hit(state, e, t, s)
+	for hit in FX.preview_hits(state, e, state.targets_for(e, e.intent["skill"], e.intent.get("target")), s):
 		nums.append("회피" if hit["dodge"] else str(hit["amount"]))
 		lethal = lethal or hit["lethal"]
 	if nums.is_empty():

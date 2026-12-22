@@ -611,7 +611,7 @@ func test_preview_hit() -> void:
 			a.statuses.merge(c[1])
 			var hp: int = a.hp
 			var before: Dictionary = a.statuses.duplicate()
-			var p: Dictionary = FX.preview_hit(st, g, a, st.skill(id))
+			var p: Dictionary = FX.preview_hits(st, g, [a], st.skill(id))[0]
 			check(a.hp == hp and a.statuses == before, "예상 피해: 상태를 바꾸지 않음 (%s)" % c[0])
 			st.resolve(g, id, [a])
 			check(int(p["amount"]) == hp - a.hp and int(p["amount"]) > 0, "예상 피해 = 실제 피해 (%s·%s: %d)" % [c[0], id, p["amount"]])
@@ -619,13 +619,21 @@ func test_preview_hit() -> void:
 	var g = _runit("ghoul", "enemies", false)
 	var st = _rstate([a], [g])
 	a.statuses["evade"] = true
-	check(FX.preview_hit(st, g, a, st.skill("claw"))["dodge"] and a.statuses.has("evade"), "예상 피해: 회피 자세는 회피로, 소모하지 않음")
+	check(FX.preview_hits(st, g, [a], st.skill("claw"))[0]["dodge"] and a.statuses.has("evade"), "예상 피해: 회피 자세는 회피로, 소모하지 않음")
 	a.statuses.clear()
 	a.hp = 2
-	check(FX.preview_hit(st, g, a, st.skill("claw"))["lethal"], "예상 피해: 쓰러질 피해면 치명적")
+	check(FX.preview_hits(st, g, [a], st.skill("claw"))[0]["lethal"], "예상 피해: 쓰러질 피해면 치명적")
 	var st2 = _rstate([a], [g], {"last_stand": 1})
-	var held: Dictionary = FX.preview_hit(st2, g, a, st2.skill("claw"))
+	var held: Dictionary = FX.preview_hits(st2, g, [a], st2.skill("claw"))[0]
 	check(not held["lethal"] and int(held["amount"]) == 1 and not st2.last_stand_used, "예상 피해: 불씨가 버티면 치명적이 아님, 불씨를 쓰지 않음")
+	# 전체 공격: 불씨는 파티가 한 번만 쓰므로 첫 대상만 버틴다(실제 결과와 같은지도 본다)
+	var b = _runit("hero", "units", true)
+	b.hp = 2
+	var st3 = _rstate([a, b], [g], {"last_stand": 1})
+	var both: Array = FX.preview_hits(st3, g, [a, b], st3.skill("scream"))
+	check(not both[0]["lethal"] and both[1]["lethal"], "예상 피해: 전체 공격에서 불씨는 한 명만 살림")
+	st3.resolve(g, "scream", [a, b])
+	check(a.hp == 1 and not b.is_alive(), "예상대로 첫 대상만 버팀")
 
 
 func test_map() -> void:

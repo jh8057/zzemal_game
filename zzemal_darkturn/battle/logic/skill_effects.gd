@@ -48,7 +48,7 @@ static func hit(st, actor, target, s: Dictionary, crit: bool, timing_mult: float
 	return out
 
 
-## 한 번의 타격이 줄 피해와 걸린 배율. 상태를 바꾸지 않는다(실제 타격 hit과 예상 피해 preview_hit이 함께 쓴다).
+## 한 번의 타격이 줄 피해와 걸린 배율. 상태를 바꾸지 않는다(실제 타격 hit과 예상 피해 preview_hits가 함께 쓴다).
 ## 반환: {amount, marked, guard, execute, warded}
 static func damage_parts(st, actor, target, s: Dictionary, crit: bool, timing_mult: float = 1.0) -> Dictionary:
 	var cfg: Dictionary = st.config
@@ -78,15 +78,22 @@ static func damage_parts(st, actor, target, s: Dictionary, crit: bool, timing_mu
 	return {"amount": amount, "marked": marked, "guard": guarded, "execute": execute, "warded": ward < 1.0}
 
 
-## 적이 지금 이 스킬로 치면 target이 입을 피해 예상(화면 표시용, 상태를 바꾸지 않음).
-## 적 공격에는 치명타·편차가 없어 지금 상태가 그대로면 실제 피해와 같다. 반환: {amount, dodge, lethal}
-static func preview_hit(st, actor, target, s: Dictionary) -> Dictionary:
-	if target.statuses.has("evade"):
-		return {"amount": 0, "dodge": true, "lethal": false}
-	var dmg: int = damage_parts(st, actor, target, s, false)["amount"]
-	if st.will_last_stand(target, dmg):
-		dmg = target.hp - 1
-	return {"amount": dmg, "dodge": false, "lethal": dmg >= target.hp}
+## 적이 지금 이 스킬로 targets를 차례로 치면 입을 피해 예상(화면 표시용, 상태를 바꾸지 않음).
+## 적 공격에는 치명타·편차가 없어 지금 상태가 그대로면 실제 피해와 같다.
+## 꺼지지 않는 불씨는 파티가 한 번만 쓰므로, 앞 대상이 쓰면 뒤 대상은 버티지 못한다. 반환: [{amount, dodge, lethal}]
+static func preview_hits(st, actor, targets: Array, s: Dictionary) -> Array:
+	var out: Array = []
+	var ember_spent := false
+	for target in targets:
+		if target.statuses.has("evade"):
+			out.append({"amount": 0, "dodge": true, "lethal": false})
+			continue
+		var dmg: int = damage_parts(st, actor, target, s, false)["amount"]
+		if not ember_spent and st.will_last_stand(target, dmg):
+			ember_spent = true
+			dmg = target.hp - 1
+		out.append({"amount": dmg, "dodge": false, "lethal": dmg >= target.hp})
+	return out
 
 
 ## 장례 종지기(ward): 살아 있는 다른 적이 ward를 가졌으면 이 적이 받는 피해 배율(여럿이면 가장 큰 것 하나만, 겹치지 않음).
