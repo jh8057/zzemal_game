@@ -76,7 +76,7 @@ export function towerBlurb(kind: TowerKind): string {
 export function enemyCounterInfo(kind: EnemyKind): string {
   const def = ENEMIES[kind];
   const lines: string[] = [];
-  if (def.flying) lines.push('날개: 궁수·서리술사·번개술사만 맞힌다.');
+  if (def.flying) lines.push(`날개: 궁수·서리술사·번개술사만 맞힌다.${def.boss ? ' 큰길을 따라 날지만 막거나 붙잡을 수 없다.' : ''}`);
   if (def.armor) lines.push(`단단함: 한 방마다 피해 ${def.armor} 감소. 화염술사·투석병·고수로 뚫거나, 방어를 무시하는 독술사를 쓴다.`);
   if (def.burrow) lines.push('땅속: 숨은 동안 덫꾼만 찌른다.');
   if (def.healAura) lines.push('치유: 주변 적을 회복시킨다. 한꺼번에 몰아쳐라.');

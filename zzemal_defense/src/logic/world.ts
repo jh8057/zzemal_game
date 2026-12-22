@@ -30,6 +30,7 @@ import {
   CAMP_HP,
   CHAPTERS,
   ENEMIES,
+  fliesStraight,
   GROUND_ONLY,
   HILL_RANGE_BONUS,
   ICE_FAST,
@@ -403,7 +404,7 @@ export class World {
   /** 적이 야영지까지 남은 거리(타일) */
   distanceLeft(e: Enemy): number {
     const { camp } = this.map;
-    if (ENEMIES[e.kind].flying) return Math.hypot(camp.x + 0.5 - e.x, camp.y + 0.5 - e.y);
+    if (fliesStraight(e.kind)) return Math.hypot(camp.x + 0.5 - e.x, camp.y + 0.5 - e.y);
     // 향하는 칸의 값 + 그 칸까지 남은 거리
     return this.flowAt({ x: e.tx, y: e.ty }, e.track) + Math.hypot(e.tx + 0.5 - e.x, e.ty + 0.5 - e.y);
   }
@@ -1013,7 +1014,8 @@ export class World {
   }
 
   /** 적 걷기(27차 열린 전장): 땅 위 적은 칸에서 칸으로, 진지까지 값이 가장 작은 이웃 칸을 고른다.
-   *  가려는 칸에 병사가 서 있으면 멈춰서 때린다. 날개 달린 적은 모든 것을 넘어 진지로 곧장 난다 */
+   *  가려는 칸에 병사가 서 있으면 멈춰서 때린다. 날개 달린 적은 모든 것을 넘어 진지로 곧장 난다.
+   *  날개 달린 보스는 큰길 위를 따라 날되, 병사에게 막히거나 붙잡히지 않는다 */
   private moveEnemies(dt: number): void {
     const survivors: Enemy[] = [];
     const { camp } = this.map;
@@ -1029,7 +1031,7 @@ export class World {
       const def = ENEMIES[e.kind];
       let step = def.speed * this.speedFactor(e) * dt;
       let leaked = false;
-      if (def.flying) {
+      if (fliesStraight(e.kind)) {
         const dx = camp.x + 0.5 - e.x;
         const dy = camp.y + 0.5 - e.y;
         const d = Math.hypot(dx, dy);
@@ -1042,7 +1044,7 @@ export class World {
       } else {
         e.attacking = 0;
         for (let guard = 0; step > 1e-6 && guard < 8; guard++) {
-          const blocker = e.heldBy ? this.towers.find((t) => t.id === e.heldBy) : this.towerAt({ x: e.tx, y: e.ty });
+          const blocker = def.flying ? undefined : e.heldBy ? this.towers.find((t) => t.id === e.heldBy) : this.towerAt({ x: e.tx, y: e.ty });
           if (blocker) {
             // 길을 막은 병사를 때린다(얼면 못 때린다)
             e.attacking = blocker.id;
@@ -1069,7 +1071,7 @@ export class World {
           }
           const here = { x: e.tx, y: e.ty };
           // 둘레 한 칸 안에 아직 손이 남는 병사가 있으면 붙잡혀 멈춘다(땅속·동굴 안 적은 빠져나간다)
-          const holder = this.burrowed(e) || !this.visibleOnPath(e) ? undefined : this.holderFor(here, holding);
+          const holder = def.flying || this.burrowed(e) || !this.visibleOnPath(e) ? undefined : this.holderFor(here, holding);
           if (holder) {
             e.heldBy = holder.id;
             holding.set(holder.id, (holding.get(holder.id) ?? 0) + 1);

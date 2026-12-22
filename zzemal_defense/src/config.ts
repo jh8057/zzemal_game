@@ -269,6 +269,11 @@ export interface EnemyDef {
   /** 보스 사연 한 줄(나타날 때 알림) */
   lore?: string;
 }
+/** 진지로 곧장 나는 적(날개 달린 일반 적). 날개 달린 보스는 큰길을 따라 난다: 곧장 날면 둥지와 진지가 가까운 U자 맵에서 싸움 없이 지나간다 */
+export function fliesStraight(kind: EnemyKind): boolean {
+  return Boolean(ENEMIES[kind].flying) && !ENEMIES[kind].boss;
+}
+
 /** 지상 공격만 하는 타워(날개 달린 적을 못 맞힌다) */
 /** 한 적을 골라 쏘는 타워의 노림(2026-12-09). T 또는 타워 창에서 바꾼다 */
 export type AimMode = 'first' | 'strong' | 'weak';
@@ -303,7 +308,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   mole: { name: '땅굴 군주', hp: 1800, speed: 0.55, gold: 90, leak: 5, radius: 0.46, boss: true, burrow: { cycle: 4, hidden: 2 }, lore: '갱도 종을 땅속으로 끌고 들어간 그림자들의 우두머리.' },
   bear: { name: '잿빛 큰곰', hp: 6500, speed: 0.38, gold: 0, leak: 10, radius: 0.54, boss: true, armor: 10, lore: '협곡 단풍나무를 지키던 늙은 곰. 고요에 잠을 빼앗겼다.' },
   golem: { name: '수정 거인', hp: 2600, speed: 0.45, gold: 100, leak: 5, radius: 0.5, boss: true, armor: 8, lore: '고요를 머금은 수정이 뭉쳐 깨어난 거인.' },
-  gatekeeper: { name: '별을 가린 문지기', hp: 19000, speed: 0.35, gold: 0, leak: 10, radius: 0.56, boss: true, flying: true, lore: '관측소 문을 지키던 문지기. 날개로 별빛을 가린다.' },
+  gatekeeper: { name: '별을 가린 문지기', hp: 3300, speed: 0.35, gold: 0, leak: 10, radius: 0.56, boss: true, flying: true, lore: '관측소 문을 지키던 문지기. 날개로 별빛을 가린다.' },
   // 6~10챕터 일반 적
   hedgehog: { name: '가시 갑옷 짐승', hp: 100, speed: 0.8, gold: 12, leak: 1, radius: 0.3, boss: false, armor: 4 },
   jelly: { name: '갈라지는 그림자', hp: 120, speed: 0.75, gold: 6, leak: 1, radius: 0.32, boss: false, split: { kind: 'jellet', count: 2 } },
@@ -319,7 +324,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   ghostknight: { name: '빈 갑옷 기사', hp: 4050, speed: 0.5, gold: 110, leak: 5, radius: 0.48, boss: true, burrow: { cycle: 5, hidden: 1.5 }, look: 'blob', color: 0x9fa8c0, lore: '아직도 성을 지킨다고 믿는 기사의 빈 갑옷.' },
   stoneking: { name: '무너진 성의 돌왕', hp: 26000, speed: 0.32, gold: 0, leak: 10, radius: 0.56, boss: true, armor: 10, look: 'giant', lore: '무너진 성의 돌이 모여 왕관을 쓴 그림자.' },
   salamander: { name: '잿불 도롱뇽', hp: 4950, speed: 0.55, gold: 120, leak: 5, radius: 0.48, boss: true, healAura: { radius: 1.5, perSec: 0.01 }, look: 'blob', color: 0xf08a3c, lore: '대장간 불씨를 지키던 도롱뇽. 이제는 재만 뿜는다.' },
-  firebird: { name: '잿빛 불새', hp: 11600, speed: 0.38, gold: 0, leak: 10, radius: 0.56, boss: true, flying: true, look: 'blob', color: 0xd64545, lore: '꺼진 불꽃이 재가 되어 날아오른 새.' },
+  firebird: { name: '잿빛 불새', hp: 2000, speed: 0.38, gold: 0, leak: 10, radius: 0.56, boss: true, flying: true, look: 'blob', color: 0xd64545, lore: '꺼진 불꽃이 재가 되어 날아오른 새.' },
   stormbat: { name: '폭풍 까마귀왕', hp: 5400, speed: 0.8, gold: 130, leak: 5, radius: 0.48, boss: true, flying: true, look: 'bat', lore: '대종탑 처마에 깃든 폭풍 까마귀들의 왕.' },
   cloudguard: { name: '대종을 삼킨 고요', hp: 36000, speed: 0.33, gold: 0, leak: 10, radius: 0.58, boss: true, armor: 6, look: 'gatekeeper', lore: '멈춘 대종 속에 웅크린 잿빛 고요 그 자체.' },
 };

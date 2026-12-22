@@ -130,6 +130,36 @@ describe('병사 둘레 저지', () => {
     expect(bat!.heldBy).toBe(0);
   });
 
+  it('날개 달린 보스는 큰길을 따라 날고 붙잡히지 않는다(일반 날개 적은 곧장 난다)', () => {
+    // U자 큰길: 입구(위 오른쪽)와 진지(아래 오른쪽)가 가깝다
+    const U = ['=========S', '=#########', '=#########', '=========C'];
+    type Spawn = { spawnEnemy: (k: string, n: number, at: { x: number; y: number }) => void };
+    const fly = (kind: string) => {
+      const w = W(U);
+      w.gold = 5000;
+      expect(w.placeTower('shield', { x: 4, y: 0 }).ok).toBe(true);
+      w.towers[0].hp = w.towers[0].maxHp = 1e9;
+      w.startRound();
+      w.enemies = [];
+      (w as unknown as Spawn).spawnEnemy(kind, 0, { x: 9.5, y: 0.5 });
+      const e = w.enemies[0];
+      e.hp = e.maxHp = 1e9;
+      let minX = e.x;
+      for (let i = 0; i < 60 * 120 && w.enemies.includes(e); i++) {
+        w.step(1 / 60);
+        minX = Math.min(minX, e.x);
+        expect(e.heldBy).toBe(0);
+      }
+      return { minX, arrived: !w.enemies.includes(e) };
+    };
+    const boss = fly('gatekeeper');
+    expect(boss.arrived).toBe(true);
+    expect(boss.minX).toBeLessThan(1); // 왼쪽 끝까지 돌아서 온다
+    const bat = fly('bat');
+    expect(bat.arrived).toBe(true);
+    expect(bat.minX).toBeGreaterThan(9);
+  });
+
   it('대각선으로 붙잡은 적도 사거리가 짧은 방패병이 친다', () => {
     const w = W(ROAD);
     w.gold = 5000;
