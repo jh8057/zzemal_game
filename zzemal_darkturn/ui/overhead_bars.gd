@@ -81,7 +81,8 @@ func _execute_ratio() -> float:
 	return float(state.config.get("execute_hp_ratio", 0.3))
 
 
-## 적 의도: "1 할퀴기 → 방랑기사". 숫자 = 지금부터 적이 움직이는 순서(행동 순서 미리보기 기준).
+## 적 의도: "1 할퀴기 → 방랑기사 13". 앞 숫자 = 지금부터 적이 움직이는 순서(행동 순서 미리보기 기준),
+## 뒤 숫자 = 지금 상태 그대로 맞을 때의 예상 피해. 전체 공격은 아군마다 "주변 9·11". 쓰러질 피해면 "치명적".
 func _intent_text(e, order: Array) -> String:
 	var n := order.find(e) + 1
 	var head := ("%d " % n) if n > 0 else ""
@@ -93,7 +94,21 @@ func _intent_text(e, order: Array) -> String:
 		return head + s.get("name", id)
 	var t = e.intent.get("target")
 	var who: String = "주변" if s.has("area") or s.get("aoe", false) else (t.name if t != null else "")
-	return head + s.get("name", id) + ((" → " + who) if who != "" else "")
+	return head + s.get("name", id) + ((" → " + who) if who != "" else "") + _damage_text(e, s)
+
+
+## 의도대로 맞을 아군들의 예상 피해 글자. 피해 스킬이 아니면 "".
+func _damage_text(e, s: Dictionary) -> String:
+	if s.get("effect", "damage") != "damage":
+		return ""
+	var nums: Array = []
+	var lethal := false
+	for hit in FX.preview_hits(state, e, state.targets_for(e, e.intent["skill"], e.intent.get("target")), s):
+		nums.append("회피" if hit["dodge"] else str(hit["amount"]))
+		lethal = lethal or hit["lethal"]
+	if nums.is_empty():
+		return ""
+	return " " + "·".join(nums) + (" 치명적!" if lethal else "")
 
 
 ## 살아 있는 적을 다음 행동이 빠른 순으로.

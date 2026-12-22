@@ -48,6 +48,7 @@ func _init() -> void:
 	test_blood_ghoul()
 	test_bloater()
 	test_bell_warden()
+	test_preview_hit()
 	test_map()
 	test_sight()
 	test_run()
@@ -477,8 +478,8 @@ func _runit(id: String, table: String, ally: bool):
 	return Unit.from_data(id, R[table][id], ally, 1)
 
 
-func _rstate(allies: Array, enemies: Array):
-	return BattleState.new(allies, enemies, R["skills"], R["config"], {})
+func _rstate(allies: Array, enemies: Array, mods: Dictionary = {}):
+	return BattleState.new(allies, enemies, R["skills"], R["config"], mods)
 
 
 ## 실제 데이터의 평타 3연타: 타격마다 배율, 3타째를 맞히면 마무리, 빗나가면 마무리 없음.
@@ -596,6 +597,43 @@ func test_bell_warden() -> void:
 	check(is_equal_approx(FX.ward_mult(st2, g), 1.0 - w.ward), "가호: 종지기가 둘이어도 겹치지 않음")
 	w.hp = 0
 	check(FX.ward_mult(st, g) == 1.0, "종지기가 쓰러지면 가호가 사라짐")
+
+
+## 적 의도의 예상 피해: 실제로 맞은 피해와 같고, 계산만으로는 상태가 바뀌지 않는다.
+func test_preview_hit() -> void:
+	var cases := [["그대로", {}, {}], ["방어", {"guard": true}, {}], ["방벽+비틀거림", {"barrier": true, "staggered": true}, {}],
+		["도발", {"taunt": true}, {}], ["유물 피해 감소", {}, {"damage_reduction": 0.15}], ["그림자 방패", {"guard": true}, {"guard_bonus": 0.25}]]
+	for c in cases:
+		for id in ["claw", "crush"]:
+			var a = _runit("hero", "units", true)
+			var g = _runit("ghoul", "enemies", false)
+			var st = _rstate([a], [g], c[2])
+			a.statuses.merge(c[1])
+			var hp: int = a.hp
+			var before: Dictionary = a.statuses.duplicate()
+			var p: Dictionary = FX.preview_hits(st, g, [a], st.skill(id))[0]
+			check(a.hp == hp and a.statuses == before, "예상 피해: 상태를 바꾸지 않음 (%s)" % c[0])
+			st.resolve(g, id, [a])
+			check(int(p["amount"]) == hp - a.hp and int(p["amount"]) > 0, "예상 피해 = 실제 피해 (%s·%s: %d)" % [c[0], id, p["amount"]])
+	var a = _runit("hero", "units", true)
+	var g = _runit("ghoul", "enemies", false)
+	var st = _rstate([a], [g])
+	a.statuses["evade"] = true
+	check(FX.preview_hits(st, g, [a], st.skill("claw"))[0]["dodge"] and a.statuses.has("evade"), "예상 피해: 회피 자세는 회피로, 소모하지 않음")
+	a.statuses.clear()
+	a.hp = 2
+	check(FX.preview_hits(st, g, [a], st.skill("claw"))[0]["lethal"], "예상 피해: 쓰러질 피해면 치명적")
+	var st2 = _rstate([a], [g], {"last_stand": 1})
+	var held: Dictionary = FX.preview_hits(st2, g, [a], st2.skill("claw"))[0]
+	check(not held["lethal"] and int(held["amount"]) == 1 and not st2.last_stand_used, "예상 피해: 불씨가 버티면 치명적이 아님, 불씨를 쓰지 않음")
+	# 전체 공격: 불씨는 파티가 한 번만 쓰므로 첫 대상만 버틴다(실제 결과와 같은지도 본다)
+	var b = _runit("hero", "units", true)
+	b.hp = 2
+	var st3 = _rstate([a, b], [g], {"last_stand": 1})
+	var both: Array = FX.preview_hits(st3, g, [a, b], st3.skill("scream"))
+	check(not both[0]["lethal"] and both[1]["lethal"], "예상 피해: 전체 공격에서 불씨는 한 명만 살림")
+	st3.resolve(g, "scream", [a, b])
+	check(a.hp == 1 and not b.is_alive(), "예상대로 첫 대상만 버팀")
 
 
 func test_map() -> void:

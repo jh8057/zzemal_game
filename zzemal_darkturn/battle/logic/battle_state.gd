@@ -284,11 +284,15 @@ func apply_damage(target, dmg: int, crit: bool) -> int:
 ## HP가 2 이상일 때만 걸린다(이미 HP 1이면 막지 않음). 버티면 last_stand 상태로 알린다(자기 차례에 해제).
 ## 운 요소 없음: 확률이 아니라 정해진 한 번이라, 위기에서 기대할 수 있는 크기만큼만 버텨 준다.
 func _last_stand(target, dmg: int) -> int:
-	if last_stand_used or not target.is_ally or float(mods.get("last_stand", 0)) <= 0:
-		return dmg
-	if dmg < target.hp or target.hp <= 1:
+	if not will_last_stand(target, dmg):
 		return dmg
 	last_stand_used = true
 	target.statuses["last_stand"] = true
 	status_changed.emit(target)
 	return target.hp - 1
+
+
+## 이 피해를 받으면 꺼지지 않는 불씨가 버텨 주는가(상태를 바꾸지 않음, 예상 피해 표시도 쓴다).
+func will_last_stand(target, dmg: int) -> bool:
+	return not last_stand_used and target.is_ally and float(mods.get("last_stand", 0)) > 0 \
+		and dmg >= target.hp and target.hp > 1
