@@ -44,3 +44,30 @@ static func encounter_key(kind: String, depth: int, normal2_from: int = 3) -> St
 		"mimic":
 			return "mimic"
 	return "normal_1" if depth < normal2_from else "normal_2"
+
+
+## 전투·정예·보스 방마다 만날 적 묶음을 미리 정해 node["group"]에 넣는다(맵에서 미리 보여 주기 위함).
+## 봉지 방식: 묶음 종류별 목록을 섞어 하나씩 꺼내고, 다 쓰면 다시 섞는다(한 출정에 같은 구성만 이어지지 않게).
+static func assign_encounters(nodes: Dictionary, encounters: Dictionary, normal2_from: int, rng: RandomNumberGenerator) -> void:
+	var bags := {}
+	for id in nodes:
+		var n: Dictionary = nodes[id]
+		if not n["type"] in ["battle", "elite", "boss"]:
+			continue
+		var key := encounter_key(n["type"], int(n["depth"]), normal2_from)
+		if bags.get(key, []).is_empty():
+			bags[key] = encounters.get(key, [["ghoul"]]).duplicate()
+		var bag: Array = bags[key]
+		n["group"] = bag.pop_at(rng.randi() % bag.size())
+
+
+## 적 묶음을 "구울 ×2, 해골 궁수"처럼 적는다.
+static func group_text(group: Array, enemy_table: Dictionary) -> String:
+	var counts := {}
+	for e in group:
+		counts[e] = int(counts.get(e, 0)) + 1
+	var parts: Array = []
+	for e in counts:
+		var enemy_name: String = enemy_table.get(e, {}).get("name", e)
+		parts.append(enemy_name if counts[e] == 1 else "%s ×%d" % [enemy_name, counts[e]])
+	return ", ".join(parts)

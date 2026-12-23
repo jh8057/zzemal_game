@@ -689,6 +689,40 @@ func test_run() -> void:
 	var choices := Rewards.roll_relic_choices("elite", ["whetstone"], D["relics"], D["config"]["rewards"], _rng())
 	check(choices.size() == 3 and not "whetstone" in choices, "유물 후보 3개, 보유분 제외")
 	test_relic_pity()
+	test_assign_encounters()
+
+
+## 적 미리 보기: 싸우는 방마다 적 묶음이 정해지고, 봉지를 다 쓰기 전에는 같은 묶음이 다시 나오지 않는다.
+func test_assign_encounters() -> void:
+	var from := int(D["config"]["map"]["normal2_from"])
+	var before: String = JSON.stringify(D["encounters"])
+	var valid := true
+	var even := true
+	for s in 30:
+		var nodes: Dictionary = MapGenerator.generate(D["config"]["map"], _rng(s))["nodes"]
+		Rewards.assign_encounters(nodes, D["encounters"], from, _rng(s))
+		var used := {}
+		for id in nodes:
+			var n: Dictionary = nodes[id]
+			if not n["type"] in ["battle", "elite", "boss"]:
+				valid = valid and not n.has("group")
+				continue
+			var key := Rewards.encounter_key(n["type"], int(n["depth"]), from)
+			valid = valid and n.get("group", []) in D["encounters"][key]
+			if not used.has(key):
+				used[key] = {}
+			var g: String = JSON.stringify(n["group"])
+			used[key][g] = int(used[key].get(g, 0)) + 1
+		for key in used:
+			var total := 0
+			for g in used[key]:
+				total += used[key][g]
+			var limit := ceili(float(total) / D["encounters"][key].size())
+			even = even and used[key].values().max() <= limit
+	check(valid, "싸우는 방에만 제 종류의 적 묶음이 정해짐")
+	check(even, "봉지 방식: 같은 묶음은 다른 묶음을 다 쓴 뒤에만 다시 나옴")
+	check(JSON.stringify(D["encounters"]) == before, "봉지를 꺼내도 원본 표는 그대로")
+	check(Rewards.group_text(["ghoul", "skeleton", "ghoul"], D["enemies"]) == "구울 ×2, 해골 궁수", "적 묶음 글자")
 
 
 ## 유물 연속 실패 보정: 확률 보상에서 relic_pity번 연달아 못 받으면 다음 확률 보상은 확정.

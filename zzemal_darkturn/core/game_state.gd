@@ -82,7 +82,9 @@ func depart() -> void:
 	var max_hps := {}
 	for uid in meta.party:
 		max_hps[uid] = member_max_hp(uid)
-	run = DungeonRun.new(MapGenerator.generate(cfg("map"), rng), meta.party, max_hps, int(cfg("map").get("sight", 1)))
+	var map: Dictionary = MapGenerator.generate(cfg("map"), rng)
+	Rewards.assign_encounters(map["nodes"], DataDB.table("encounters"), int(cfg("map").get("normal2_from", 3)), rng)
+	run = DungeonRun.new(map, meta.party, max_hps, int(cfg("map").get("sight", 1)))
 	goto("map")
 
 
@@ -121,16 +123,20 @@ func build_battle(kind: String) -> Dictionary:
 	for i in run.party.size():
 		var uid: String = run.party[i]
 		allies.append(UnitFactory.build_ally(meta.members[uid], DataDB.table("units"), DataDB.table("items"), mods, i + 1, int(run.hp[uid])))
-	var depth := int(run.node(run.current).get("depth", 0))
+	var room: Dictionary = run.node(run.current)
+	var depth := int(room.get("depth", 0))
 	if kind in ["ambush", "mimic"]:
 		mods["enemy_first"] = 1.0
 	var sc := cfg("scaling")
 	var sd := mini(depth, int(sc.get("max_depth", 99)))
 	mods["enemy_hp_mult"] = 1.0 + float(sc.get("hp_per_row", 0)) * sd
 	mods["enemy_atk_mult"] = 1.0 + float(sc.get("atk_per_row", 0)) * sd + float(sc.get("curse_atk", 0)) * run.curse
-	var key := Rewards.encounter_key(kind, depth, int(cfg("map").get("normal2_from", 3)))
-	var pool: Array = DataDB.table("encounters").get(key, [["ghoul"]])
-	var group: Array = pool[rng.randi() % pool.size()]
+	# 맵에서 미리 보여 준 적과 그대로 싸운다. 미믹·습격·이벤트 전투는 방에 정해 둔 적이 없어 지금 뽑는다.
+	var group: Array = room.get("group", []) if room.get("type", "") == kind else []
+	if group.is_empty():
+		var key := Rewards.encounter_key(kind, depth, int(cfg("map").get("normal2_from", 3)))
+		var pool: Array = DataDB.table("encounters").get(key, [["ghoul"]])
+		group = pool[rng.randi() % pool.size()]
 	var enemies: Array = []
 	for i in group.size():
 		enemies.append(UnitFactory.build_enemy(group[i], DataDB.table("enemies"), i + 1, mods))

@@ -5,6 +5,7 @@ extends Control
 const ThemeSetup = preload("res://ui/theme_setup.gd")
 const Vignette = preload("res://ui/vignette.gd")
 const Icons = preload("res://map/map_icons.gd")
+const Rewards = preload("res://map/rewards.gd")
 
 const ROOM := 26.0           # 방 반 크기(px)
 const HUD_H := 130.0
@@ -211,14 +212,20 @@ func _draw_selection(o: Vector2) -> void:
 	var id: String = _choices[_sel]
 	var t: String = _run.node(id)["type"]
 	var title := "다음 방"
-	var body := "보이지 않는 방 · 등불이 밝으면 더 멀리 보인다"
+	var body := "보이지 않는 방"
+	var foes := ""
 	if id in _run.visited:
 		body = "지나온 방 · 비어 있다"
 	elif _known(id):
 		title = Icons.NAME[t]
 		body = INFO[t]
+		var group: Array = _run.node(id).get("group", [])
+		if t != "boss" and not group.is_empty():
+			foes = "적: " + Rewards.group_text(group, DataDB.table("enemies"))
 	draw_string(_font, o, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ThemeSetup.ACCENT)
 	draw_string(_font, o + Vector2(0, 30), body, HORIZONTAL_ALIGNMENT_LEFT, size.x - o.x - 50, 15, ThemeSetup.TEXT)
+	if foes != "":
+		draw_string(_font, o + Vector2(0, 54), foes, HORIZONTAL_ALIGNMENT_LEFT, size.x - o.x - 50, 15, Icons.COLOR[t].lightened(0.35))
 	draw_string(_font, o + Vector2(0, 84), "방 %d / %d 탐색" % [_run.visited.size(), _run.map["nodes"].size()] if _run.current != "" else "지하묘지로 들어간다", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.6, 0.56, 0.5))
 
 
