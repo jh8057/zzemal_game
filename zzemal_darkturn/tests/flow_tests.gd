@@ -59,10 +59,12 @@ func _run() -> void:
 	check(gs.run == null and meta.clears == 1, "보스 승리 → 정복")
 	check(meta.relics == ["ember_heart"], "정복 시 유물 유지")
 
-	# 일반 승리 → 보상 화면, 유물 선택
+	# 일반 승리 → 보상 화면, 유물 선택. 맵에서 미리 보여 준 적과 그대로 싸운다.
 	gs.depart()
 	gs.choose_node(gs.run.next_choices()[0])
-	gs.build_battle("battle")
+	var scouted: Array = gs.run.node(gs.run.current)["group"]
+	var met: Array = gs.build_battle("battle")["enemies"].map(func(u): return u.id)
+	check(met == scouted, "미리 본 적 = 실제 적 (%s / %s)" % [scouted, met])
 	bus.battle_ended.emit(true)
 	await create_timer(2.0).timeout
 	check(_screens.back() == "reward", "일반 승리 → 보상")
