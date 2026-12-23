@@ -2,6 +2,7 @@
 // GameScene에서 떼어 냈다(아래 막대 bottomBar.ts와 같은 방식). 장면 상태는 EnemyPanelHost로 받는다.
 import type Phaser from 'phaser';
 import { ENEMIES, ROUND_EVENTS, TOP, TOWERS, WIDTH, enemyTraits, roundEvent, soldierById, soldierTitle, type EnemyKind } from '../config';
+import { counterWarnings } from '../logic/counters';
 import type { Point } from '../logic/grid';
 import { buildWave } from '../logic/waves';
 import type { World } from '../logic/world';
@@ -49,6 +50,8 @@ export function drawEnemyPanel(ui: UiKit, g: Phaser.GameObjects.Graphics, h: Ene
     box.setPosition(x0 + 18, y + 22);
     y += boxH + 8;
   }
+  // 지금 세운 병사로 막기 어려운 적은 목록에 붉은 테두리로 표시한다
+  const warnings = counterWarnings(w, r);
   const rows: { kind: EnemyKind; y: number }[] = [];
   for (const [kind, n] of counts) {
     rows.push({ kind, y });
@@ -59,6 +62,7 @@ export function drawEnemyPanel(ui: UiKit, g: Phaser.GameObjects.Graphics, h: Ene
     const ek = h.enemyKey(kind, 0);
     if (h.hasTexture(ek)) ui.icon(x0 + 27, y + 15, ek, { scale: h.fitScale(ek, 30, 1) });
     else ui.icon(x0 + 27, y + 15, 'icon-skull', { scale: 0.85, tint: def.boss ? 0xff8a7a : 0xcfc4ad });
+    if (warnings.some((q) => q.enemies.includes(kind))) g.lineStyle(2, UI.bloodLight, 1).strokeRoundedRect(x0 + 12, y, 30, 30, 6);
     ui.label(x0 + 48, y + 2, def.name, { color: def.boss ? UI.red : UI.bone, wrap: cw - 64 });
     const traits = enemyTraits(def);
     ui.label(x0 + 48, y + 17, [def.boss ? '보스' : `× ${n}`, ...traits].join(' · '), { color: def.boss ? UI.red : traits.length ? UI.goldText : UI.dim });
@@ -82,6 +86,10 @@ export function drawEnemyPanel(ui: UiKit, g: Phaser.GameObjects.Graphics, h: Ene
     title = ENEMIES[kind].name;
     body = enemyCounterInfo(kind);
   } else if (h.hover) body = terrainInfo(w, h.hover);
+  else if (warnings.length) {
+    title = fighting ? '이번 라운드 주의' : '다음 라운드 주의';
+    body = warnings.map((q) => q.text).join('\n');
+  }
   ui.label(x0 + 14, infoY, title, { size: 14, color: UI.goldText });
   ui.label(x0 + 14, infoY + 22, body, { color: UI.dim, wrap: cw - 30 });
 }
