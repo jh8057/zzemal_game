@@ -4,6 +4,7 @@ import type Phaser from 'phaser';
 import { ARROW_RAIN, FROST_BREATH, HEIGHT, MAP_X, NEXT_ROUND, TOWERS, WIDTH, type TowerKind } from '../config';
 import type { World } from '../logic/world';
 import type { UiKit } from './kit';
+import { nextRoundLabel } from './nextRound';
 import { GLASS, MAP_BOTTOM, MAP_W, UI } from './theme';
 
 /** 병사 카드 자리(마우스를 올리면 오른쪽에 설명을 보여 줄 때 쓴다) */
@@ -95,7 +96,7 @@ export function drawBottomBar(ui: UiKit, g: Phaser.GameObjects.Graphics, h: Bott
       const nx = bx - 118;
       const can = w.canCallNext();
       ui.button(g, nx, cy + 4, 110, ch - 8, '', h.startRound, { state: can ? 'danger' : 'off' });
-      ui.label(nx + 55, cy + 24, '다음 라운드', { size: 14, ox: 0.5, oy: 0.5, color: can ? UI.bone : UI.dim });
+      ui.label(nx + 55, cy + 24, nextRoundLabel(w.chapter, w.round), { size: 14, ox: 0.5, oy: 0.5, color: can ? UI.bone : UI.dim });
       ui.label(nx + 55, cy + 50, can ? `미리 +${w.earlyBonus()}G` : `${Math.ceil(w.callOpensIn())}초 뒤 가능`, { ox: 0.5, oy: 0.5, color: can ? '#ffd9c8' : UI.faint });
     }
     // 위 화살비·아래 얼음 숨결 버튼(남은 재사용 시간은 왼쪽에서 차오르는 막대)
