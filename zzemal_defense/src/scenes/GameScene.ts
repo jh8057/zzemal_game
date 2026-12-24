@@ -25,6 +25,7 @@ import {
 import type { Point } from '../logic/grid';
 import { Sfx } from '../audio/sfx';
 import { codexMove } from '../ui/codexNav';
+import { acceptKeyDown } from '../ui/keyInput';
 import { placementHints } from '../ui/infoText';
 import { drawBanner, drawBossBars, drawToasts, type Banner, type Toast, type Tone } from '../ui/mapOverlays';
 import { drawEffects, type Effect } from '../ui/effects';
@@ -433,6 +434,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private onKey(e: KeyboardEvent): void {
+    if (!acceptKeyDown(e)) return;
     const w = this.world;
     if (e.code === 'KeyM' || (e.code === 'KeyR' && e.shiftKey)) {
       this.menuOpen = !this.menuOpen;
