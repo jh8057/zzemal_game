@@ -55,6 +55,16 @@ static func from_data(unit_id: String, data: Dictionary, ally: bool, unit_slot: 
 	return u
 
 
+## 값이 같은 새 유닛(모의 계산용). 상태·쿨다운 같은 묶음도 따로 복사해 원본에 영향을 주지 않는다.
+func copy():
+	var u = get_script().new()
+	for p in get_property_list():
+		if p["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var v = get(p["name"])
+			u.set(p["name"], v.duplicate() if v is Dictionary or v is Array else v)
+	return u
+
+
 func is_alive() -> bool:
 	return hp > 0
 

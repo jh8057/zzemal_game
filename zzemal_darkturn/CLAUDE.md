@@ -79,6 +79,7 @@
 - 매복(`battle/logic/ambush.gd`, `config.ambush`): 일반 30%·정예 45%·보스 100%·습격전 50%. 정해진 차례 수(3~6) 또는 적이 하나 남았을 때(2차례 이후). 연출 `battle/view/ambush_fx.gd`: 불 꺼짐·배경음 끊김·땅울림·심장 소리·붉은 맥동·땅 갈라짐·아군 움찔 → 느리게 기어 나와 포효(모델 1.15배) → 전장이 원래보다 어둡게 남음.
 - 맵 의외성(`config.surprise`): 보물 상자 30% 미믹, 모닥불 25% 습격(둘 다 적이 먼저 움직임). 이벤트 risk 효과(확률·결과를 선택지에 표시).
 - 적 미리 보기(2026-12-24, AI 제안·임시): 전투·정예 방의 적 묶음은 출정할 때 봉지 방식으로 정해 두고(`rewards.assign_encounters`), 맵에서 옆 방을 고르면 적 이름을 보여 준다. 미믹·습격·이벤트 전투·매복은 미리 알리지 않는다.
+- 행동 예상 피해(2026-12-25, AI 제안·임시): 아군 차례에 피해 스킬 칸마다 고른 적이 입을 피해를 `좋음 36 · 완벽 54`로, 쓰러뜨릴 수 있으면 `처치`로 적는다. 복사한 전투에서 실제 규칙을 돌려 구한다(`battle/logic/attack_preview.gd`).
 - 난이도 수치: 층 강화 HP +8%·공격 +5%/열(최대 3열), 3인 전투는 3열부터, 보스 = 텅 빈 왕 단독(HP 260) + 매복, 소환체 = 되살아난 시체(HP 40). 확인용 `tests/sim_balance.gd`.
 - 유물 10종 효과 교체(타이밍 판정 구간, 고리 속도, 빗나감 보정, 방어 강화, 방어 후 축복, 비틀거림 피해, 선제, 매복 적 비틀거림, 처치 시 재행동). `data/relics.json`.
 - 어둠: 전투장 조명·채도↓, 붉은 안개, 핏자국·뼈·해골·쇠사슬 소품(`fx/grim_props.gd`), 비네트 강화.
@@ -150,7 +151,7 @@ res://
                  input_setup.gd(InputMap 액션 등록) — 모두 autoload
   battle/
     battle_flow.gd  턴 진행 제어(대상 고르기·행동·타이밍 고리·매복 → logic 호출 → EventBus 알림). 화면 노드 참조 금지
-    logic/       timeline, battle_state(고정 자리·대상·상태), skill_effects(피해 배율·상태), combo, timing_ring, ambush, damage, enemy_ai, relic_effects
+    logic/       timeline, battle_state(고정 자리·대상·상태), skill_effects(피해 배율·상태), combo, timing_ring, attack_preview(행동 예상 피해), ambush, damage, enemy_ai, relic_effects
     view/        battle_scene, unit_view, target_view(대상 고리·예고 원판), ambush_fx(매복 연출), attack_fx(투사체·궤적), battle_text(글자 연출), models
   map/           map_generator·dungeon_run·rewards(로직), map_screen·reward_screen·event_screen(화면)
   hub/           meta_state·save_system(로직), hub_screen·hub_panels·skill_panel(화면)

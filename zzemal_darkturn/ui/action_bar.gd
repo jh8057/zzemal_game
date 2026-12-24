@@ -1,11 +1,16 @@
 extends PanelContainer
 ## 아래쪽 행동 막대: 행동 유닛 이름 + 고른 대상 + 행동 칸([Space] 평타 [Q] [E] [Tab] 방어). 아군 차례에만 보인다.
+## 피해 스킬 칸에는 고른 적이 입을 예상 피해(좋음·완벽 판정)와 처치 여부를 적는다(attack_preview).
 ## 칸을 마우스로 눌러도 그 행동을 한다. flow: battle_flow.
 
 const ThemeSetup = preload("res://ui/theme_setup.gd")
 const KeyHelp = preload("res://ui/key_help.gd")
+const AttackPreview = preload("res://battle/logic/attack_preview.gd")
+const TimingRing = preload("res://battle/logic/timing_ring.gd")
 
 const SLOT_KEYS := ["confirm", "skill_1", "skill_2"]
+const DAMAGE := Color(0.95, 0.85, 0.7)
+const KILL := Color(1, 0.55, 0.15)   # 쓰러뜨릴 수 있음(처형 눈금과 같은 주황)
 
 var flow
 var _name := ThemeSetup.label("", 17, ThemeSetup.ACCENT)
@@ -75,8 +80,26 @@ func _slot(action: String, skill_id: String, reason: String) -> PanelContainer:
 			ThemeSetup.label(_sub_text(s) if ok else reason, 11, Color(1, 1, 1, 0.45) if ok else Color(0.9, 0.45, 0.35, 0.8))]:
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(l)
+	if ok:
+		var dmg := _damage_label(skill_id)
+		if dmg != null:
+			col.add_child(dmg)
 	p.tooltip_text = String(s.get("desc", ""))
 	return p
+
+
+## "좋음 34 · 완벽 61". 쓰러뜨릴 수 있으면 숫자 대신 "처치", 좋음으로도 쓰러지면 "처치 가능". 피해 스킬이 아니면 null.
+func _damage_label(skill_id: String) -> Label:
+	var good := AttackPreview.run(flow.state, flow.actor, skill_id, flow.focus, TimingRing.GOOD)
+	if good.is_empty():
+		return null
+	var best := AttackPreview.run(flow.state, flow.actor, skill_id, flow.focus, TimingRing.PERFECT)
+	var text := "처치 가능"
+	if not good["kill"]:
+		text = "좋음 %d · 완벽 %s" % [good["amount"], "처치" if best["kill"] else str(best["amount"])]
+	var l := ThemeSetup.label(text, 13, KILL if best["kill"] else DAMAGE)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
 
 
 func _sub_text(s: Dictionary) -> String:
