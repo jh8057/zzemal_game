@@ -756,6 +756,24 @@ describe('노림(2026-12-09)', () => {
 });
 
 describe('화살비(액티브 기술, 2026-12-10)', () => {
+  it('겨누기만 해도 여러 대상을 알 수 있고 실제 피해 대상과 일치한다', () => {
+    const w = W(CH1, ['C==========S']);
+    w.startRound();
+    w.step(0.05);
+    const base = { ...w.enemies[0], x: 3.5, y: 0.5, hp: 500 };
+    const near = { ...base, id: 2, x: 4.5 };
+    const far = { ...base, id: 3, x: 5.5 };
+    const hidden = { ...base, id: 0, kind: 'digger' as const };
+    w.enemies = [base, near, far, hidden];
+    const at = { x: 3.5, y: 0.5 };
+    expect(w.rainTargets({ x: 9, y: 0.5 })).toEqual([]);
+    expect(w.rainTargets(at)).toEqual([base, near]);
+    expect(w.rainCooldownLeft()).toBe(0);
+    expect(w.enemies.map((e) => e.hp)).toEqual([500, 500, 500, 500]);
+    expect(w.castRain(at).ok).toBe(true);
+    expect(w.enemies.filter((e) => e.hp < 500)).toEqual([base, near]);
+  });
+
   it('전투 중에만 쓸 수 있다', () => {
     const w = W(CH1);
     expect(w.castRain({ x: 10, y: 5 }).ok).toBe(false);

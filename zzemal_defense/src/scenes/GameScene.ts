@@ -820,17 +820,6 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    // 화살비 겨누기: 마우스 자리에 맞을 범위를 그린다
-    if (this.mode.kind === 'rain' && this.hover) {
-      const cx = this.pointer.x - MAP_X;
-      const cy = this.pointer.y;
-      const r = ARROW_RAIN.radius * TILE;
-      g.fillStyle(0xffd54a, 0.18).fillCircle(cx, cy, r);
-      g.lineStyle(2, 0xffd54a, 0.9).strokeCircle(cx, cy, r);
-      for (const e of w.enemies)
-        if (w.targetable(e) && Math.hypot(e.x * TILE - cx, TOP + e.y * TILE - cy) <= r) g.lineStyle(2, 0xff7a8a, 0.9).strokeCircle(e.x * TILE, TOP + e.y * TILE, 10);
-    }
-
     // 배치 미리보기(마우스가 맵을 벗어나거나 배치 모드가 끝나면 숨긴다)
     if (!this.hover || this.mode.kind !== 'soldier') this.sprites.hidePreview();
     if (this.hover && this.mode.kind === 'soldier') {
@@ -924,6 +913,7 @@ export class GameScene extends Phaser.Scene {
       cycleAim: () => this.cycleAimSelected(),
     });
     this.drawPlaceHint(g);
+    if (this.mode.kind === 'rain' && this.hover && !this.menuOpen) this.drawRainHint(g);
     this.toasts = drawToasts(this.ui, g, this.toasts, dt);
     // 타워를 고르거나 지으려 하면 띠를 걷는다(창과 겹치지 않게)
     this.banner = drawBanner(this.ui, g, this.banner, dt, this.world.round > 0 || this.selectedTower !== null || this.mode.kind !== 'none');
@@ -973,6 +963,21 @@ export class GameScene extends Phaser.Scene {
       toggleRain: () => this.toggleRain(),
       castBreath: () => this.castBreath(),
     });
+  }
+
+  private drawRainHint(g: Phaser.GameObjects.Graphics): void {
+    const { x, y } = this.pointer;
+    const r = ARROW_RAIN.radius * TILE;
+    const targets = this.world.rainTargets({ x: (x - MAP_X) / TILE, y: (y - TOP) / TILE });
+    this.entG.fillStyle(0xffd54a, 0.18).fillCircle(x - MAP_X, y, r);
+    this.entG.lineStyle(2, 0xffd54a, 0.9).strokeCircle(x - MAP_X, y, r);
+    for (const e of targets) this.entG.lineStyle(2, 0xff7a8a, 0.9).strokeCircle(e.x * TILE, TOP + e.y * TILE, 10);
+
+    const cx = Math.min(Math.max(x, MAP_X + 70), RIGHT_X - 70);
+    const ty = y - r - 26 < TOP + 4 ? y + r + 8 : y - r - 26;
+    const text = targets.length ? `명중 예상 ${targets.length}마리` : '대상 없음';
+    const t = this.label(cx, ty, text, { ox: 0.5, color: targets.length ? UI.goldText : UI.bone, depth: 5 });
+    g.fillStyle(UI.frameDark, 0.92).fillRoundedRect(cx - t.width / 2 - 6, ty - 3, t.width + 12, t.height + 6, 6);
   }
 
   /** 배치 미리보기 위 한 줄: 이 자리 보너스(지형·샘·북)와 닿는 길 칸 수 */
