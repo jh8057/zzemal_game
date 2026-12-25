@@ -805,6 +805,11 @@ export class World {
     return Math.round(ARROW_RAIN.damage * this.roundScale());
   }
 
+  /** 조준 표시와 실제 시전이 같은 범위·은신 판정을 사용한다. */
+  rainTargets(at: Point): Enemy[] {
+    return this.enemies.filter((e) => this.targetable(e) && Math.hypot(e.x - at.x, e.y - at.y) <= ARROW_RAIN.radius);
+  }
+
   /** 맵 좌표(타일 단위 실수) 둘레에 화살비를 내린다. 동굴 안·땅속 적은 못 맞힌다 */
   castRain(at: { x: number; y: number }): Result {
     if (this.phase !== 'wave') return fail('화살비는 전투 중에만 쓸 수 있어요');
@@ -812,7 +817,7 @@ export class World {
     if (left > 0) return fail(`화살비는 ${Math.ceil(left)}초 뒤에 다시 쓸 수 있어요`);
     if (!this.inBounds({ x: Math.floor(at.x), y: Math.floor(at.y) })) return fail('맵 밖이에요');
     const damage = this.rainDamage();
-    for (const e of this.enemies) if (this.targetable(e) && Math.hypot(e.x - at.x, e.y - at.y) <= ARROW_RAIN.radius) this.hit(e, damage);
+    for (const e of this.rainTargets(at)) this.hit(e, damage);
     this.rainReadyAt = this.time + ARROW_RAIN.cooldown;
     this.events.push({ type: 'rain', x: at.x, y: at.y, radius: ARROW_RAIN.radius });
     this.collectDead();
