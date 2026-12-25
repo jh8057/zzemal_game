@@ -12,6 +12,7 @@ const BattleState = preload("res://battle/logic/battle_state.gd")
 const EnemyAI = preload("res://battle/logic/enemy_ai.gd")
 const RelicEffects = preload("res://battle/logic/relic_effects.gd")
 const FX = preload("res://battle/logic/skill_effects.gd")
+const AttackPreview = preload("res://battle/logic/attack_preview.gd")
 const MapGenerator = preload("res://map/map_generator.gd")
 const DungeonRun = preload("res://map/dungeon_run.gd")
 const Rewards = preload("res://map/rewards.gd")
@@ -49,6 +50,7 @@ func _init() -> void:
 	test_bloater()
 	test_bell_warden()
 	test_preview_hit()
+	test_attack_preview()
 	test_map()
 	test_sight()
 	test_run()
@@ -634,6 +636,59 @@ func test_preview_hit() -> void:
 	check(not both[0]["lethal"] and both[1]["lethal"], "예상 피해: 전체 공격에서 불씨는 한 명만 살림")
 	st3.resolve(g, "scream", [a, b])
 	check(a.hp == 1 and not b.is_alive(), "예상대로 첫 대상만 버팀")
+
+
+## 아군 행동의 예상 피해: 실제로 그 판정으로 끝까지 친 결과와 같고, 계산만으로는 상태가 바뀌지 않는다.
+func test_attack_preview() -> void:
+	var cases := [["그대로", "hero", {}, {}, 1.0], ["비틀거림", "hero", {"staggered": true}, {}, 1.0], ["표식", "hero", {"marked": "other"}, {}, 1.0],
+		["자기 표식", "archer", {"marked": "self"}, {}, 1.0], ["방패병", "shieldbearer", {}, {"stagger_bonus": 0.3}, 1.0],
+		["처형", "archer", {}, {"execute_bonus": 0.4}, 0.45], ["박자", "hero", {}, {"perfect_chain": 0.1}, 1.0], ["축복", "archer", {}, {}, 1.0]]
+	for c in cases:
+		for id in R["units"][c[1]]["skills"] + ["heavy_strike", "volley"]:
+			for timing in [TimingRing.GOOD, TimingRing.PERFECT]:
+				var a = _runit(c[1], "units", true)
+				var b = _runit("archer", "units", true)
+				var g = _runit("bone_knight", "enemies", false)
+				var near = _runit("bloater", "enemies", false)
+				var st = _rstate([a, b], [near, g], c[3])
+				g.hp = roundi(g.max_hp * float(c[4]))
+				near.hp = 1   # 전체 공격이면 터져서 옆의 g도 다친다
+				g.statuses.merge(c[2])
+				if g.statuses.has("marked"):
+					g.statuses["marked"] = a if c[2]["marked"] == "self" else b
+				if c[0] == "축복":
+					a.statuses["blessed"] = true
+				var before := [g.hp, near.hp, a.hp, g.atk, g.statuses.duplicate(), a.statuses.duplicate(), a.cooldowns.duplicate(), st.combo, st.perfect_chain, a.next_time]
+				var p: Dictionary = AttackPreview.run(st, a, id, g, timing)
+				var label := "%s·%s·%s" % [c[0], id, timing]
+				check(before == [g.hp, near.hp, a.hp, g.atk, g.statuses, a.statuses, a.cooldowns, st.combo, st.perfect_chain, a.next_time], "행동 예상: 상태를 바꾸지 않음 (%s)" % label)
+				if p.is_empty():
+					check(st.skill(id).get("target") != "enemy", "행동 예상: 피해 스킬만 (%s)" % label)
+					continue
+				var hp: int = g.hp
+				_strike(st, a, id, g, timing)
+				check(int(p["amount"]) == hp - g.hp and int(p["amount"]) > 0 and p["kill"] == not g.is_alive(), "행동 예상 = 실제 (%s: %d / %d)" % [label, p["amount"], hp - g.hp])
+	var hero = _runit("hero", "units", true)
+	var weak = _runit("ghoul", "enemies", false)
+	var st2 = _rstate([hero], [weak])
+	weak.hp = 5
+	check(AttackPreview.run(st2, hero, "slash", weak, TimingRing.GOOD) == {"unit": weak, "amount": 5, "kill": true}, "행동 예상: 쓰러뜨리면 처치, 피해는 남은 HP까지")
+	check(AttackPreview.run(st2, hero, "guard", weak, TimingRing.GOOD).is_empty(), "행동 예상: 방어는 피해 없음")
+	weak.hp = 0
+	check(AttackPreview.run(st2, hero, "slash", weak, TimingRing.GOOD).is_empty(), "행동 예상: 대상이 없으면 비어 있음")
+
+
+## battle_flow._perform처럼 한 행동을 끝까지 친다(모든 타격 같은 판정, 대상이 쓰러지면 멈춤).
+func _strike(st, a, id: String, target, timing: String) -> void:
+	for i in maxi(1, st.skill(id).get("combo", []).size()):
+		if not target.is_alive():
+			return
+		var targets: Array = st.targets_for(a, id, target)
+		var crits := {}
+		if timing == TimingRing.PERFECT:
+			for t in targets:
+				crits[t] = true
+		st.resolve(a, id, targets, crits, timing)
 
 
 func test_map() -> void:
