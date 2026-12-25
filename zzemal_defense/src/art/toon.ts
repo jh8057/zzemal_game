@@ -1,4 +1,4 @@
-// 그림 텍스처 모음. 병사는 등불지기(inkHero.ts, 27차), 전령은 잉크 고딕(inkSoldier.ts), 적은 그림자 군단(shadowArmy.ts), 여기는 아이콘과 텍스처 목록.
+// 그림 텍스처 모음. 병사는 등불지기(inkHero.ts, 28차), 전령은 잉크 고딕(inkSoldier.ts), 적은 그림자 군단(shadowArmy.ts), 여기는 아이콘과 텍스처 목록.
 // 외부 에셋 없이 Canvas2D 벡터로 그린다(2026-12-13 그림 방향 8차: 치비 카툰 → 잉크 고딕).
 // 화면 한 칸(48px)의 두 배 해상도(96px)로 그리고 장면에서 0.5배로 줄여 또렷하게 보인다.
 import { ENEMY_FRAMES, drawShadowEnemy } from './shadowArmy';
@@ -108,7 +108,7 @@ function soft(pts: [number, number][], r = 6): Path2D {
 
 // ---------- 병사 ----------
 
-/** 병사 그림: 등불지기 영웅(컨셉 방향 27차, inkHero.ts) */
+/** 병사 그림: 등불지기 영웅(컨셉 방향 28차, inkHero.ts) */
 export function drawSoldier(sd: Soldier, lv: number): HTMLCanvasElement {
   return drawHeroSoldier(sd, lv);
 }
@@ -207,7 +207,12 @@ export const TOON_ICONS: [string, () => HTMLCanvasElement][] = [
 export function buildToonSprites(): [string, HTMLCanvasElement][] {
   const out: [string, HTMLCanvasElement][] = [];
   const P = TOON_PREFIX;
-  for (const sd of SOLDIERS) for (const lv of [1, 2, 3, 4]) out.push([`${P}-s-${sd.id}-${lv}`, drawSoldier(sd, lv)]);
+  for (const sd of SOLDIERS) {
+    for (const lv of [1, 2, 3, 4]) {
+      const key = `${P}-s-${sd.id}-${lv}`;
+      out.push([key, drawSoldier(sd, lv)], [`${key}-blink`, drawHeroSoldier(sd, lv, true)]);
+    }
+  }
   const classes = [...new Set(SOLDIERS.map((s) => s.cls))];
   for (const cls of classes) {
     const first = SOLDIERS.find((s) => s.cls === cls)!;

@@ -1,7 +1,6 @@
-// 병사 그림: 등불지기(2026-12-13 컨셉 방향 27차, 사용자 선택 "2 등불지기").
-// 어둠을 밝히는 자들. 검은 외투에 등불 빛이 몸을 감싼다(빛이 꺼진 그림자 군단과 정반대).
-// 잉크 고딕(8차) 위에 영웅 비율: 7등신, 넓은 어깨, 벌린 다리, 휘날리는 망토, 가슴의 등불 문장.
+// 등불수호자: 28차 두건과 금빛 눈. 기존 장비와 망토는 짧아진 몸에 맞추어 그린다.
 // 원본 좌표는 140×200(땅 y=192)이고, 112×136 캔버스에 줄여 그린다(발 y≈120).
+import { drawLanternFace } from './lanternFace';
 import type { Soldier, TowerKind } from '../config';
 
 type Ctx = CanvasRenderingContext2D;
@@ -126,12 +125,10 @@ interface Look {
   leg: string;
   cape: string;
   capeIn: string;
-  hood: string;
   /** 앞판·목도리: 병사마다 다른 색 */
   sash: string;
   trim: string;
   metal: string;
-  skin: string;
   glove: string;
   boot: string;
   wood: string;
@@ -157,16 +154,14 @@ function lookOf(sd: Soldier, lv: number): Look {
   const own = fade(sd.look.cloth, 0.25);
   return {
     // 검은 외투에 병사 색을 아주 조금 섞는다(나란히 서도 구분되게)
-    coat: mix('#2e2a2a', own, 0.18),
-    sleeve: mix('#2a2626', own, 0.14),
+    coat: mix('#2e2a2a', own, 0.48),
+    sleeve: mix('#2a2626', own, 0.43),
     leg: '#24201e',
-    cape: lv >= 3 ? mix('#1e1a1a', '#5a2a1a', 0.35) : '#1e1a1a',
+    cape: dark(own, lv >= 3 ? 0.25 : 0.42),
     capeIn: lv >= 3 ? '#6a4a1e' : dark(own, 0.45),
-    hood: mix('#2a2626', own, 0.12),
     sash: own,
     trim: lv >= 3 ? '#f0cc70' : '#e0b860',
     metal: '#5a5650',
-    skin: '#c9a882',
     glove: '#3a2a1e',
     boot: '#2a1e16',
     wood: '#6a4a2c',
@@ -212,59 +207,6 @@ function handLantern(ctx: Ctx, x: number, y: number, C: Look): void {
   ctx.fill();
 }
 
-type Head = 'hood' | 'tallHood' | 'wide' | 'helm' | 'antler' | 'beak';
-
-function head(ctx: Ctx, C: Look, kind: Head): void {
-  ink(ctx, poly([[65, 60], [75, 60], [76, 72], [64, 72]]), dark(C.skin, 0.2), 1.6, false);
-  ink(ctx, ell(70, 52, 8, 10), C.skin);
-  // 그늘진 눈매와 굳은 입
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.6;
-  for (const s of [-1, 1]) {
-    ctx.beginPath();
-    ctx.moveTo(70 + s * 1.5, 50);
-    ctx.lineTo(70 + s * 5.5, 48.5);
-    ctx.stroke();
-  }
-  ctx.beginPath();
-  ctx.moveTo(67, 58);
-  ctx.lineTo(73, 58);
-  ctx.stroke();
-  if (kind === 'beak') {
-    // 역병 약사: 부리 가면
-    ink(ctx, smooth([[64, 52], [42, 62], [66, 60]], 0.3), '#d8cfb8', 2);
-    ink(ctx, ell(66, 50, 3, 3), '#30382a', 1.4, false);
-    ink(ctx, ell(74, 50, 3, 3), '#30382a', 1.4, false);
-  }
-  if (kind === 'wide' || kind === 'beak') {
-    ink(ctx, ell(70, 42, 25, 5.5), C.hood);
-    ink(ctx, poly([[60, 42], [61, 26], [79, 26], [80, 42]]), C.hood);
-    ink(ctx, poly([[60, 35], [80, 35], [80, 39], [60, 39]]), C.trim, 1.4, false);
-    return;
-  }
-  if (kind === 'helm') {
-    // 철모 + 등불 깃털
-    ink(ctx, new Path2D('M60,54 C58,34 82,34 80,54 L77,54 C77,44 63,44 63,54 Z'), C.metal);
-    ink(ctx, poly([[69, 38], [71, 38], [71, 56], [69, 56]]), C.trim, 1.2, false);
-    stroke(ctx, [[70, 38], [72, 26], [80, 18], [88, 20]], C.sash, 5);
-    return;
-  }
-  const tall = kind === 'tallHood' ? 12 : 0;
-  if (kind === 'antler') for (const s of [-1, 1]) stroke(ctx, [[70 + s * 7, 40], [70 + s * 14, 28], [70 + s * 22, 22], [70 + s * 16, 25], [70 + s * 19, 15]], C.wood, 2.6);
-  ink(ctx, smooth([[56, 68], [57, 46], [64, 36 - tall], [76, 36 - tall], [83, 46], [84, 68], [78, 64], [78, 50], [62, 50], [62, 64]], 0.4), C.hood);
-  ctx.fillStyle = 'rgba(0,0,0,0.42)';
-  ctx.fill(ell(70, 49, 8, 4));
-  // 두건 가장자리 금실
-  ctx.strokeStyle = C.trim;
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(62, 64);
-  ctx.lineTo(62, 50);
-  ctx.quadraticCurveTo(70, 46, 78, 50);
-  ctx.lineTo(78, 64);
-  ctx.stroke();
-}
-
 /** 망토: 어깨에서 오른쪽 뒤로 휘날린다(1단계는 짧게) */
 function cape(ctx: Ctx, C: Look): void {
   const long = C.lv >= 2;
@@ -278,7 +220,7 @@ function cape(ctx: Ctx, C: Look): void {
   ink(ctx, new Path2D(inner), C.capeIn, 1.6, false);
 }
 
-function body(ctx: Ctx, C: Look, robe: boolean): void {
+function body(ctx: Ctx, C: Look, robe: boolean, shield = false): void {
   if (robe) {
     // 바닥까지 내려오는 긴 외투(마법사·약사)
     ink(ctx, poly([[50, 110], [90, 110], [104, 190], [36, 190]]), C.coat);
@@ -302,7 +244,7 @@ function body(ctx: Ctx, C: Look, robe: boolean): void {
   ink(ctx, poly([[44, 72], [96, 72], [85, 118], [55, 118]]), C.coat);
   // 앞판(병사 색) + 등불 문장
   ink(ctx, poly([[60, 80], [80, 80], [82, robe ? 112 : 150], [70, robe ? 118 : 158], [58, robe ? 112 : 150]]), C.sash);
-  lantern(ctx, 70, 98, C);
+  if (!shield) lantern(ctx, 70, 132, C);
   // 허리띠
   ink(ctx, poly([[54, 114], [86, 114], [86, 121], [54, 121]]), '#3a2a1e', 1.8, false);
   ink(ctx, poly([[66, 113], [74, 113], [74, 122], [66, 122]]), C.trim, 1.4, false);
@@ -346,7 +288,6 @@ function pose(ctx: Ctx, cls: TowerKind, C: Look): void {
       ink(ctx, poly([[84, 66], [98, 60], [108, 100], [94, 106]]), '#3a2a1e');
       for (const [x, y] of [[88, 60], [94, 56], [100, 58]] as Pt[]) stroke(ctx, [[x, y + 8], [x - 1, y - 8]], '#e8dcc0', 1.6);
       body(ctx, C, false);
-      head(ctx, C, 'hood');
       const bow = new Path2D('M22,34 C2,64 2,108 22,140 L18,140 C-2,108 -2,64 18,34 Z');
       ink(ctx, bow, C.wood, 2.2);
       stroke(ctx, [[20, 36], [58, 74], [20, 138]], '#e8dcc0', 0.8);
@@ -362,7 +303,6 @@ function pose(ctx: Ctx, cls: TowerKind, C: Look): void {
     case 'oven': {
       // 등불 마법사: 등불 달린 지팡이를 세우고, 한 손으로 빛을 들어 올린다
       body(ctx, C, true);
-      head(ctx, C, cls === 'oven' ? 'wide' : cls === 'frost' ? 'tallHood' : 'hood');
       stroke(ctx, [[108, 30], [104, 192]], C.wood, 4.4);
       handLantern(ctx, 108, 14, C);
       arm(ctx, SH_R, [104, 94], [106, 100], C);
@@ -396,7 +336,6 @@ function pose(ctx: Ctx, cls: TowerKind, C: Look): void {
     case 'drum': {
       // 북잡이: 등불 깃발을 높이 들고, 허리에 전쟁 북
       body(ctx, C, false);
-      head(ctx, C, 'helm');
       stroke(ctx, [[108, 8], [100, 192]], C.wood, 3.6);
       ink(ctx, new Path2D('M108,10 C94,8 72,16 56,10 L60,26 L52,42 C72,46 92,38 106,42 Z'), C.sash, 2.2);
       lantern(ctx, 82, 26, C, 0.8);
@@ -410,7 +349,6 @@ function pose(ctx: Ctx, cls: TowerKind, C: Look): void {
     case 'vine': {
       // 가시 사냥꾼: 뿔 두건, 가시 덩굴 채찍을 휘두른다
       body(ctx, C, false);
-      head(ctx, C, 'antler');
       arm(ctx, SH_R, [104, 96], [108, 112], C);
       arm(ctx, SH_L, [30, 90], [20, 104], C);
       const v = new Path2D('M20,104 C4,96 10,64 2,54 C-4,46 0,34 10,32');
@@ -427,7 +365,6 @@ function pose(ctx: Ctx, cls: TowerKind, C: Look): void {
     case 'catapult': {
       // 투석병: 바위를 머리 위로 들어 올린다
       body(ctx, C, false);
-      head(ctx, C, 'helm');
       arm(ctx, SH_L, [38, 58], [52, 38], C);
       arm(ctx, SH_R, [102, 58], [88, 38], C);
       ink(ctx, smooth([[46, 32], [54, 14], [76, 8], [96, 18], [98, 34], [80, 42], [58, 42]], 0.5), '#6e685e');
@@ -443,7 +380,6 @@ function pose(ctx: Ctx, cls: TowerKind, C: Look): void {
     case 'poison': {
       // 역병 약사: 부리 가면, 긴 외투, 초록빛 약병을 들어 올린다
       body(ctx, C, true);
-      head(ctx, C, 'beak');
       arm(ctx, SH_R, [104, 96], [100, 110], C);
       handLantern(ctx, 100, 106, C);
       arm(ctx, SH_L, [30, 70], [22, 52], C);
@@ -454,8 +390,7 @@ function pose(ctx: Ctx, cls: TowerKind, C: Look): void {
     }
     case 'shield': {
       // 방패병: 큰 방패를 앞(왼쪽)에 세우고 짧은 창을 든다. 허리 등불은 방패에 가리지 않게 오른쪽
-      body(ctx, C, false);
-      head(ctx, C, 'helm');
+      body(ctx, C, false, true);
       stroke(ctx, [[110, 34], [104, 176]], C.wood, 3.6);
       ink(ctx, poly([[106, 34], [110, 16], [114, 34]]), C.metal, 1.6, false);
       arm(ctx, SH_R, [106, 96], [106, 104], C);
@@ -474,7 +409,7 @@ function pose(ctx: Ctx, cls: TowerKind, C: Look): void {
 }
 
 /** 병사 한 명(단계 lv 1~4), 112×136 */
-export function drawHeroSoldier(sd: Soldier, lv: number): HTMLCanvasElement {
+export function drawHeroSoldier(sd: Soldier, lv: number, blink = false): HTMLCanvasElement {
   const cv = document.createElement('canvas');
   cv.width = W;
   cv.height = H;
@@ -492,9 +427,15 @@ export function drawHeroSoldier(sd: Soldier, lv: number): HTMLCanvasElement {
   ctx.scale(S, S);
   // 뒤 광휘: 등불 빛이 몸을 감싼다(영웅이면 크게)
   glow(ctx, 70, 104, lv >= 4 ? 120 : 90, lv >= 4 ? 'rgba(255,200,90,0.95)' : 'rgba(255,210,120,0.75)', lv >= 4 ? 0.8 : 0.4);
+  ctx.save();
+  // 발은 같은 위치에 두고 망토와 장비의 높이를 새 얼굴에 맞춘다.
+  ctx.translate(0, 48);
+  ctx.scale(1, 0.75);
   cape(ctx, C);
   pose(ctx, sd.cls, C);
   rank(ctx, C);
+  ctx.restore();
+  drawLanternFace(ctx, sd, lv, blink);
   if (lv >= 4) crown(ctx);
   ctx.restore();
   // 2·3단계 계급장(오른쪽 위)

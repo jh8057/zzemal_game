@@ -702,7 +702,7 @@ export class GameScene extends Phaser.Scene {
     const w = this.world;
     g.clear();
     const t = this.time.now / 1000;
-    this.sprites.sync(w, this.speed);
+    this.sprites.sync(w, this.speed, this.paused || this.menuOpen ? 0 : realDt);
     this.shadowG.clear();
 
     for (const tw of w.towers) {

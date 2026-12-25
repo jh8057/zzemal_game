@@ -11,6 +11,10 @@ import { ENEMY_FRAMES } from '../art/shadowArmy';
 /** 그림을 화면에서 줄이는 배율(한 칸 96px 그림 → 48px) */
 export const PX_SCALE = 0.5;
 
+function isBlinking(time: number, id: number): boolean {
+  return (time + id * 1.37) % 4.3 < 0.16;
+}
+
 /** 화면에서 깡충 뛰는 덩어리 적 */
 const BLOB_KINDS = new Set<EnemyKind>(['jelly', 'jellet', 'jellyking']);
 
@@ -32,6 +36,7 @@ export function enemyKey(kind: EnemyKind, frame: number): string {
 type EnemySprite = { img: Phaser.GameObjects.Image; lastX: number; flip: boolean; lastHp: number; flashUntil: number; born: number };
 
 export class UnitSprites {
+  private idleTime = 0;
   private mapImage: Phaser.GameObjects.Image | null = null;
   private towers = new Map<number, Phaser.GameObjects.Image>();
   private enemies = new Map<number, EnemySprite>();
@@ -71,7 +76,8 @@ export class UnitSprites {
   }
 
   /** 타워·적 그림을 규칙 상태에 맞춘다. speed = 게임 배속(걸음 그림 속도) */
-  sync(w: World, speed: number): void {
+  sync(w: World, speed: number, idleDt: number): void {
+    this.idleTime += idleDt;
     this.syncTowers(w);
     this.syncEnemies(w, speed);
   }
@@ -87,7 +93,9 @@ export class UnitSprites {
         s = this.scene.add.image(bx, by, soldierKey(tw.soldier, tw.kind, 1)).setOrigin(0.5, 1).setScale(PX_SCALE);
         this.towers.set(tw.id, s);
       }
-      const key = soldierKey(tw.soldier, tw.kind, tw.level);
+      const base = soldierKey(tw.soldier, tw.kind, tw.level);
+      // 개별 병사의 눈 깜빡임을 엇갈리게 하고 일시정지 중에는 동작도 멈춘다.
+      const key = tw.soldier && isBlinking(this.idleTime, tw.id) ? `${base}-blink` : base;
       if (s.texture.key !== key && this.scene.textures.exists(key)) s.setTexture(key);
       s.setPosition(bx, by + 4).setDepth(1 + tw.y * 0.01);
     }
