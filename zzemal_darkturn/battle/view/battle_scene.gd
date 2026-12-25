@@ -107,7 +107,7 @@ func _build_hud(state) -> void:
 	top.offset_top = 12
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(top)
-	var title: String = {"battle": "", "elite": "정예", "boss": "보스 · 텅 빈 왕", "mimic": "미믹!", "ambush": "습격!"}.get(_kind, "")
+	var title: String = {"battle": "", "elite": "정예", "boss": "보스 · " + String(GameState.boss_data()["name"]), "mimic": "미믹!", "ambush": "습격!"}.get(_kind, "")
 	if title != "":
 		var t := ThemeSetup.label(title, 18, Color(0.95, 0.4, 0.3))
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

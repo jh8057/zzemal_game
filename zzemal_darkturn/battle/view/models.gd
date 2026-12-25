@@ -25,6 +25,7 @@ static func build(model_id: String, color: Color) -> Node3D:
 		"cultist": _cultist(body, color)
 		"wraith": _wraith(body, color)
 		"hollow_king": _king(body, color)
+		"weeping_queen": _queen(body, color)
 		"mimic": _mimic(body, color)
 		"weeper": _weeper(body, color)
 		"bell_warden": _bell_warden(body, color)
@@ -142,6 +143,25 @@ static func _king(b: Node3D, c: Color) -> void:
 		L.part(b, L.prism(0.08, 0.2, 0.04), Color(0.75, 0.6, 0.2), Vector3(cos(a) * 0.18, 2.55, sin(a) * 0.18), Vector3(0, -rad_to_deg(a) + 90, 0), 0.9)
 	L.part(b, L.box(0.14, 2.0, 0.05), STEEL.darkened(0.3), Vector3(0.65, 1.2, -0.25), Vector3(-5, 0, -5), 0.7)
 	L.part(b, L.box(0.5, 0.06, 0.08), Color(0.75, 0.6, 0.2), Vector3(0.65, 0.55, -0.25), Vector3.ZERO, 0.9)
+
+
+## 통곡의 왕비: 바닥까지 끌리는 상복, 얼굴을 덮은 검은 베일과 긴 머리, 은빛 관, 푸르게 빛나는 눈물.
+static func _queen(b: Node3D, c: Color) -> void:
+	var silver := Color(0.7, 0.72, 0.8)
+	var tear := Color(0.45, 0.75, 1.0)
+	L.part(b, L.cyl(0.2, 0.72, 1.35, 8), c.darkened(0.35), Vector3(0, 0.68, 0))
+	L.part(b, L.cyl(0.24, 0.2, 0.5, 7), c, Vector3(0, 1.5, 0))
+	L.part(b, L.ball(0.19, 6, 4), c.lightened(0.35), Vector3(0, 1.93, 0))
+	L.part(b, L.box(0.36, 1.1, 0.08), DARK, Vector3(0, 1.5, 0.2), Vector3(8, 0, 0))
+	L.part(b, L.cyl(0.05, 0.25, 0.34, 7), DARK, Vector3(0, 2.05, 0.04))
+	_eyes(b, 1.95, -0.18, 0.075, tear)
+	L.part(b, L.torus(0.17, 0.21, 10), silver, Vector3(0, 2.14, 0), Vector3.ZERO, 0.9)
+	for i in 5:
+		L.part(b, L.prism(0.05, 0.26 if i == 2 else 0.17, 0.03), silver, Vector3(-0.16 + i * 0.08, 2.27, -0.13), Vector3.ZERO, 0.9)
+	for s in [-1, 1]:
+		L.part(b, L.box(0.03, 0.24, 0.02), tear, Vector3(0.075 * s, 1.81, -0.19), Vector3.ZERO, 0.0, tear)
+		L.part(b, L.box(0.11, 0.75, 0.12), c.darkened(0.15), Vector3(0.28 * s, 1.5, -0.25), Vector3(-65, 0, 0))
+		L.part(b, L.prism(0.12, 0.24, 0.05), BONE, Vector3(0.28 * s, 1.69, -0.66), Vector3(-65, 0, 0))
 
 
 ## 미믹: 이빨 달린 보물 상자. 벌어진 뚜껑 안에서 붉은 눈과 혀가 보인다.

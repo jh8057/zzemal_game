@@ -53,6 +53,7 @@ func _run() -> void:
 	meta.hire("archer", "테스트", 0)
 	meta.relics = ["ember_heart"]
 	gs.depart()
+	check(gs.boss_data()["name"] == "텅 빈 왕", "첫 정복 전 보스 = 텅 빈 왕")
 	gs.build_battle("boss")
 	bus.battle_ended.emit(true)
 	await create_timer(2.0).timeout
@@ -62,6 +63,7 @@ func _run() -> void:
 	# 일반 승리 → 보상 화면, 유물 선택. 맵에서 미리 보여 준 적과 그대로 싸운다.
 	gs.depart()
 	gs.choose_node(gs.run.next_choices()[0])
+	check(gs.boss_data()["name"] == "통곡의 왕비", "한 번 정복한 뒤 보스 = 통곡의 왕비")
 	var scouted: Array = gs.run.node(gs.run.current)["group"]
 	var met: Array = gs.build_battle("battle")["enemies"].map(func(u): return u.id)
 	check(met == scouted, "미리 본 적 = 실제 적 (%s / %s)" % [scouted, met])
