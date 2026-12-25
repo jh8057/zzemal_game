@@ -5,10 +5,19 @@ const KEY = 'zzemal-defense:progress:v1';
 
 export type Progress = Record<number, number>;
 
+/** 별 2개·3개에 필요한 남은 체력 비율(깨기만 하면 1개) */
+const STAR_RATIO = [0.4, 0.8];
+
 /** 남은 야영지 체력으로 별점을 매긴다: 80% 이상 3개, 40% 이상 2개, 그 밖은 1개 */
 export function starsFor(campHp: number, maxHp = CAMP_HP): number {
-  const r = campHp / maxHp;
-  return r >= 0.8 ? 3 : r >= 0.4 ? 2 : 1;
+  return 1 + STAR_RATIO.filter((r) => campHp / maxHp >= r).length;
+}
+
+/** 별을 하나 더 받기까지 모자란 체력. 이미 3개면 null */
+export function nextStar(campHp: number, maxHp = CAMP_HP): { stars: number; missing: number } | null {
+  const stars = starsFor(campHp, maxHp);
+  if (stars > STAR_RATIO.length) return null;
+  return { stars: stars + 1, missing: Math.ceil(STAR_RATIO[stars - 1] * maxHp) - campHp };
 }
 
 export function loadProgress(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): Progress {
