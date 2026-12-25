@@ -24,6 +24,7 @@ import {
 } from '../config';
 import type { Point } from '../logic/grid';
 import { Sfx } from '../audio/sfx';
+import { filters, enemyList, type Filter } from '../ui/codexPlan';
 import { codexMove } from '../ui/codexNav';
 import { acceptKeyDown } from '../ui/keyInput';
 import { placementHints } from '../ui/infoText';
@@ -110,7 +111,8 @@ export class GameScene extends Phaser.Scene {
   private intro: HeraldIntro | null = null;
   // 도감
   private codex: 'enemy' | 'tower' | null = null;
-  private codexSel = 0;
+  private codexSel = { enemy: 0, tower: 0 };
+  private codexFilter: Filter = '전체';
 
   private entG!: Phaser.GameObjects.Graphics;
   private shadowG!: Phaser.GameObjects.Graphics;
@@ -233,7 +235,8 @@ export class GameScene extends Phaser.Scene {
   debugCodex(kind: 'enemy' | 'tower', sel = 0): void {
     this.menuOpen = true;
     this.codex = kind;
-    this.codexSel = sel;
+    this.codexSel[kind] = sel;
+    this.codexFilter = '전체';
   }
 
   /** 자동 검증용: 메뉴를 열고 닫는다 */
@@ -259,6 +262,8 @@ export class GameScene extends Phaser.Scene {
     this.floaters.forEach((f) => f.text.destroy());
     this.floaters = [];
     this.codex = null;
+    this.codexSel = { enemy: 0, tower: 0 };
+    this.codexFilter = '전체';
     this.sprites.reset(this.world);
     const ch = this.world.chapter;
     // 챕터 시작 띠: 1챕터는 전제부터
@@ -450,6 +455,19 @@ export class GameScene extends Phaser.Scene {
       } else this.menuOpen = true;
       return;
     }
+    if (this.menuOpen && this.codex) {
+      if (e.code === 'Tab') {
+        e.preventDefault();
+        this.openCodex(this.codex === 'enemy' ? 'tower' : 'enemy');
+      } else if (this.codex === 'enemy' && e.code === 'KeyF') {
+        this.filterCodex(filters[(filters.indexOf(this.codexFilter) + 1) % filters.length]);
+      } else if (e.code.startsWith('Arrow') || e.code === 'Home' || e.code === 'End') {
+        e.preventDefault();
+        const count = this.codex === 'enemy' ? enemyList(w.chapter, this.codexFilter).length : undefined;
+        this.codexSel[this.codex] = codexMove(this.codex, this.codexSel[this.codex], e.code, count);
+      }
+      return;
+    }
     if (this.deckPick) {
       if (e.code === 'Space' || e.code === 'Enter') {
         e.preventDefault();
@@ -457,12 +475,7 @@ export class GameScene extends Phaser.Scene {
       }
       return;
     }
-    if (this.menuOpen) {
-      if (this.codex && (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
-        this.codexSel = codexMove(this.codex, this.codexSel, e.code);
-      }
-      return;
-    }
+    if (this.menuOpen) return;
     if (e.code === 'Space') {
       e.preventDefault();
       if (this.intro) this.endIntro();
@@ -1006,9 +1019,17 @@ export class GameScene extends Phaser.Scene {
     if (this.codex)
       return drawCodex(this.ui, g, {
         tab: this.codex,
-        sel: this.codexSel,
-        setSel: (i) => (this.codexSel = i),
-        open: (tab) => this.openCodex(tab),
+        sel: this.codexSel[this.codex],
+        chapter: this.world.chapter,
+        deck: this.deckPick ?? this.world.deck,
+        gold: this.world.gold,
+        hp: this.world.campHp,
+        filter: this.codexFilter,
+        setFilter: (filter) => this.filterCodex(filter),
+        setSel: (i) => {
+          if (this.codex) this.codexSel[this.codex] = i;
+        },
+        open: (tab, index) => this.openCodex(tab, index),
         close: () => (this.codex = null),
         now: this.time.now,
         style: this.prefix,
@@ -1026,9 +1047,17 @@ export class GameScene extends Phaser.Scene {
 
   // ---------- 도감 ----------
 
-  private openCodex(kind: 'enemy' | 'tower'): void {
+  private filterCodex(filter: Filter): void {
+    const chapter = this.world.chapter;
+    const selected = enemyList(chapter, this.codexFilter)[this.codexSel.enemy];
+    this.codexFilter = filter;
+    const index = enemyList(chapter, filter).findIndex((e) => e.kind === selected?.kind);
+    this.codexSel.enemy = Math.max(0, index);
+  }
+
+  private openCodex(kind: 'enemy' | 'tower', index?: number): void {
     this.codex = kind;
-    this.codexSel = 0;
+    if (index !== undefined) this.codexSel[kind] = index;
   }
 
   /** 그림을 box 안에 맞추는 배율 */
