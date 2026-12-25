@@ -168,6 +168,14 @@
     "target": "enemy",
     "drain": 0.6
   },
+  "soul_kiss": {
+    "name": "영혼의 입맞춤",
+    "power": 1.2,
+    "range": 5.0,
+    "cooldown": 0,
+    "target": "enemy",
+    "drain": 1.0
+  },
   "bone_arrow": {
     "name": "뼈 화살",
     "power": 0.9,
