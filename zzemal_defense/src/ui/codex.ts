@@ -5,7 +5,8 @@ import type Phaser from 'phaser';
 import { CHAPTERS, CLASS_NAME, ENEMIES, HEIGHT, HERO_LEVEL, MAX_LEVEL, TOWERS, WIDTH, enemyTraits, rosterFor, towerLevel, towerOrigin } from '../config';
 import { ENEMY_FRAMES } from '../art/shadowArmy';
 import { CODEX_COLS, codexTowerOrder } from './codexNav';
-import { codexEnemyOrder, enemyCounterInfo, levelLine, towerBlurb } from './infoText';
+import { airUnits, breach, budget, enemyList, filters, schedule, unitStatus, type Filter } from './codexPlan';
+import { enemyCounterInfo, levelLine, towerBlurb } from './infoText';
 import type { UiKit } from './kit';
 import { GLASS, UI } from './theme';
 
@@ -15,8 +16,13 @@ export interface CodexHost {
   /** 고른 칸 번호(목록보다 크면 마지막 칸으로 맞춘다) */
   sel: number;
   setSel: (i: number) => void;
-  /** 탭 바꾸기(고른 칸은 처음으로) */
-  open: (tab: 'enemy' | 'tower') => void;
+  chapter: typeof CHAPTERS[number];
+  deck: string[];
+  hp: number;
+  gold: number;
+  filter: Filter;
+  setFilter: (filter: Filter) => void;
+  open: (tab: 'enemy' | 'tower', index?: number) => void;
   /** 도감을 닫고 메뉴로 */
   close: () => void;
   /** 장면 시간(ms). 고른 몬스터가 움직이는 그림에 쓴다 */
@@ -46,15 +52,22 @@ export function drawCodex(ui: UiKit, g: Phaser.GameObjects.Graphics, h: CodexHos
   ui.button(g, px + 378, py + 18, 120, 30, '병사', () => h.open('tower'), { state: enemyTab ? 'normal' : 'on', depth: 11 });
   ui.button(g, px + pw - 150, py + 18, 120, 30, '메뉴로 (Esc)', () => h.close(), { depth: 11 });
   g.fillStyle(UI.bronze, 1).fillRect(px + 20, py + 60, pw - 40, 1);
+  ui.label(px + 520, py + 28, 'Tab 탭 전환   ·   Home / End 처음과 끝', { color: UI.dim, depth: 11 });
   const frame = Math.floor(h.now / 110) % ENEMY_FRAMES;
   const style = h.style;
 
   if (enemyTab) {
-    const list = codexEnemyOrder();
+    const list = enemyList(h.chapter, h.filter);
+    filters.forEach((filter, i) => {
+      const name = filter === '이 챕터' ? `${h.chapter.id}챕터` : filter;
+      ui.button(g, px + 30 + 72 * i, py + 76, 66, 30, name, () => h.setFilter(filter), {
+        state: filter === h.filter ? 'on' : 'normal', depth: 11,
+      });
+    });
     const selIdx = clampSel(h, list.length);
     const cell = 66;
     const gx = px + 30;
-    const gy = py + 76;
+    const gy = py + 116;
     list.forEach((e, i) => {
       const cols = CODEX_COLS.enemy;
       const cx = gx + (i % cols) * (cell + 6);
@@ -70,7 +83,7 @@ export function drawCodex(ui: UiKit, g: Phaser.GameObjects.Graphics, h: CodexHos
       ui.label(cx + 5, cy + 3, `${e.chapters[0]}`, { color: def.boss ? '#8a1f1f' : '#5a4e70', depth: 11 });
       ui.hit(cx, cy, cell, cell, () => h.setSel(i));
     });
-    ui.label(gx, py + ph - 34, '칸을 누르거나 방향키로 고른다. 왼쪽 위 숫자는 처음 나오는 챕터.', { color: UI.faint, depth: 11 });
+    ui.label(gx, py + ph - 34, 'F 필터 전환   ·   방향키 선택   ·   칸 숫자는 첫 등장 챕터', { color: UI.faint, depth: 11 });
 
     // 오른쪽: 자세히
     const sel = list[selIdx];
@@ -96,9 +109,20 @@ export function drawCodex(ui: UiKit, g: Phaser.GameObjects.Graphics, h: CodexHos
     g.fillStyle(UI.bronze, 1).fillRect(dx, dy + 190, pw - (dx - px) - 30, 1);
     ui.label(dx, dy + 206, '상대하는 법', { size: 14, color: UI.goldText, depth: 11 });
     ui.label(dx, dy + 232, enemyCounterInfo(sel.kind), { color: UI.bone, depth: 11, wrap: pw - (dx - px) - 40 });
+    ui.label(dx, dy + 290, `${h.chapter.id}챕터 출현 일정`, { size: 14, color: UI.goldText, depth: 11 });
+    ui.label(dx, dy + 315, schedule(h.chapter, sel.kind), { wrap: 574, color: UI.bone, depth: 11 });
+    ui.label(dx, dy + 361, breach(h.hp, sel.kind), { color: h.hp <= def.leak ? UI.red : UI.goldText, depth: 11 });
+    if (def.flying) {
+      ui.label(dx, dy + 391, '대공 병과 보기', { color: UI.dim, depth: 11 });
+      const order = codexTowerOrder();
+      airUnits(h.chapter, h.deck).forEach((kind, i) => {
+        ui.button(g, dx + 96 + i * 80, dy + 382, 76, 30, CLASS_NAME[kind],
+          () => h.open('tower', order.indexOf(kind)), { depth: 11 });
+      });
+    }
     if (def.lore) {
-      ui.label(dx, dy + 320, '사연', { size: 14, color: UI.goldText, depth: 11 });
-      ui.label(dx, dy + 346, def.lore, { color: UI.dim, depth: 11, wrap: pw - (dx - px) - 40 });
+      ui.label(dx, dy + 431, '사연', { size: 14, color: UI.goldText, depth: 11 });
+      ui.label(dx, dy + 457, def.lore, { color: UI.dim, depth: 11, wrap: pw - (dx - px) - 40 });
     }
     return;
   }
@@ -133,6 +157,8 @@ export function drawCodex(ui: UiKit, g: Phaser.GameObjects.Graphics, h: CodexHos
   const members = rosterFor(CHAPTERS[CHAPTERS.length - 1]).filter((x) => x.cls === kind);
   ui.label(dx, dy + 32, `${origin.chapter}챕터부터 · 병사 ${members.map((m) => `${m.name}(${m.trait}: ${m.traitDesc})`).join(', ')}`, { color: UI.dim, depth: 11, wrap: pw - (dx - px) - 40 });
   ui.label(dx, dy + 56, towerBlurb(kind), { color: UI.bone, depth: 11, wrap: pw - (dx - px) - 40 });
+  ui.label(dx, dy + 88, `${h.chapter.id}챕터  ·  ${unitStatus(h.chapter, h.deck, kind)}`, { color: UI.goldText, depth: 11 });
+  const prices = budget(kind, h.gold);
   // 단계별 그림과 수치
   const top = def.hero ? HERO_LEVEL : MAX_LEVEL;
   const cw = top === 4 ? 140 : 184;
@@ -151,7 +177,13 @@ export function drawCodex(ui: UiKit, g: Phaser.GameObjects.Graphics, h: CodexHos
     lines.push(...levelLine(kind, L).split(' · '));
     if (L.cooldown) lines.push(`재사용 ${L.cooldown}초`);
     if (L.minRange) lines.push(`${L.minRange}칸 안은 못 맞힘`);
+    const price = prices[lv - 1];
+    g.fillStyle(UI.inset, 1).fillRoundedRect(bx, by + 306, cw, 72, 6);
+    ui.label(bx + 10, by + 314, `누적 ${price.total}G`, { color: UI.goldText, depth: 11 });
+    ui.label(bx + 10, by + 335, price.short ? `${price.short}G 부족` : '비용 충족', { color: price.short ? UI.red : UI.bone, depth: 11 });
+    ui.label(bx + 10, by + 356, `판매 환급 ${price.refund}G`, { color: UI.dim, depth: 11 });
     ui.label(bx + 12, by + 168, lines.join('\n'), { color: UI.bone, depth: 11, wrap: cw - 20 });
   }
+  ui.label(dx, dy + 510, `신규 배치 기준  ·  보유 ${h.gold}G  ·  해금 및 편성 조건 별도`, { color: UI.dim, depth: 11 });
   ui.label(gx, py + ph - 34, '칸을 누르거나 방향키로 고른다.', { color: UI.faint, depth: 11 });
 }

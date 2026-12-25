@@ -18,8 +18,9 @@ export function codexCount(kind: CodexKind): number {
 }
 
 /** 방향키 한 번 뒤 고른 칸. 좌우는 끝에서 반대쪽으로 넘어가고, 위아래는 한 줄씩 움직이되 칸이 없으면 그대로 */
-export function codexMove(kind: CodexKind, sel: number, key: string): number {
-  const n = codexCount(kind);
+export function codexMove(kind: CodexKind, sel: number, key: string, n = codexCount(kind)): number {
+  if (key === 'Home') return 0;
+  if (key === 'End') return n - 1;
   const cols = CODEX_COLS[kind];
   if (key === 'ArrowLeft') return (sel - 1 + n) % n;
   if (key === 'ArrowRight') return (sel + 1) % n;
