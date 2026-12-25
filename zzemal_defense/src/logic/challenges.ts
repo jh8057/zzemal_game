@@ -99,3 +99,11 @@ export function challengeLine(chapterId: number, challenges: ChallengeProgress, 
     ? { text: `도전과제 달성! ${fresh.join(' · ')} (${saved}/${list.length})`, fresh: true }
     : { text: `도전과제 ${saved}/${list.length}`, fresh: false };
 }
+
+/** 이 챕터에서 아직 깨지 못한 도전과제 이름 */
+export function challengesLeft(chapterId: number, challenges: ChallengeProgress): string[] {
+  const have = challenges[chapterId] ?? [];
+  return chapterChallenges(chapterId)
+    .filter((c) => !have.includes(challengeId(c)))
+    .map(challengeName);
+}

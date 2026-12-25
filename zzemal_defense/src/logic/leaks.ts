@@ -24,10 +24,10 @@ function group<K>(leaks: Leak[], keyOf: (l: Leak) => K): LeakGroup<K>[] {
   return [...map.values()].sort((a, b) => b.amount - a.amount || b.count - a.count);
 }
 
-/** 둥지마다 방향 이름(북쪽·동쪽…). 같은 쪽에 둘이면 북동쪽·남동쪽처럼 나누고, 그래도 겹치면 번호로 부른다 */
+/** 둥지마다 방향 이름(북쪽·동쪽…). 가장 가까운 맵 가장자리로 부른다. 같은 쪽에 둘이면 북동쪽·남동쪽처럼 나누고, 그래도 겹치면 번호로 부른다 */
 export function nestNames(nests: Point[], width: number, height: number): string[] {
   const offs = nests.map((n) => ({ dx: n.x + 0.5 - width / 2, dy: n.y + 0.5 - height / 2 }));
-  const side = offs.map(({ dx, dy }) => (Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? '서' : '동') : dy < 0 ? '북' : '남'));
+  const side = offs.map(({ dx, dy }) => (width / 2 - Math.abs(dx) <= height / 2 - Math.abs(dy) ? (dx < 0 ? '서' : '동') : dy < 0 ? '북' : '남'));
   const dup = (arr: string[], i: number) => arr.filter((o) => o === arr[i]).length > 1;
   const fine = side.map((s, i) => {
     if (!dup(side, i)) return s;
