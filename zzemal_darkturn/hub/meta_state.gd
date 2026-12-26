@@ -6,9 +6,9 @@ const EQUIP_SLOTS := ["weapon", "armor", "trinket"]
 
 var gold := 0
 var inventory: Array = []      # 미장착 장비 id
-var members: Dictionary = {}   # uid → {uid, class_id, name, equip}
+var members: Dictionary = {}   # uid → {uid, class_id, name, equip, battles?, clears?}
 var party: Array = []          # 출정 uid (슬롯 순서)
-var graveyard: Array = []      # {name, class_id, run, node}
+var graveyard: Array = []      # {name, class_id, run, place, battles, clears}
 var relics: Array = []         # 전멸 전까지 유지되는 유물(임시 규칙)
 var runs := 0
 var clears := 0
@@ -128,6 +128,23 @@ func move_in_party(uid: String, delta: int) -> void:
 	party[j] = uid
 
 
+## 함께한 기록: key = "battles"(함께 싸운 전투) 또는 "clears"(함께한 정복).
+func add_service(uids: Array, key: String) -> void:
+	for uid in uids:
+		if members.has(uid):
+			members[uid][key] = int(members[uid].get(key, 0)) + 1
+
+
+## 동료·묘비의 함께한 기록 한 줄. 기록이 없으면(기록 전에 만든 저장 포함) 빈 글.
+static func service_text(d: Dictionary) -> String:
+	var parts: Array = []
+	if int(d.get("battles", 0)) > 0:
+		parts.append("함께 싸운 전투 %d번" % int(d["battles"]))
+	if int(d.get("clears", 0)) > 0:
+		parts.append("함께한 정복 %d번" % int(d["clears"]))
+	return " · ".join(parts)
+
+
 ## 동료 영구사망: 장비는 인벤토리로 회수하고 묘지에 기록.
 func bury(uid: String, run_no: int, place: String) -> void:
 	if uid == HERO_UID or not members.has(uid):
@@ -135,7 +152,8 @@ func bury(uid: String, run_no: int, place: String) -> void:
 	for slot_name in EQUIP_SLOTS:
 		unequip(uid, slot_name)
 	var m: Dictionary = members[uid]
-	graveyard.append({"name": m["name"], "class_id": m["class_id"], "run": run_no, "place": place})
+	graveyard.append({"name": m["name"], "class_id": m["class_id"], "run": run_no, "place": place,
+		"battles": int(m.get("battles", 0)), "clears": int(m.get("clears", 0))})
 	members.erase(uid)
 	party.erase(uid)
 

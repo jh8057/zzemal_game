@@ -823,6 +823,8 @@ func test_meta_and_save() -> void:
 	var uid: String = meta.party[1]
 	meta.buy("padded_coat", 30)
 	meta.equip(uid, "padded_coat", D["items"])
+	check(MetaState.service_text(meta.members[uid]) == "", "기록 없는 동료(예전 저장)는 빈 글")
+	meta.add_service([uid, "없는 사람"], "battles")
 	meta.bury(uid, 1, "3층")
 	check(not meta.members.has(uid) and "padded_coat" in meta.inventory, "영구사망: 장비 회수")
 	check(meta.graveyard.size() == 1, "묘지 기록")
@@ -831,6 +833,7 @@ func test_meta_and_save() -> void:
 	SaveSystem.save(path, meta.to_dict())
 	var back = MetaState.from_dict(SaveSystem.load_meta(path))
 	check(back.gold == meta.gold and back.members.size() == meta.members.size() and back.graveyard.size() == 1, "저장/불러오기 왕복")
+	check(MetaState.service_text(back.graveyard[0]) == "함께 싸운 전투 1번", "묘비의 함께한 기록 저장")
 	check(back.members["hero"]["equip"].get("weapon", "") == "rusty_blade", "장비 저장")
 	SaveSystem.delete(path)
 

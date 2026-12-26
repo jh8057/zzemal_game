@@ -5,6 +5,7 @@ extends SceneTree
 var _fails := 0
 var _count := 0
 var _screens: Array = []
+var _params: Dictionary = {}   # 마지막 화면에 넘긴 값
 
 
 func _initialize() -> void:
@@ -21,7 +22,9 @@ func check(cond: bool, msg: String) -> void:
 func _run() -> void:
 	var gs = root.get_node("/root/GameState")
 	var bus = root.get_node("/root/EventBus")
-	bus.screen_requested.connect(func(s, _p): _screens.append(s))
+	bus.screen_requested.connect(func(s, p):
+		_screens.append(s)
+		_params = p)
 	gs.save_path = "user://flow_test.json"
 	gs.new_game()
 
@@ -45,12 +48,14 @@ func _run() -> void:
 	check(gs.run == null, "전멸 후 런 종료")
 	check(meta.relics.is_empty(), "전멸 시 유물 상실")
 	check(meta.graveyard.size() == 1, "동료 1명 묘지행 (실제 %d)" % meta.graveyard.size())
+	check(int(meta.graveyard[0]["battles"]) == 1 and _params["body"].contains("여기 잠들다"), "묘비에 함께한 전투, 전멸 화면에 작별 글")
 	check(meta.members.has("hero") and meta.party == ["hero"], "주인공만 남음")
 	check("rusty_blade" in meta.inventory and meta.gold == gold_before, "장비·골드 유지")
 	check(_screens.back() == "message", "전멸 메시지")
 
 	# 보스 정복: 유물 유지, 정복 수 증가
-	meta.hire("archer", "테스트", 0)
+	var friend: String = meta.hire("archer", "테스트", 0)
+	meta.toggle_party(friend, 2)
 	meta.relics = ["ember_heart"]
 	gs.depart()
 	gs.build_battle("boss")
@@ -58,6 +63,8 @@ func _run() -> void:
 	await create_timer(2.0).timeout
 	check(gs.run == null and meta.clears == 1, "보스 승리 → 정복")
 	check(meta.relics == ["ember_heart"], "정복 시 유물 유지")
+	check(meta.members[friend]["battles"] == 1 and meta.members[friend]["clears"] == 1, "살아 돌아온 동료에게 전투·정복 기록")
+	check(not _params["body"].contains("잠들다"), "아무도 안 쓰러지면 작별 글 없음")
 
 	# 일반 승리 → 보상 화면, 유물 선택. 맵에서 미리 보여 준 적과 그대로 싸운다.
 	gs.depart()
@@ -70,6 +77,16 @@ func _run() -> void:
 	check(_screens.back() == "reward", "일반 승리 → 보상")
 	gs.take_relic("hawk_eye")
 	check("hawk_eye" in meta.relics and _screens.back() == "map", "유물 획득 후 맵")
+
+	# 이긴 전투에서 동료가 쓰러지면 보상 화면이 알린다
+	var name_before: String = meta.members[friend]["name"]
+	for u in gs.build_battle("battle")["allies"]:
+		if u.uid == friend:
+			u.hp = 0
+	bus.battle_ended.emit(true)
+	await create_timer(2.0).timeout
+	check(_screens.back() == "reward" and _params["body"].contains(name_before) and _params["body"].contains("함께 싸운 전투 3번 · 함께한 정복 1번"), "이긴 전투의 작별 글: %s" % _params["body"])
+	check(not meta.members.has(friend) and int(meta.graveyard.back()["clears"]) == 1, "묘비에 정복 기록")
 
 	# 이벤트 효과
 	var hp_before: int = gs.run.hp["hero"]
