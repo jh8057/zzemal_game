@@ -158,6 +158,7 @@ func _on_battle_ended(victory: bool) -> void:
 	run.change_hp_all(int(relic_mods().get("post_battle_heal", 0)))
 	var farewell := _bury_fallen()
 	if _battle_kind == "boss":
+		meta.add_service(run.party, "clears")
 		_finish_run(true, farewell)
 	else:
 		_offer_reward(_battle_kind, "승리", farewell)
@@ -249,7 +250,6 @@ func _finish_run(cleared: bool, farewell: String = "") -> void:
 	var body := ""
 	if cleared:
 		meta.clears += 1
-		meta.add_service(run.party, "clears")
 		body = "텅 빈 왕이 쓰러졌다.\n획득 골드 %d · 유물 %d개는 다음 출정에도 함께한다." % [run.gold_earned, meta.relics.size()]
 	else:
 		for uid in run.party:
