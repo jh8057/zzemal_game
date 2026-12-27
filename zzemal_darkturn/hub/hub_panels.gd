@@ -73,7 +73,8 @@ func party() -> void:
 		var m: Dictionary = meta.members[uid]
 		var pos: int = meta.party.find(uid)
 		var tag := "[%d번] " % (pos + 1) if pos >= 0 else "[대기] "
-		items.append({"id": uid, "label": tag + m["name"], "desc": _class_line(m["class_id"])})
+		var service := MetaState.service_text(m) if uid != MetaState.HERO_UID else ""
+		items.append({"id": uid, "label": tag + m["name"], "desc": _class_line(m["class_id"]) + ("\n" + service if service != "" else "")})
 	_menu("파티 편성 (최대 %d명)" % int(GameState.cfg("hub").get("max_party", 3)), items, _on_party_member)
 
 
@@ -188,8 +189,9 @@ func graveyard() -> void:
 	var meta = _meta()
 	var items: Array = []
 	for g in meta.graveyard:
+		var service := MetaState.service_text(g)
 		items.append({"id": null, "label": "%s (%s)" % [g["name"], DataDB.unit(g["class_id"]).get("class", "")],
-			"desc": "%d번째 출정, %s에서 잠듦" % [int(g["run"]), g.get("place", "?")]})
+			"desc": "%d번째 출정, %s에서 잠듦" % [int(g["run"]), g.get("place", "?")] + ("\n" + service if service != "" else "")})
 	if items.is_empty():
 		items.append({"id": null, "label": "아직 아무도 잠들지 않았다"})
 	_menu("묘지 · 출정 %d · 정복 %d" % [meta.runs, meta.clears], items, func(_id, _j): pass)
