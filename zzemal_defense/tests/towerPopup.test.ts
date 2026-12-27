@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHAPTERS, type TowerKind } from '../src/config';
+import { CHAPTERS, soldierMaxHp, type TowerKind } from '../src/config';
 import { World } from '../src/logic/world';
 import { towerPopupLines } from '../src/ui/towerPopup';
 
@@ -30,7 +30,8 @@ describe('타워 창 글 줄', () => {
     const w = W({ ...CHAPTERS[6], shapes: undefined });
     const t = place(w, 'drum');
     const lines = towerPopupLines(w, t);
-    expect(lines[0]).toMatch(/^옆 병사 피해 \+\d+%/);
+    expect(lines.some((l) => /^옆 병사 피해 \+\d+%/.test(l))).toBe(true);
+    expect(lines.some((l) => l.startsWith('피해 '))).toBe(false);
     expect(lines.some((l) => l.startsWith('이번 판 준 피해'))).toBe(false);
   });
 
@@ -50,5 +51,47 @@ describe('타워 창 글 줄', () => {
     expect(lines).toContain('범위: 둘레 칸');
     expect(lines.some((l) => /사거리 [\d.]+/.test(l))).toBe(false);
     expect(lines.some((l) => /범위 \d+칸/.test(l))).toBe(true);
+  });
+});
+
+// 길막 정보(2026-12-28): 남은 체력·붙잡은 적·버틸 시간
+describe('타워 창 길막 정보', () => {
+  const corridor = (id: string) => {
+    const w = new World({ ...CHAPTERS[1], shapes: undefined }, ['C......S'], [id]);
+    w.gold = 5000;
+    expect(w.placeSoldier(id, { x: 3, y: 0 }).ok).toBe(true);
+    return { w, t: w.towers[0] };
+  };
+
+  it('안 맞고 있으면 체력과 붙잡을 수 있는 수만, 강화로 늘 체력도 함께 보인다', () => {
+    const { w, t } = corridor('danbi');
+    const max = soldierMaxHp('shield', 1);
+    const lines = towerPopupLines(w, t);
+    expect(lines).toContain(`체력 ${max}/${max} (강화 +${soldierMaxHp('shield', 2) - max})`);
+    expect(lines).toContain('붙잡은 적 0/3');
+    expect(lines).toContain('공격받지 않음');
+    expect(lines.some((l) => l.startsWith('맞는 중'))).toBe(false);
+    while (w.upgradeCost(t) !== null) expect(w.upgradeTower(t.id).ok).toBe(true);
+    expect(towerPopupLines(w, t)).toContain(`체력 ${t.maxHp}/${t.maxHp}`);
+    expect(towerPopupLines(w, t)).toContain('붙잡은 적 0/4');
+  });
+
+  it('맞는 중에 보이는 초당 피해가 실제로 깎이는 체력과 같다', () => {
+    const { w, t } = corridor('danbi');
+    while (t.level < 3) expect(w.upgradeTower(t.id).ok).toBe(true); // 받는 피해가 줄어든 상태로 잰다
+    w.startRound();
+    let checked = 0;
+    for (let i = 0; i < 60 * 30 && w.towers.includes(t); i++) {
+      const before = t.hp;
+      w.step(1 / 60);
+      expect(w.heldCount(t)).toBeLessThanOrEqual(w.holdCap(t));
+      const lost = before - t.hp;
+      if (lost <= 0 || t.hp <= 0) continue;
+      // 이번 걸음에 쓰러진 적이 있으면 지금 맞는 피해는 그만큼 작다
+      expect(w.damageTaken(t)).toBeLessThanOrEqual(lost * 60 + 1e-6);
+      if (Math.abs(w.damageTaken(t) - lost * 60) < 1e-6) checked++;
+      expect(towerPopupLines(w, t).some((l) => /^맞는 중: 초당 −\d+ · 약 \d+초 버팀$/.test(l))).toBe(w.damageTaken(t) > 0);
+    }
+    expect(checked).toBeGreaterThan(60);
   });
 });

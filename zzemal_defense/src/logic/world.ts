@@ -751,6 +751,23 @@ export class World {
     return BLOCK.hold[t.kind] + (t.level >= HERO_LEVEL ? BLOCK.holdHero : 0);
   }
 
+  /** 이 병사가 지금 붙잡고 있는 적 수 */
+  heldCount(t: Pick<Tower, 'id'>): number {
+    return this.enemies.filter((e) => e.hp > 0 && e.heldBy === t.id).length;
+  }
+
+  /** 적 하나가 이 병사를 때리는 초당 피해(얼면 못 때린다) */
+  private hitPerSec(e: Enemy, t: Tower): number {
+    return e.slowFactor > 0 || e.slowUntil <= this.time ? enemyAtk(e.kind) * (1 - this.guardOf(t)) : 0;
+  }
+
+  /** 이 병사가 지금 맞고 있는 초당 피해(때리는 적 모두 더함) */
+  damageTaken(t: Tower): number {
+    let sum = 0;
+    for (const e of this.enemies) if (e.hp > 0 && e.attacking === t.id) sum += this.hitPerSec(e, t);
+    return sum;
+  }
+
   /** 이 칸에 선 적을 붙잡을 병사: 둘레 한 칸(대각선 포함) 안에서 손이 남는 병사 중 가장 가까운 병사 */
   private holderFor(p: Point, holding: Map<number, number>): Tower | undefined {
     let best: Tower | undefined;
@@ -1100,7 +1117,7 @@ export class World {
           if (blocker) {
             // 길을 막은 병사를 때린다(얼면 못 때린다)
             e.attacking = blocker.id;
-            if (e.slowFactor > 0 || e.slowUntil <= this.time) blocker.hp -= enemyAtk(e.kind) * (1 - this.guardOf(blocker)) * dt;
+            blocker.hp -= this.hitPerSec(e, blocker) * dt;
             break;
           }
           const cx = e.tx + 0.5;
