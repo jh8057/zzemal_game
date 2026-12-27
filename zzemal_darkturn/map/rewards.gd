@@ -47,18 +47,29 @@ static func encounter_key(kind: String, depth: int, normal2_from: int = 3) -> St
 
 
 ## 전투·정예·보스 방마다 만날 적 묶음을 미리 정해 node["group"]에 넣는다(맵에서 미리 보여 주기 위함).
+## 보스는 뽑지 않고 정복 횟수(clears)로 정한다(boss_group).
 ## 봉지 방식: 묶음 종류별 목록을 섞어 하나씩 꺼내고, 다 쓰면 다시 섞는다(한 출정에 같은 구성만 이어지지 않게).
-static func assign_encounters(nodes: Dictionary, encounters: Dictionary, normal2_from: int, rng: RandomNumberGenerator) -> void:
+static func assign_encounters(nodes: Dictionary, encounters: Dictionary, normal2_from: int, rng: RandomNumberGenerator, clears: int = 0) -> void:
 	var bags := {}
 	for id in nodes:
 		var n: Dictionary = nodes[id]
-		if not n["type"] in ["battle", "elite", "boss"]:
+		if n["type"] == "boss":
+			n["group"] = boss_group(encounters, clears)
+			continue
+		if not n["type"] in ["battle", "elite"]:
 			continue
 		var key := encounter_key(n["type"], int(n["depth"]), normal2_from)
 		if bags.get(key, []).is_empty():
 			bags[key] = encounters.get(key, [["ghoul"]]).duplicate()
 		var bag: Array = bags[key]
 		n["group"] = bag.pop_at(rng.randi() % bag.size())
+
+
+## 이번 출정의 보스 묶음(첫 번째가 보스). 정복할 때마다 다음 보스로 바뀌고 끝나면 처음으로 돌아간다.
+## 무작위가 아니라서 지면 같은 보스에게 다시 도전한다.
+static func boss_group(encounters: Dictionary, clears: int) -> Array:
+	var pool: Array = encounters.get("boss", [["ghoul"]])
+	return pool[clears % pool.size()].duplicate()
 
 
 ## 적 묶음을 "구울 ×2, 해골 궁수"처럼 적는다.

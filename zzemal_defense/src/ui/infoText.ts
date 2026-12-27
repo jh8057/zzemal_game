@@ -20,7 +20,7 @@ import {
   type TowerKind,
 } from '../config';
 import type { Point, Terrain } from '../logic/grid';
-import type { World } from '../logic/world';
+import type { BlockPreview, World } from '../logic/world';
 
 const TERRAIN_INFO: Partial<Record<Terrain, string>> = {
   grass: '풀밭: 병사를 세울 수 있다.',
@@ -132,8 +132,17 @@ export function placementHints(w: World, kind: TowerKind, p: Point, soldier = ''
   // 넓은 길 저지(2026-12-21): 둘레 한 칸을 지나는 적을 붙잡는 수
   out.push(`둘레 적 ${w.holdCap({ kind, level: 1 })}명 붙잡음`);
   // 열린 전장(27차): 지금 적이 오는 길 위에 서면 길을 막는다
-  if (w.routeTiles().some((q) => q.x === p.x && q.y === p.y)) out.push('길을 막음');
+  const block = blockHint(w.previewBlock(p));
+  if (block) out.push(block);
   return out;
+}
+
+/** 이 칸에 세우면 적이 돌아가는지, 병사를 때려 뚫는지. 지금 적이 오는 길 위가 아니면 빈 글 */
+export function blockHint({ turned, smashed, longer }: Pick<BlockPreview, 'turned' | 'smashed' | 'longer'>): string {
+  const turn = longer > 0 ? `적이 ${longer}칸 돌아감` : '적이 옆으로 비켜 감';
+  if (turned && smashed) return `길을 막음: 일부는 뚫고 ${turn}`;
+  if (smashed) return '길을 막음: 적이 때려 뚫음';
+  return turned ? `길을 막음: ${turn}` : '';
 }
 
 /** 이 칸의 1단계 kind 타워가 닿는, 지금 적이 오는 길 칸 수(칸 모양 범위면 그 모양, 아니면 칸 가운데가 사거리 안·최소 사거리 밖) */

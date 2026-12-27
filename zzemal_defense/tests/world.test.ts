@@ -6,7 +6,7 @@ import { World } from '../src/logic/world';
 
 /** 시험장 모드 World: 덱·'병사마다 한 명' 제한 없이 병과만으로 세운다(규칙 단위 테스트용) */
 const W = (...a: ConstructorParameters<typeof World>): World => Object.assign(new World(...a), { sandbox: true });
-import { loadProgress, recordClear, starsFor } from '../src/logic/progress';
+import { loadProgress, nextStar, recordClear, starsFor } from '../src/logic/progress';
 import { enemyCounterInfo, levelLine, terrainInfo, towerBlurb } from '../src/ui/infoText';
 
 const [CH1_REAL, CH2, CH3, CH4, CH5] = CHAPTERS;
@@ -682,6 +682,19 @@ describe('진행 저장과 별점', () => {
     expect(starsFor(8)).toBe(2);
     expect(starsFor(7)).toBe(1);
     expect(starsFor(1)).toBe(1);
+  });
+
+  it('다음 별까지 모자란 체력을 채우면 정말 별이 하나 는다', () => {
+    expect(nextStar(15)).toEqual({ stars: 3, missing: 1 });
+    expect(nextStar(7)).toEqual({ stars: 2, missing: 1 });
+    for (let hp = 1; hp <= 20; hp++) {
+      const n = nextStar(hp);
+      if (!n) expect(starsFor(hp)).toBe(3);
+      else {
+        expect(starsFor(hp + n.missing)).toBe(n.stars);
+        expect(starsFor(hp + n.missing - 1)).toBe(n.stars - 1);
+      }
+    }
   });
 
   it('클리어를 저장하고, 더 낮은 별점으로 덮어쓰지 않는다', () => {

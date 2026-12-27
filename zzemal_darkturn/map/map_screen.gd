@@ -13,7 +13,7 @@ const GLOW := 190.0
 const INFO := {
 	"battle": "전투", "elite": "정예 전투 · 유물 확정", "event": "무언가의 기척 · 사건",
 	"rest": "모닥불 · 파티 HP 회복", "treasure": "보물 상자 · 유물 선택",
-	"boss": "텅 빈 왕 · 이 방을 이기면 정복",
+	"boss": "보스 · 이 방을 이기면 정복",
 }
 
 var _run
@@ -152,11 +152,16 @@ func _draw_room(id: String) -> void:
 	if known:
 		Icons.draw(self, t, p, s * 0.55, col.darkened(0.45) if visited else col, _font)
 		if not visited:
-			_label(Icons.NAME[t], p + Vector2(0, s + 16), 13, col.lightened(0.2))
+			_label(_room_name(t), p + Vector2(0, s + 16), 13, col.lightened(0.2))
 	else:
 		_label("?", p + Vector2(0, 8), 22, Color(0.45, 0.42, 0.4))
 	if id == _run.current:
 		_draw_party_marker(p + Vector2(0, -s - 14))
+
+
+## 방 종류 이름. 보스 방은 이번 출정 보스의 이름.
+func _room_name(type: String) -> String:
+	return GameState.boss_data()["name"] if type == "boss" else Icons.NAME[type]
 
 
 func _draw_party_marker(p: Vector2) -> void:
@@ -171,7 +176,7 @@ func _label(text: String, p: Vector2, fs: int, col: Color) -> void:
 
 func _draw_header() -> void:
 	draw_string(_font, Vector2(32, 52), "망자의 지하묘지", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, ThemeSetup.ACCENT)
-	draw_string(_font, Vector2(34, 80), "가까운 방만 보인다. 지나온 방으로 되돌아갈 수 있다. 오른쪽 끝의 텅 빈 왕을 쓰러뜨리면 정복.", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.62, 0.58, 0.52))
+	draw_string(_font, Vector2(34, 80), "가까운 방만 보인다. 지나온 방으로 되돌아갈 수 있다. 오른쪽 끝의 보스를 쓰러뜨리면 정복 · 이번 보스: %s" % _room_name("boss"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.62, 0.58, 0.52))
 	var age := Time.get_ticks_msec() - _note_ms
 	if age < 3500.0:
 		var a := clampf((3500.0 - age) / 800.0, 0.0, 1.0)
@@ -217,10 +222,10 @@ func _draw_selection(o: Vector2) -> void:
 	if id in _run.visited:
 		body = "지나온 방 · 비어 있다"
 	elif _known(id):
-		title = Icons.NAME[t]
+		title = _room_name(t)
 		body = INFO[t]
 		var group: Array = _run.node(id).get("group", [])
-		if t != "boss" and not group.is_empty():
+		if not group.is_empty():
 			foes = "적: " + Rewards.group_text(group, DataDB.table("enemies"))
 	draw_string(_font, o, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, ThemeSetup.ACCENT)
 	draw_string(_font, o + Vector2(0, 30), body, HORIZONTAL_ALIGNMENT_LEFT, size.x - o.x - 50, 15, ThemeSetup.TEXT)

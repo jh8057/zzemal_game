@@ -2,10 +2,10 @@
 // GameScene에서 떼어 냈다(타워 창 towerPopup.ts와 같은 방식). 장면 상태는 EndModalHost로 받는다.
 import Phaser from 'phaser';
 import { CHAPTERS, ENEMIES, MAP_X, TOP } from '../config';
-import { challengeLine, type ChallengeProgress } from '../logic/challenges';
+import { challengeLine, challengesLeft, type ChallengeProgress } from '../logic/challenges';
 import type { EndlessBest } from '../logic/endless';
 import { leakLines, nestNames } from '../logic/leaks';
-import { starsFor } from '../logic/progress';
+import { nextStar, starsFor } from '../logic/progress';
 import type { World } from '../logic/world';
 import type { UiKit } from './kit';
 import { MAP_H, MAP_W, UI } from './theme';
@@ -24,6 +24,25 @@ export interface EndModalHost {
   continueEndless: () => void;
 }
 
+/** 돌아보기 줄 간격 */
+const ROW_H = 22;
+
+/** 판 돌아보기 줄. 어느 적이 어느 길로 샜는지(배치를 고칠 근거)와, 이긴 판이면 다음 별·도전과제까지 남은 것 */
+function recapRows(h: EndModalHost, won: boolean): { text: string; color: string }[] {
+  const w = h.world;
+  const leaks = leakLines(w.record.leaks, nestNames(w.map.nests, w.map.width, w.map.height)).map((text) => ({ text, color: UI.red }));
+  if (!won) return leaks;
+  const star = nextStar(w.campHp);
+  const c = challengeLine(w.chapter.id, h.challenges, h.freshChallenges);
+  const left = challengesLeft(w.chapter.id, h.challenges);
+  return [
+    ...(star ? [{ text: `별 ${star.stars}개까지 진지 체력 ${star.missing} 모자람`, color: UI.goldText }] : []),
+    ...leaks,
+    { text: c.text, color: c.fresh ? UI.goldText : UI.dim },
+    ...(left.length ? [{ text: `남은 도전과제: ${left.join(' · ')}`, color: UI.dim }] : []),
+  ];
+}
+
 /** 판이 끝났을 때의 결과 창(이기거나 진 때만 그린다) */
 export function drawEndModal(ui: UiKit, g: Phaser.GameObjects.Graphics, h: EndModalHost): void {
   const w = h.world;
@@ -31,10 +50,9 @@ export function drawEndModal(ui: UiKit, g: Phaser.GameObjects.Graphics, h: EndMo
   const next = CHAPTERS[h.chapterIndex + 1];
   g.fillStyle(0x000000, 0.6).fillRect(MAP_X, TOP, MAP_W, MAP_H);
   const won = w.phase === 'won';
-  // 진 판은 어느 적이 어느 길로 샜는지 보여 준다(배치를 고칠 근거)
-  const leaks = won || w.endless ? [] : leakLines(w.record.leaks, nestNames(w.map.nests, w.map.width, w.map.height));
+  const rows = w.endless ? [] : recapRows(h, won);
   const pw = 600;
-  const ph = 294 + (leaks.length ? 22 : 0);
+  const ph = 294 + Math.max(0, rows.length - 1) * ROW_H;
   const px = MAP_X + MAP_W / 2 - pw / 2;
   const py = TOP + MAP_H / 2 - ph / 2;
   ui.frame(g, px, py, pw, ph, UI.panel, won || w.endless ? UI.bronzeLight : UI.bloodLight);
@@ -50,13 +68,9 @@ export function drawEndModal(ui: UiKit, g: Phaser.GameObjects.Graphics, h: EndMo
   if (won) drawStars(g, px + pw / 2, py + 72, starsFor(w.campHp), 9);
   ui.label(px + pw / 2, py + 124, body, { ox: 0.5, oy: 0.5, align: 'center', color: UI.bone, depth: 11, wrap: pw - 60 });
   const mvp = w.topTower();
-  const mvpY = py + ph - 100 - (leaks.length ? 22 : 0);
-  if (mvp) ui.label(px + pw / 2, mvpY, `가장 활약한 병사: ${w.unitName(mvp)} — 피해 ${Math.round(mvp.dealt!)}`, { ox: 0.5, oy: 0.5, color: UI.goldText, depth: 11 });
-  leaks.forEach((line, i) => ui.label(px + pw / 2, mvpY + 24 + i * 22, line, { ox: 0.5, oy: 0.5, color: UI.red, depth: 11 }));
-  if (won) {
-    const c = challengeLine(w.chapter.id, h.challenges, h.freshChallenges);
-    ui.label(px + pw / 2, py + ph - 76, c.text, { ox: 0.5, oy: 0.5, color: c.fresh ? UI.goldText : UI.dim, depth: 11 });
-  }
+  const rowsY = py + ph - 76 - Math.max(0, rows.length - 1) * ROW_H;
+  if (mvp) ui.label(px + pw / 2, rowsY - 24, `가장 활약한 병사: ${w.unitName(mvp)} — 피해 ${Math.round(mvp.dealt!)}`, { ox: 0.5, oy: 0.5, color: UI.goldText, depth: 11 });
+  rows.forEach((r, i) => ui.label(px + pw / 2, rowsY + i * ROW_H, r.text, { ox: 0.5, oy: 0.5, color: r.color, depth: 11 }));
   const label = won && next ? `${next.id}챕터로 (Space)` : '다시 하기 (Space)';
   if (won) {
     // 깬 판은 그대로 이어서 끝없이 버틸 수도 있다

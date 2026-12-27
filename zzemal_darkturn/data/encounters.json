@@ -2,7 +2,7 @@
   "normal_1": [["ghoul", "ghoul"], ["ghoul", "skeleton"], ["cultist", "ghoul"], ["wraith", "ghoul"], ["weeper", "ghoul"]],
   "normal_2": [["ghoul", "ghoul", "skeleton"], ["ghoul", "cultist", "skeleton"], ["wraith", "wraith", "cultist"], ["ghoul", "wraith", "skeleton"], ["weeper", "ghoul", "wraith"], ["blood_ghoul", "ghoul", "skeleton"], ["bloater", "ghoul", "ghoul"], ["ghoul", "ghoul", "bell_warden"]],
   "elite": [["bone_knight", "skeleton"], ["bone_knight", "cultist"], ["ghoul", "bone_knight", "weeper"], ["bone_knight", "blood_ghoul"], ["bone_knight", "bloater", "skeleton"], ["bone_knight", "ghoul", "bell_warden"]],
-  "boss": [["hollow_king"]],
+  "boss": [["hollow_king"], ["weeping_queen", "bell_warden"]],
   "mimic": [["mimic"], ["mimic", "ghoul"]],
   "ambush": [["ghoul"], ["wraith", "wraith"], ["weeper"], ["ghoul", "skeleton"]],
   "ambush_deep": [["ghoul", "ghoul"], ["wraith", "weeper"], ["bone_knight"]],

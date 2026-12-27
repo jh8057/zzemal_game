@@ -46,7 +46,19 @@ describe('결과 창 문구', () => {
     expect(leakLines(leaks, ['서쪽'], 1)).toEqual(['샌 적: 그림자 방패병 2마리(-4) 외 2종']);
   });
 
-  it('둥지 이름은 지도 가운데에서 본 방향, 겹치면 번호', () => {
+  it('실제 챕터의 둥지는 모두 들어오는 쪽 이름으로 부른다(번호 없음)', () => {
+    for (const ch of CHAPTERS) {
+      const { nests, width, height } = new World(ch).map;
+      const names = nestNames(nests, width, height);
+      names.forEach((n, i) => {
+        const { x, y } = nests[i];
+        const edge = x === 0 ? '서쪽' : x === width - 1 ? '동쪽' : y === 0 ? '북쪽' : '남쪽';
+        expect(n, `${ch.id}챕터`).toBe(edge);
+      });
+    }
+  });
+
+  it('둥지 이름은 가까운 가장자리 방향, 겹치면 번호', () => {
     expect(nestNames([{ x: 0, y: 5 }, { x: 9, y: 5 }, { x: 5, y: 0 }], 10, 10)).toEqual(['서쪽', '동쪽', '북쪽']);
     expect(nestNames([{ x: 9, y: 1 }, { x: 9, y: 8 }], 10, 10)).toEqual(['북동쪽', '남동쪽']);
     expect(nestNames([{ x: 0, y: 4 }, { x: 0, y: 5 }, { x: 1, y: 8 }], 10, 10)).toEqual(['북서쪽', '2번', '3번']);
