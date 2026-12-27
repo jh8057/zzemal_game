@@ -11,7 +11,7 @@ signal turn_started(actor, preview: Array)
 signal player_turn_started(actor)                     # 아군 차례: 대상·행동 고르기 시작
 signal focus_changed(unit)                            # 아군이 고른 대상 적
 signal timing_started(targets: Array, ring)           # 타이밍 고리 시작 (ring: timing_ring.gd)
-signal timing_judged(targets: Array, result: String)  # perfect / good / miss
+signal timing_judged(targets: Array, result: String, lean: String)  # perfect / good / miss, 어긋난 쪽 early / late / ""
 signal ambush_started(spots: Array)                   # 매복: 곧 적이 튀어나올 자리들(Vector2)
 signal ambush_finished                                # 매복 연출 끝
 signal skills_changed(actor)                          # 쿨다운·행동권 변화 → 스킬 칸 갱신

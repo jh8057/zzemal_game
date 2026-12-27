@@ -221,8 +221,9 @@ func _timing(skill_id: String, targets: Array) -> String:
 	while not ring.finished(now_ms()):
 		await get_tree().process_frame
 	var result: String = ring.result
+	var lean: String = ring.lean()
 	ring = null
-	EventBus.timing_judged.emit(targets, result)
+	EventBus.timing_judged.emit(targets, result, lean)
 	return result
 
 
