@@ -118,7 +118,7 @@ func _process(delta: float) -> void:
 
 
 ## 타이밍 완벽 판정: 맞을 대상이 금빛으로 번쩍인다.
-func _on_judged(targets: Array, result: String) -> void:
+func _on_judged(targets: Array, result: String, _lean: String) -> void:
 	if not unit in targets or result != "perfect":
 		return
 	_flash_mat.albedo_color = Color(1, 0.85, 0.35, 0.8)
