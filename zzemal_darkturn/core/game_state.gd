@@ -83,9 +83,14 @@ func depart() -> void:
 	for uid in meta.party:
 		max_hps[uid] = member_max_hp(uid)
 	var map: Dictionary = MapGenerator.generate(cfg("map"), rng)
-	Rewards.assign_encounters(map["nodes"], DataDB.table("encounters"), int(cfg("map").get("normal2_from", 3)), rng)
+	Rewards.assign_encounters(map["nodes"], DataDB.table("encounters"), int(cfg("map").get("normal2_from", 3)), rng, meta.clears)
 	run = DungeonRun.new(map, meta.party, max_hps, int(cfg("map").get("sight", 1)))
 	goto("map")
+
+
+## 이번 출정 보스의 적 데이터(이름·쓰러질 때 문장). 보스 방 묶음의 첫 번째가 보스다.
+func boss_data() -> Dictionary:
+	return DataDB.table("enemies")[run.node(run.map["boss"])["group"][0]]
 
 
 ## 방 이동. 처음 들어간 방만 내용이 일어나고, 들렀던 방은 지나가기만 한다.
@@ -241,7 +246,8 @@ func _finish_run(cleared: bool) -> void:
 	var body := ""
 	if cleared:
 		meta.clears += 1
-		body = "텅 빈 왕이 쓰러졌다.\n획득 골드 %d · 유물 %d개는 다음 출정에도 함께한다." % [run.gold_earned, meta.relics.size()]
+		var next_boss: String = Rewards.boss_group(DataDB.table("encounters"), meta.clears)[0]
+		body = "%s\n획득 골드 %d · 유물 %d개는 다음 출정에도 함께한다.\n다음 출정의 보스: %s" % [boss_data()["defeat"], run.gold_earned, meta.relics.size(), DataDB.table("enemies")[next_boss]["name"]]
 	else:
 		for uid in run.party:
 			if uid != MetaState.HERO_UID and not uid in run.fallen:

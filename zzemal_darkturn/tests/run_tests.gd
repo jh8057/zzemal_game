@@ -43,6 +43,7 @@ func _init() -> void:
 	test_relics()
 	test_enemy_ai()
 	test_enrage()
+	test_weeping_queen()
 	test_ambush()
 	test_summon_and_loadout()
 	test_combo()
@@ -428,6 +429,22 @@ func test_enemy_ai() -> void:
 	check(st2.targets_for(k, "dark_nova").size() == 1 and st2.targets_for(k, "sweep", a) == [a], "적 전체기·단일기 대상")
 
 
+## 통곡의 왕비: 입맞춤으로 깎은 만큼 회복하고, 방어하면 피해와 회복이 함께 준다.
+func test_weeping_queen() -> void:
+	var healed: Array = []
+	for guarded in [false, true]:
+		var a = _unit("hero", "units", true)
+		var q = _unit("weeping_queen", "enemies", false)
+		var st = _state([a], [q])
+		if guarded:
+			a.statuses["guard"] = true
+		q.hp = 100
+		var r: Array = st.resolve(q, "soul_kiss", [a])
+		check(int(r[0]["amount"]) > 0 and q.hp == 100 + int(r[0]["amount"]), "왕비: 준 피해만큼 회복 (방어 %s)" % guarded)
+		healed.append(q.hp - 100)
+	check(healed[1] < healed[0], "왕비: 방어하면 덜 회복")
+
+
 func test_enrage() -> void:
 	var a = _unit("hero", "units", true)
 	var k = _unit("bone_knight", "enemies", false)
@@ -774,6 +791,12 @@ func test_assign_encounters() -> void:
 				total += used[key][g]
 			var limit := ceili(float(total) / D["encounters"][key].size())
 			even = even and used[key].values().max() <= limit
+	var boss_nodes: Dictionary = MapGenerator.generate(D["config"]["map"], _rng())["nodes"]
+	Rewards.assign_encounters(boss_nodes, D["encounters"], from, _rng(), 1)
+	var bosses: Array = D["encounters"]["boss"]
+	check(boss_nodes["boss"]["group"] == bosses[1], "정복 1번이면 다음 보스")
+	check(Rewards.boss_group(D["encounters"], 0) == bosses[0] and Rewards.boss_group(D["encounters"], bosses.size()) == bosses[0], "보스는 차례로 돌고 끝나면 처음으로")
+	check(bosses.all(func(g): return D["enemies"][g[0]].get("defeat", "") != ""), "보스마다 쓰러질 때 문장이 있음")
 	check(valid, "싸우는 방에만 제 종류의 적 묶음이 정해짐")
 	check(even, "봉지 방식: 같은 묶음은 다른 묶음을 다 쓴 뒤에만 다시 나옴")
 	check(JSON.stringify(D["encounters"]) == before, "봉지를 꺼내도 원본 표는 그대로")

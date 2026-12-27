@@ -3,7 +3,7 @@ extends RefCounted
 
 const NAME := {
 	"battle": "전투", "elite": "정예", "event": "기척", "rest": "모닥불",
-	"treasure": "보물", "boss": "텅 빈 왕",
+	"treasure": "보물", "boss": "보스",
 }
 const COLOR := {
 	"battle": Color(0.78, 0.36, 0.3), "elite": Color(0.95, 0.45, 0.18), "event": Color(0.6, 0.55, 0.85),
