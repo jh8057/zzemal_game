@@ -93,6 +93,8 @@
 
 - 두 번째 보스 통곡의 왕비(2026-12-26, AI 제안·임시): 장례 종지기와 함께 나오고, 영혼의 입맞춤으로 준 피해만큼 회복한다(방어하면 덜 회복). 보스는 뽑지 않고 정복 횟수로 정한다(처음 = 텅 빈 왕, 정복할 때마다 교대, `rewards.boss_group`). `docs/결정 기록/2026-12-26 두 번째 보스 통곡의 왕비.md`
 
+- 맹세(2026-12-29, AI 제안·임시): 정복하면 거점에 열리는 선택 제약 4종(적 공격 +15%, 적 HP +20%, 모닥불 회복 절반, 판정 구간 −25%). 여러 개를 함께 걸 수 있고, 지키고 정복하면 맹세마다 정해진 골드(40~60)와 기록이 남는다. `data/oaths.json`, `hub/oaths.gd`. 확률 없음. `docs/결정 기록/2026-12-29 맹세.md`
+
 ### 3-1. 임시안 (2026-12-06, 사용자 확정 전 — 바꿔도 됨. 이동·약점·회피·진형·지형 관련 항목은 2026-12-13 폐지)
 - 세계관 이름표: 거점 "꺼지지 않는 화톳불", 던전 "망자의 지하묘지", 보스 "텅 빈 왕". 이벤트 문구 4종(`data/events.json`).
 - 고용·편성: 허브 기능 선택에 고용소가 없었지만 4단계(동료 고용·영구사망)에 필요해 최소 형태로 넣음. 허브 방문마다 후보 3명, 골드로 고용. 확정 필요.
@@ -157,13 +159,13 @@ res://
     logic/       timeline, battle_state(고정 자리·대상·상태), skill_effects(피해 배율·상태), combo, timing_ring, attack_preview(행동 예상 피해), ambush, damage, enemy_ai, relic_effects
     view/        battle_scene, unit_view, target_view(대상 고리·예고 원판), ambush_fx(매복 연출), attack_fx(투사체·궤적), battle_text(글자 연출), models
   map/           map_generator·dungeon_run·rewards(로직), map_screen·reward_screen·event_screen(화면)
-  hub/           meta_state·save_system(로직), hub_screen·hub_panels·skill_panel(화면)
+  hub/           meta_state·save_system·oaths(로직), hub_screen·hub_panels·skill_panel(화면)
   actors/        unit.gd(전투 데이터 객체), unit_factory.gd(멤버+장비+유물 → Unit)
   fx/            lowpoly, dungeon_set(배경·조명·안개), grim_props(핏자국·뼈·쇠사슬), camera_rig, vfx, flicker_light, sfx(autoload: 합성 효과음)
   ui/            theme_setup, list_menu(공용 선택 목록), screen_base, message_screen, vignette,
                  key_help(조작법), timeline_bar, overhead_bars(머리 위 HP·의도), action_bar(대상·행동 칸), timing_view(타이밍 고리),
                  unit_tooltip(유닛 정보)
-  data/          units, enemies, skills, relics, items, encounters, events, story, config (.json)
+  data/          units, enemies, skills, relics, items, encounters, events, story, oaths, config (.json)
   tests/         로직 단위 테스트 (가능하면 GUT 없이 간단한 assert 스크립트)
   docs/          README.md(기록 목록), 작업 기록/(날짜별 대화·작업), 결정 기록/(중요 결정) — AGENTS.md 규칙
 ```

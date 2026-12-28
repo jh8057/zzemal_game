@@ -1,6 +1,7 @@
 extends SceneTree
 ## 난이도 가늠용 전투 시뮬레이션(화면 없음, 테스트 묶음에는 넣지 않는다).
-## 실행: godot --headless --path . -s res://tests/sim_balance.gd [-- --n=300 --perfect=0.3 --miss=0.25]
+## 실행: godot --headless --path . -s res://tests/sim_balance.gd [-- --n=300 --perfect=0.3 --miss=0.25 --oaths=blood_oath,stone_oath]
+## 맹세는 적 HP·공격과 모닥불 회복만 반영한다(판정 구간은 --perfect·--miss로 흉내 낸다).
 ## 봇: 고른 대상 = HP가 가장 낮은 적. Q 스킬이 준비되면 쓰고, 아니면 평타.
 ##     방패병은 기사 HP가 절반 아래면 도발, 아군 HP가 30% 아래이고 노림받으면 방어.
 ## 타이밍 판정은 perfect / miss 비율로 무작위(나머지 good). 매복도 실제 규칙대로 넣는다.
@@ -11,6 +12,7 @@ const EnemyAI = preload("res://battle/logic/enemy_ai.gd")
 const Combo = preload("res://battle/logic/combo.gd")
 const Ambush = preload("res://battle/logic/ambush.gd")
 const Rewards = preload("res://map/rewards.gd")
+const RelicEffects = preload("res://battle/logic/relic_effects.gd")
 const DataDBScript = preload("res://core/data_db.gd")
 
 var T := {}
@@ -18,6 +20,7 @@ var rng := RandomNumberGenerator.new()
 var p_perfect := 0.3
 var p_miss := 0.25
 var n := 300
+var oath := {}   # 걸어 둔 맹세의 효과 합계
 
 
 func _init() -> void:
@@ -30,6 +33,9 @@ func _init() -> void:
 			p_miss = float(a.trim_prefix("--miss="))
 	for f in DataDBScript.FILES:
 		T[f] = DataDBScript.load_json("res://data/%s.json" % f)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--oaths="):
+			oath = RelicEffects.compute(Array(a.trim_prefix("--oaths=").split(",")), T["oaths"])
 	rng.seed = 11
 	print("timing: perfect %.0f%% miss %.0f%%" % [p_perfect * 100, p_miss * 100])
 	for kind_depth in [["battle", 0], ["battle", 1], ["battle", 3], ["elite", 2], ["elite", 4], ["mimic", 1], ["ambush", 2], ["boss", 5], ["boss", 5, 1]]:
@@ -51,8 +57,8 @@ func _party(hp: Dictionary = {}) -> Array:
 func _enemies(kind: String, depth: int, mods: Dictionary, clears: int = 0) -> Array:
 	var sc: Dictionary = T["config"]["scaling"]
 	var sd := mini(depth, int(sc.get("max_depth", 99)))
-	mods["enemy_hp_mult"] = 1.0 + float(sc["hp_per_row"]) * sd
-	mods["enemy_atk_mult"] = 1.0 + float(sc["atk_per_row"]) * sd
+	mods["enemy_hp_mult"] = 1.0 + float(sc["hp_per_row"]) * sd + float(oath.get("enemy_hp_pct", 0))
+	mods["enemy_atk_mult"] = 1.0 + float(sc["atk_per_row"]) * sd + float(oath.get("enemy_atk_pct", 0))
 	var pool: Array = T["encounters"][Rewards.encounter_key(kind, depth, int(T["config"]["map"]["normal2_from"]))]
 	var group: Array = Rewards.boss_group(T["encounters"], clears) if kind == "boss" else pool[rng.randi() % pool.size()]
 	var out: Array = []
@@ -173,7 +179,7 @@ func _run_report() -> void:
 		for step in [["battle", 0], ["battle", 1], ["battle", 2], ["rest", 0], ["elite", 3], ["battle", 4], ["rest", 0], ["boss", 5]]:
 			if step[0] == "rest":
 				for u in _party():
-					hp[u.uid] = mini(u.max_hp, int(hp.get(u.uid, u.max_hp)) + roundi(u.max_hp * float(T["config"]["rest"]["heal_pct"])))
+					hp[u.uid] = mini(u.max_hp, int(hp.get(u.uid, u.max_hp)) + roundi(u.max_hp * float(T["config"]["rest"]["heal_pct"]) * (1.0 - float(oath.get("rest_heal_cut", 0)))))
 				continue
 			if step[0] == "boss":
 				reach_boss += 1

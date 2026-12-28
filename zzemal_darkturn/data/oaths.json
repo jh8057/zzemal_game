@@ -1,0 +1,30 @@
+{
+  "blood_oath": {
+    "name": "핏빛 맹세",
+    "desc": "적 공격력 +15%",
+    "clears": 1,
+    "gold": 60,
+    "effects": [{ "type": "enemy_atk_pct", "value": 0.15 }]
+  },
+  "stone_oath": {
+    "name": "묘석의 맹세",
+    "desc": "적 HP +20%",
+    "clears": 1,
+    "gold": 50,
+    "effects": [{ "type": "enemy_hp_pct", "value": 0.2 }]
+  },
+  "ash_oath": {
+    "name": "식은 재의 맹세",
+    "desc": "모닥불 회복량 절반",
+    "clears": 2,
+    "gold": 40,
+    "effects": [{ "type": "rest_heal_cut", "value": 0.5 }]
+  },
+  "ember_oath": {
+    "name": "좁은 불씨의 맹세",
+    "desc": "타이밍 판정 구간 -25%",
+    "clears": 3,
+    "gold": 60,
+    "effects": [{ "type": "timing_window_pct", "value": -0.25 }]
+  }
+}

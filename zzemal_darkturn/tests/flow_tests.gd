@@ -67,6 +67,47 @@ func _run() -> void:
 	check(meta.members[friend]["battles"] == 1 and meta.members[friend]["clears"] == 1, "살아 돌아온 동료에게 전투·정복 기록")
 	check(not _params["body"].contains("잠들다"), "아무도 안 쓰러지면 작별 글 없음")
 
+	# 맹세: 첫 정복으로 두 가지가 열리고, 걸고 출정하면 적이 세지고, 지키고 정복하면 골드와 기록이 남는다
+	check(_params["body"].contains("새 맹세가 열렸다: 핏빛 맹세, 묘석의 맹세"), "첫 정복 화면이 열린 맹세를 알림: %s" % _params["body"])
+	check(not _params["body"].contains("맹세를 지켰다"), "맹세를 걸지 않으면 보상 없음")
+	gs.depart()
+	gs.choose_node(gs.run.next_choices()[0])
+	var plain: Dictionary = gs.build_battle("boss")
+	for id in ["blood_oath", "stone_oath", "ember_oath"]:
+		meta.toggle_oath(id)
+	check(gs.build_battle("boss")["mods"] == plain["mods"], "출정 도중에 건 맹세는 이번 출정에 적용되지 않음")
+	gs.depart()
+	check(gs.run.oaths == ["blood_oath", "stone_oath"], "열리지 않은 맹세는 걸리지 않음: %s" % [gs.run.oaths])
+	gs.choose_node(gs.run.next_choices()[0])
+	var sworn: Dictionary = gs.build_battle("boss")
+	check(is_equal_approx(sworn["mods"]["enemy_atk_mult"], plain["mods"]["enemy_atk_mult"] + 0.15), "핏빛 맹세: 적 공격력 +15%")
+	check(is_equal_approx(sworn["mods"]["enemy_hp_mult"], plain["mods"]["enemy_hp_mult"] + 0.2) and sworn["enemies"][0].max_hp > plain["enemies"][0].max_hp, "묘석의 맹세: 적 HP +20%")
+	var gold_sworn: int = meta.gold
+	bus.battle_ended.emit(true)
+	await create_timer(2.0).timeout
+	check(meta.gold == gold_sworn + 110 and _params["body"].contains("골드 +110"), "맹세 보상 골드 +110: %s" % _params["body"])
+	check(meta.oath_clears == {"blood_oath": 1, "stone_oath": 1}, "맹세별 정복 기록")
+	var kept = load("res://hub/meta_state.gd").from_dict(load("res://hub/save_system.gd").load_meta(gs.save_path))
+	check(kept.oaths == meta.oaths and int(kept.oath_clears["blood_oath"]) == 1, "맹세와 기록이 저장됨")
+	meta.oaths = ["ash_oath"]
+	gs.depart()
+	for uid in gs.run.party:
+		gs.run.hp[uid] = 1
+	var rest_id: String = gs.run.next_choices()[0]
+	gs.run.node(rest_id)["type"] = "rest"
+	var surprise: Dictionary = gs.cfg("surprise")
+	var rest_risk = surprise["rest_ambush_chance"]
+	surprise["rest_ambush_chance"] = 0.0
+	gs.choose_node(rest_id)
+	surprise["rest_ambush_chance"] = rest_risk
+	check(int(gs.run.hp["hero"]) == 1 + roundi(gs.run.max_hp["hero"] * 0.175), "식은 재의 맹세: 모닥불 회복 절반")
+	# 뒤 검사는 정복 1번을 기준으로 한다
+	meta.oaths = []
+	meta.clears = 1
+	meta.members[friend]["battles"] = 1
+	meta.members[friend]["clears"] = 1
+	gs.save_game()
+
 	# 일반 승리 → 보상 화면, 유물 선택. 맵에서 미리 보여 준 적과 그대로 싸운다.
 	gs.depart()
 	gs.choose_node(gs.run.next_choices()[0])
