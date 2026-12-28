@@ -18,6 +18,8 @@ export interface LabelOpt {
   oy?: number;
   depth?: number;
   wrap?: number;
+  /** 이 너비를 넘으면 글자를 줄여 맞춘다(글꼴마다 글자 너비가 달라 버튼 밖으로 나가는 것을 막는다) */
+  fit?: number;
   align?: 'left' | 'center';
   alpha?: number;
 }
@@ -89,6 +91,8 @@ export class UiKit {
       .setPosition(Math.round(x), Math.round(y))
       .setVisible(true);
     if (t.text !== s) t.setText(s);
+    // 글자 객체를 돌려쓰므로 줄이지 않을 때도 원래 크기로 되돌린다
+    t.setScale(opt.fit !== undefined && t.width > opt.fit ? opt.fit / t.width : 1);
     return t;
   }
 

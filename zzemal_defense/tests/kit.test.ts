@@ -7,12 +7,18 @@ function fakeText() {
   const t = {
     text: '',
     visible: true,
+    scale: 1,
+    // 글자 하나를 10px로 친다
+    get width() {
+      return t.text.length * 10;
+    },
     style: { fontSize: '', fontFamily: '' },
     setFontFamily: (f: string) => ((t.style.fontFamily = f), t),
     setFontSize: (s: string) => ((t.style.fontSize = s), t),
     setText: (s: string) => ((t.text = s), t),
     setVisible: (v: boolean) => ((t.visible = v), t),
-  } as Record<string, unknown> & { text: string; visible: boolean; style: { fontSize: string; fontFamily: string } };
+    setScale: (v: number) => ((t.scale = v), t),
+  } as Record<string, unknown> & { text: string; visible: boolean; scale: number; style: { fontSize: string; fontFamily: string } };
   for (const m of ['setFontStyle', 'setColor', 'setWordWrapWidth', 'setAlign', 'setOrigin', 'setDepth', 'setAlpha', 'setPosition']) t[m] = () => t;
   return t;
 }
@@ -73,5 +79,19 @@ describe('UiKit', () => {
     kit.button(g, 0, 0, 50, 20, '켬', () => n++);
     expect(kit.click(10, 10)).toBe(true);
     expect(n).toBe(1);
+  });
+
+  it('fit보다 넓은 글자만 줄이고, 다시 쓸 때는 원래 크기로 되돌린다', () => {
+    const { scene, made } = fakeScene();
+    const kit = new UiKit(scene);
+    kit.begin();
+    kit.label(0, 0, '열글자짜리문구입니다', { fit: 50 });
+    expect(made[0].scale).toBe(0.5);
+    kit.begin();
+    kit.label(0, 0, '짧다', { fit: 50 });
+    expect(made[0].scale).toBe(1);
+    kit.begin();
+    kit.label(0, 0, '열글자짜리문구입니다');
+    expect(made[0].scale).toBe(1);
   });
 });
