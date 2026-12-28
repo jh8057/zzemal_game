@@ -3,6 +3,7 @@ extends Node3D
 
 const DungeonSet = preload("res://fx/dungeon_set.gd")
 const Models = preload("res://battle/view/models.gd")
+const Oaths = preload("res://hub/oaths.gd")
 const HubPanels = preload("res://hub/hub_panels.gd")
 const ListMenu = preload("res://ui/list_menu.gd")
 const ThemeSetup = preload("res://ui/theme_setup.gd")
@@ -71,8 +72,14 @@ func refresh() -> void:
 	var party_names: Array = []
 	for uid in meta.party:
 		party_names.append(meta.members[uid]["name"])
+	var oath_table: Dictionary = DataDB.table("oaths")
+	var sworn: Array = GameState.active_oaths()
+	var oath_line := "\n맹세: %s (정복하면 골드 +%d)" % [Oaths.names(sworn, oath_table), Oaths.gold(sworn, oath_table)] if not sworn.is_empty() else ""
+	var oaths_open: bool = not Oaths.unlocked(oath_table, meta.clears).is_empty()
 	_main_menu.set_items("", [
-		{"id": "depart", "label": "출정", "desc": "파티: " + " · ".join(party_names)},
+		{"id": "depart", "label": "출정", "desc": "파티: " + " · ".join(party_names) + oath_line},
+		{"id": "oaths", "label": "맹세" + (" (%d)" % sworn.size() if not sworn.is_empty() else ""), "disabled": not oaths_open,
+			"desc": "출정에 제약을 걸고, 지킨 채 정복하면 골드를 더 받는다." if oaths_open else "던전을 한 번 정복하면 열린다."},
 		{"id": "party", "label": "파티 편성", "desc": "출정할 동료와 순서(전투 시작 위치)를 정한다."},
 		{"id": "hire", "label": "고용", "desc": "동료를 고용한다. (임시: 허브 기능 확정 전)"},
 		{"id": "shop", "label": "장비 상점"},

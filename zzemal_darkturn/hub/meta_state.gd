@@ -12,6 +12,8 @@ var graveyard: Array = []      # {name, class_id, run, place, battles, clears}
 var relics: Array = []         # 전멸 전까지 유지되는 유물(임시 규칙)
 var runs := 0
 var clears := 0
+var oaths: Array = []          # 다음 출정에 걸어 둔 맹세 id
+var oath_clears: Dictionary = {}  # 맹세 id → 그 맹세를 지키고 정복한 횟수
 var next_uid := 1
 
 
@@ -128,6 +130,21 @@ func move_in_party(uid: String, delta: int) -> void:
 	party[j] = uid
 
 
+## 맹세 걸기/풀기.
+func toggle_oath(id: String) -> void:
+	if id in oaths:
+		oaths.erase(id)
+	else:
+		oaths.append(id)
+
+
+## 맹세를 지키고 정복했다: 골드를 받고 맹세마다 횟수를 남긴다.
+func fulfil_oaths(ids: Array, reward: int) -> void:
+	gold += reward
+	for id in ids:
+		oath_clears[id] = int(oath_clears.get(id, 0)) + 1
+
+
 ## 함께한 기록: key = "battles"(함께 싸운 전투) 또는 "clears"(함께한 정복).
 func add_service(uids: Array, key: String) -> void:
 	for uid in uids:
@@ -160,7 +177,7 @@ func bury(uid: String, run_no: int, place: String) -> void:
 
 func to_dict() -> Dictionary:
 	return {"gold": gold, "inventory": inventory, "members": members, "party": party, "graveyard": graveyard,
-		"relics": relics, "runs": runs, "clears": clears, "next_uid": next_uid}
+		"relics": relics, "runs": runs, "clears": clears, "oaths": oaths, "oath_clears": oath_clears, "next_uid": next_uid}
 
 
 static func from_dict(d: Dictionary):
@@ -173,6 +190,8 @@ static func from_dict(d: Dictionary):
 	m.relics = d.get("relics", [])
 	m.runs = int(d.get("runs", 0))
 	m.clears = int(d.get("clears", 0))
+	m.oaths = d.get("oaths", [])
+	m.oath_clears = d.get("oath_clears", {})
 	m.next_uid = int(d.get("next_uid", 1))
 	for uid in m.members:
 		if typeof(m.members[uid].get("equip")) != TYPE_DICTIONARY:

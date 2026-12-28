@@ -5,6 +5,7 @@ extends Control
 const ThemeSetup = preload("res://ui/theme_setup.gd")
 const Vignette = preload("res://ui/vignette.gd")
 const Icons = preload("res://map/map_icons.gd")
+const Oaths = preload("res://hub/oaths.gd")
 const Rewards = preload("res://map/rewards.gd")
 
 const ROOM := 26.0           # 방 반 크기(px)
@@ -207,8 +208,13 @@ func _draw_status(o: Vector2) -> void:
 		relic_names.append(DataDB.table("relics")[rid]["name"])
 	draw_string(_font, o + Vector2(0, 28), "유물  " + (", ".join(relic_names) if not relic_names.is_empty() else "없음"),
 		HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.62 - o.x - 20, 14, ThemeSetup.TEXT)
+	var y := 56.0
+	if not _run.oaths.is_empty():
+		draw_string(_font, o + Vector2(0, y), "맹세  " + Oaths.names(_run.oaths, DataDB.table("oaths")),
+			HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.62 - o.x - 20, 14, Color(1, 0.62, 0.35))
+		y += 28.0
 	if _run.curse > 0:
-		draw_string(_font, o + Vector2(0, 56), "저주 %d · 적 공격력 증가" % _run.curse, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.4, 0.3))
+		draw_string(_font, o + Vector2(0, y), "저주 %d · 적 공격력 증가" % _run.curse, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.4, 0.3))
 
 
 func _draw_selection(o: Vector2) -> void:

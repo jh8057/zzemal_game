@@ -16,6 +16,7 @@ var relics_gained: Array = []
 var relic_dry := 0           # 확률 보상(일반 전투 등)에서 연달아 유물을 못 받은 횟수
 var fallen: Array = []       # 이번 런에서 쓰러진 동료 uid
 var curse := 0               # 이벤트 저주 횟수(적 공격력 증가)
+var oaths: Array = []        # 이번 출정에 걸고 온 맹세 id
 var revealed := {}           # 방 종류가 보이는 방 id
 var note := ""               # 맵 화면에 한 번 띄울 알림
 var sight := 1

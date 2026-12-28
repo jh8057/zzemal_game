@@ -3,6 +3,7 @@ extends RefCounted
 
 const ListMenu = preload("res://ui/list_menu.gd")
 const MetaState = preload("res://hub/meta_state.gd")
+const Oaths = preload("res://hub/oaths.gd")
 const SkillPanel = preload("res://hub/skill_panel.gd")
 
 const SLOT_NAMES := {"weapon": "무기", "armor": "갑옷", "trinket": "장신구"}
@@ -19,6 +20,7 @@ func _init(hub_screen) -> void:
 
 func open(id: String) -> void:
 	match id:
+		"oaths": oaths()
 		"party": party()
 		"hire": hire()
 		"shop": shop()
@@ -62,6 +64,27 @@ func _class_line(class_id: String) -> String:
 		if not pool.is_empty():
 			skills.append("|".join(pool.map(func(id): return DataDB.skill(id).get("name", id))))
 	return "%s · HP %d 공격 %d 방어 %d 속도 %d · %s" % [d.get("class", class_id), int(d["hp"]), int(d["atk"]), int(d["def"]), int(d["speed"]), "/".join(skills)]
+
+
+# --- 맹세 ---
+
+func oaths() -> void:
+	var meta = _meta()
+	var table: Dictionary = DataDB.table("oaths")
+	var open_ids: Array = Oaths.unlocked(table, meta.clears)
+	var items: Array = []
+	for id in table:
+		var o: Dictionary = table[id]
+		if not id in open_ids:
+			items.append({"id": id, "label": "???", "disabled": true, "desc": "%d번 정복하면 열린다." % int(o["clears"])})
+			continue
+		var done := int(meta.oath_clears.get(id, 0))
+		items.append({"id": id, "label": "%s%s  +%dG" % ["[걸었다] " if id in meta.oaths else "", o["name"], int(o["gold"])],
+			"desc": o["desc"] + "\n" + ("이 맹세를 지키고 정복 %d번" % done if done > 0 else "아직 지켜 낸 적 없다")})
+	_menu("맹세 · 지키고 정복하면 골드 +%d" % Oaths.gold(GameState.active_oaths(), table), items, func(id, _j):
+		meta.toggle_oath(id)
+		_commit()
+		oaths(), true)
 
 
 # --- 편성 ---

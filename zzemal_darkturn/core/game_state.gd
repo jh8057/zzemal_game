@@ -7,6 +7,7 @@ const DungeonRun = preload("res://map/dungeon_run.gd")
 const MapGenerator = preload("res://map/map_generator.gd")
 const Rewards = preload("res://map/rewards.gd")
 const UnitFactory = preload("res://actors/unit_factory.gd")
+const Oaths = preload("res://hub/oaths.gd")
 const RelicEffects = preload("res://battle/logic/relic_effects.gd")
 const Ambush = preload("res://battle/logic/ambush.gd")
 
@@ -71,6 +72,16 @@ func relic_mods() -> Dictionary:
 	return RelicEffects.compute(meta.relics, DataDB.table("relics"))
 
 
+## 지금 걸려 있는 맹세(출정 전 거점 기준).
+func active_oaths() -> Array:
+	return Oaths.active(meta.oaths, DataDB.table("oaths"), meta.clears)
+
+
+## 이번 출정에 걸고 온 맹세의 효과 합계.
+func oath_mods() -> Dictionary:
+	return RelicEffects.compute(run.oaths, DataDB.table("oaths"))
+
+
 func member_max_hp(uid: String) -> int:
 	return UnitFactory.max_hp_of(meta.members[uid], DataDB.table("units"), DataDB.table("items"), relic_mods())
 
@@ -85,6 +96,7 @@ func depart() -> void:
 	var map: Dictionary = MapGenerator.generate(cfg("map"), rng)
 	Rewards.assign_encounters(map["nodes"], DataDB.table("encounters"), int(cfg("map").get("normal2_from", 3)), rng, meta.clears)
 	run = DungeonRun.new(map, meta.party, max_hps, int(cfg("map").get("sight", 1)))
+	run.oaths = active_oaths()
 	goto("map")
 
 
@@ -110,7 +122,7 @@ func choose_node(id: String) -> void:
 			if rng.randf() < float(cfg("surprise").get("rest_ambush_chance", 0)):
 				goto("message", {"title": "습격", "body": "모닥불에 손을 뻗는 순간, 어둠이 먼저 움직였다.\n불은 짓밟혀 꺼졌다.", "next": "battle", "next_params": {"kind": "ambush"}})
 				return
-			var pct := float(cfg("rest").get("heal_pct", 0.3))
+			var pct := float(cfg("rest").get("heal_pct", 0.3)) * (1.0 - float(oath_mods().get("rest_heal_cut", 0)))
 			run.heal_pct(pct)
 			goto("message", {"title": "휴식", "body": "꺼져 가는 모닥불 곁에서 숨을 고른다.\n벽 너머에서 무언가 긁는 소리가 멎지 않는다.\n파티 HP %d%% 회복." % roundi(pct * 100), "next": "map"})
 		"treasure":
@@ -124,6 +136,9 @@ func choose_node(id: String) -> void:
 func build_battle(kind: String) -> Dictionary:
 	_battle_kind = kind
 	var mods := relic_mods()
+	var oath := oath_mods()
+	for k in oath:
+		mods[k] = float(mods.get(k, 0)) + float(oath[k])
 	var allies: Array = []
 	for i in run.party.size():
 		var uid: String = run.party[i]
@@ -134,8 +149,8 @@ func build_battle(kind: String) -> Dictionary:
 		mods["enemy_first"] = 1.0
 	var sc := cfg("scaling")
 	var sd := mini(depth, int(sc.get("max_depth", 99)))
-	mods["enemy_hp_mult"] = 1.0 + float(sc.get("hp_per_row", 0)) * sd
-	mods["enemy_atk_mult"] = 1.0 + float(sc.get("atk_per_row", 0)) * sd + float(sc.get("curse_atk", 0)) * run.curse
+	mods["enemy_hp_mult"] = 1.0 + float(sc.get("hp_per_row", 0)) * sd + float(mods.get("enemy_hp_pct", 0))
+	mods["enemy_atk_mult"] = 1.0 + float(sc.get("atk_per_row", 0)) * sd + float(sc.get("curse_atk", 0)) * run.curse + float(mods.get("enemy_atk_pct", 0))
 	# 맵에서 미리 보여 준 적과 그대로 싸운다. 미믹·습격·이벤트 전투는 방에 정해 둔 적이 없어 지금 뽑는다.
 	var group: Array = room.get("group", []) if room.get("type", "") == kind else []
 	if group.is_empty():
@@ -254,9 +269,18 @@ func _bury_fallen() -> String:
 func _finish_run(cleared: bool, farewell: String = "") -> void:
 	var body := ""
 	if cleared:
+		var table: Dictionary = DataDB.table("oaths")
+		var before: Array = Oaths.unlocked(table, meta.clears)
 		meta.clears += 1
+		var opened: Array = Oaths.unlocked(table, meta.clears).filter(func(id): return not id in before)
 		var next_boss: String = Rewards.boss_group(DataDB.table("encounters"), meta.clears)[0]
 		body = "%s\n획득 골드 %d · 유물 %d개는 다음 출정에도 함께한다.\n다음 출정의 보스: %s" % [boss_data()["defeat"], run.gold_earned, meta.relics.size(), DataDB.table("enemies")[next_boss]["name"]]
+		if not run.oaths.is_empty():
+			var reward := Oaths.gold(run.oaths, table)
+			meta.fulfil_oaths(run.oaths, reward)
+			body += "\n맹세를 지켰다: %s · 골드 +%d" % [Oaths.names(run.oaths, table), reward]
+		if not opened.is_empty():
+			body += "\n거점에 새 맹세가 열렸다: %s" % Oaths.names(opened, table)
 	else:
 		for uid in run.party:
 			if uid != MetaState.HERO_UID and not uid in run.fallen:
