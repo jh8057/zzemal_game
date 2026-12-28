@@ -81,31 +81,34 @@ export function drawBottomBar(ui: UiKit, g: Phaser.GameObjects.Graphics, h: Bott
   });
 
   // 오른쪽: 전투 시작 / 다음 라운드(초읽기·빨리 부르기 보너스)
-  const bx = WIDTH - 150;
-  const bw = 136;
+  // 병사 카드 6장(DECK_SIZE)이 x 960까지 오므로 두 버튼은 968~1266 안에 둔다
+  const bw = 160;
+  const bx = WIDTH - 14 - bw;
   if (w.phase === 'build') {
     const first = w.round === 0;
     ui.button(g, bx, cy + 4, bw, ch - 8, '', h.startRound, { state: 'danger' });
     ui.label(bx + bw / 2, cy + 24, first ? '전투 시작' : '다음 라운드', { size: 14, ox: 0.5, oy: 0.5, color: UI.bone });
     const sub = first ? 'Space' : `${Math.ceil(w.nextIn ?? 0)}초 뒤 자동 · 지금 +${w.earlyBonus()}G`;
-    ui.label(bx + bw / 2, cy + 50, sub, { ox: 0.5, oy: 0.5, color: '#ffd9c8' });
+    ui.label(bx + bw / 2, cy + 50, sub, { ox: 0.5, oy: 0.5, color: '#ffd9c8', fit: bw - 16 });
     if (!first && w.nextIn !== null) g.fillStyle(0xffffff, 0.25).fillRoundedRect(bx + 8, cy + ch - 14, (bw - 16) * (w.nextIn / NEXT_ROUND.autoDelay), 4, 2);
   } else if (w.phase === 'wave') {
     // 다음 라운드 미리 부르기(그 라운드 마지막 적이 나오기 20초 전부터)
     if (w.endless || w.round < w.finalRound) {
-      const nx = bx - 118;
+      const nw = 130;
+      const nx = bx - 8 - nw;
       const can = w.canCallNext();
-      ui.button(g, nx, cy + 4, 110, ch - 8, '', h.startRound, { state: can ? 'danger' : 'off' });
-      ui.label(nx + 55, cy + 24, nextRoundLabel(w.chapter, w.round), { size: 14, ox: 0.5, oy: 0.5, color: can ? UI.bone : UI.dim });
-      ui.label(nx + 55, cy + 50, can ? `미리 +${w.earlyBonus()}G` : `${Math.ceil(w.callOpensIn())}초 뒤 가능`, { ox: 0.5, oy: 0.5, color: can ? '#ffd9c8' : UI.faint });
+      ui.button(g, nx, cy + 4, nw, ch - 8, '', h.startRound, { state: can ? 'danger' : 'off' });
+      ui.label(nx + nw / 2, cy + 24, nextRoundLabel(w.chapter, w.round), { size: 14, ox: 0.5, oy: 0.5, color: can ? UI.bone : UI.dim, fit: nw - 14 });
+      ui.label(nx + nw / 2, cy + 50, can ? `미리 +${w.earlyBonus()}G` : `${Math.ceil(w.callOpensIn())}초 뒤 가능`, { ox: 0.5, oy: 0.5, color: can ? '#ffd9c8' : UI.faint });
     }
     // 위 화살비·아래 얼음 숨결 버튼(남은 재사용 시간은 왼쪽에서 차오르는 막대)
     const bh = (ch - 12) / 2;
     const skill = (y: number, title: string, left: number, cooldown: number, ready: string, on: boolean, fn: () => void) => {
       ui.button(g, bx, y, bw, bh, '', fn, { state: left > 0 ? 'off' : on ? 'on' : 'normal' });
       if (left > 0) g.fillStyle(UI.bronze, 0.35).fillRect(bx + 4, y + 4, (bw - 8) * (1 - left / cooldown), bh - 8);
-      ui.label(bx + 10, y + bh / 2, title, { oy: 0.5, color: left > 0 ? UI.dim : UI.goldText });
-      ui.label(bx + bw - 10, y + bh / 2, left > 0 ? `${Math.ceil(left)}초` : ready, { ox: 1, oy: 0.5, color: UI.faint });
+      const name = ui.label(bx + 10, y + bh / 2, title, { oy: 0.5, color: left > 0 ? UI.dim : UI.goldText });
+      // 오른쪽 글자는 이름 뒤에 남은 자리 안에만 쓴다
+      ui.label(bx + bw - 10, y + bh / 2, left > 0 ? `${Math.ceil(left)}초` : ready, { ox: 1, oy: 0.5, color: UI.faint, fit: bw - 28 - name.width });
     };
     const aiming = h.aimingRain;
     skill(cy + 4, aiming ? '맵을 누르세요' : 'Q 화살비', w.rainCooldownLeft(), ARROW_RAIN.cooldown, aiming ? '' : `피해 ${w.rainDamage()}`, aiming, h.toggleRain);

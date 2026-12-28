@@ -63,7 +63,7 @@ export function drawEnemyPanel(ui: UiKit, g: Phaser.GameObjects.Graphics, h: Ene
     if (h.hasTexture(ek)) ui.icon(x0 + 27, y + 15, ek, { scale: h.fitScale(ek, 30, 1) });
     else ui.icon(x0 + 27, y + 15, 'icon-skull', { scale: 0.85, tint: def.boss ? 0xff8a7a : 0xcfc4ad });
     if (warnings.some((q) => q.enemies.includes(kind))) g.lineStyle(2, UI.bloodLight, 1).strokeRoundedRect(x0 + 12, y, 30, 30, 6);
-    ui.label(x0 + 48, y + 2, def.name, { color: def.boss ? UI.red : UI.bone, wrap: cw - 64 });
+    ui.label(x0 + 48, y + 2, def.name, { color: def.boss ? UI.red : UI.bone, fit: cw - 58 });
     const traits = enemyTraits(def);
     ui.label(x0 + 48, y + 17, [def.boss ? '보스' : `× ${n}`, ...traits].join(' · '), { color: def.boss ? UI.red : traits.length ? UI.goldText : UI.dim });
     y += 38;
