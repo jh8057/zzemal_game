@@ -25,7 +25,7 @@ func _ready() -> void:
 	EventBus.ui_confirmed.connect(play.bind("confirm", -6))
 	EventBus.action_started.connect(func(a, _s, _t, _w, _c): play("telegraph" if not a.is_ally else "tick", -8))
 	EventBus.action_denied.connect(func(_a, _r): play("whiff", -12))
-	EventBus.timing_judged.connect(func(_t, r): play({"perfect": "parry", "good": "tick"}.get(r, "whiff"), -4 if r == "perfect" else -8))
+	EventBus.timing_judged.connect(func(_t, r, _lean): play({"perfect": "parry", "good": "tick"}.get(r, "whiff"), -4 if r == "perfect" else -8))
 	EventBus.ambush_started.connect(func(_s): _ambush_sound())
 	EventBus.ambush_finished.connect(func(): duck(-14.0, 2.5))
 	EventBus.unit_spawned.connect(func(_u): play("roar", 2))

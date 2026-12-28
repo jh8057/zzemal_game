@@ -10,11 +10,15 @@ const GOOD := "good"
 const MISS := "miss"
 const PENDING := ""
 
+const EARLY := "early"
+const LATE := "late"
+
 var start_ms: float
 var hit_ms: float
 var perfect_ms: float
 var good_ms: float
 var result := PENDING
+var offset_ms := 0.0      # 누른 순간 - 겹치는 순간(음수 = 빨랐다). 안 누르면 good 구간의 끝
 
 
 func _init(now_ms: float, lead_ms: float, perfect: float, good: float) -> void:
@@ -36,7 +40,8 @@ static func from_config(now_ms: float, cfg: Dictionary, mods: Dictionary, rng: R
 func press(now_ms: float) -> String:
 	if result != PENDING:
 		return result
-	var d := absf(now_ms - hit_ms)
+	offset_ms = now_ms - hit_ms
+	var d := absf(offset_ms)
 	result = PERFECT if d <= perfect_ms else (GOOD if d <= good_ms else MISS)
 	return result
 
@@ -45,7 +50,15 @@ func press(now_ms: float) -> String:
 func finished(now_ms: float) -> bool:
 	if result == PENDING and now_ms > hit_ms + good_ms:
 		result = MISS
+		offset_ms = good_ms
 	return result != PENDING
+
+
+## 완벽이 아닐 때 어느 쪽으로 어긋났는지. 안 누르고 지나간 것도 늦은 것으로 본다. 완벽이거나 판정 전이면 "".
+func lean() -> String:
+	if result == PENDING or result == PERFECT:
+		return ""
+	return EARLY if offset_ms < 0.0 else LATE
 
 
 ## 0 = 시작, 1 = 겹치는 순간. 지나면 1보다 커진다(연출용).

@@ -16,6 +16,7 @@ import {
   TILE,
   TOP,
   soldierById,
+  soldierMaxHp,
   towerLevel,
 } from '../config';
 import type { Tower, World } from '../logic/world';
@@ -33,6 +34,8 @@ export interface TowerPopupHost {
   sell: () => void;
   cycleAim: () => void;
 }
+
+const UNDER_ATTACK = '맞는 중:';
 
 /** 타워 창에 쓸 글 줄. 강화할 수 있으면 마지막 줄이 '다음 단계' 설명이다 */
 export function towerPopupLines(w: World, sel: Tower): string[] {
@@ -62,6 +65,11 @@ export function towerPopupLines(w: World, sel: Tower): string[] {
   if (ground === 'crystal') lines.push(`수정 밭: 피해 +${Math.round(CRYSTAL_DAMAGE_BONUS * 100)}%`);
   if (ground === 'pedestal') lines.push(`받침돌: 사거리 +${PEDESTAL_RANGE_BONUS}, 피해 +${Math.round(PEDESTAL_DAMAGE_BONUS * 100)}%`);
   if (sel.kind !== 'drum') lines.push(`이번 판 준 피해 ${Math.round(sel.dealt ?? 0)}`);
+  // 길막: 남은 체력, 붙잡은 적 수, 지금 피해로 버틸 시간. 안 맞을 때도 한 줄을 두어 아래 버튼이 움직이지 않게 한다
+  const hit = w.damageTaken(sel);
+  lines.unshift(hit > 0 ? `${UNDER_ATTACK} 초당 −${Math.round(hit)} · 약 ${Math.ceil(Math.max(0, sel.hp) / hit)}초 버팀` : '공격받지 않음');
+  const more = cost === null ? 0 : soldierMaxHp(sel.kind, sel.level + 1) - sel.maxHp;
+  lines.unshift(`체력 ${Math.ceil(Math.max(0, sel.hp))}/${sel.maxHp}${more > 0 ? ` (강화 +${more})` : ''}`, `붙잡은 적 ${w.heldCount(sel)}/${w.holdCap(sel)}`);
   const hero = w.nextIsHero(sel);
   if (sel.soldier) {
     const sd = soldierById(sel.soldier);
@@ -106,7 +114,7 @@ export function drawTowerPopup(ui: UiKit, g: Phaser.GameObjects.Graphics, h: Tow
   ui.frame(g, px, py, pw, ph, UI.panel);
   ui.label(px + 14, py + 12, w.unitName(sel), { size: 14, color: UI.goldText });
   ui.label(px + pw - 14, py + 13, sel.level >= HERO_LEVEL ? '영웅' : '★'.repeat(sel.level) + '☆'.repeat(MAX_LEVEL - sel.level), { ox: 1, color: UI.goldText });
-  lines.forEach((l, i) => ui.label(px + 14, py + 38 + i * 16, l, { color: i === lines.length - 1 && cost !== null ? UI.dim : UI.bone, wrap: pw - 28 }));
+  lines.forEach((l, i) => ui.label(px + 14, py + 38 + i * 16, l, { color: l.startsWith(UNDER_ATTACK) ? UI.red : i === lines.length - 1 && cost !== null ? UI.dim : UI.bone, wrap: pw - 28 }));
   // 창을 누를 때 아래 맵이 눌리지 않게 막는다(버튼보다 먼저 넣어 버튼이 위에 오게)
   ui.hit(px, py, pw, ph, () => {});
   const by = py + ph - 40;

@@ -83,9 +83,14 @@ func depart() -> void:
 	for uid in meta.party:
 		max_hps[uid] = member_max_hp(uid)
 	var map: Dictionary = MapGenerator.generate(cfg("map"), rng)
-	Rewards.assign_encounters(map["nodes"], DataDB.table("encounters"), int(cfg("map").get("normal2_from", 3)), rng)
+	Rewards.assign_encounters(map["nodes"], DataDB.table("encounters"), int(cfg("map").get("normal2_from", 3)), rng, meta.clears)
 	run = DungeonRun.new(map, meta.party, max_hps, int(cfg("map").get("sight", 1)))
 	goto("map")
+
+
+## 이번 출정 보스의 적 데이터(이름·쓰러질 때 문장). 보스 방 묶음의 첫 번째가 보스다.
+func boss_data() -> Dictionary:
+	return DataDB.table("enemies")[run.node(run.map["boss"])["group"][0]]
 
 
 ## 방 이동. 처음 들어간 방만 내용이 일어나고, 들렀던 방은 지나가기만 한다.
@@ -150,16 +155,18 @@ func _on_battle_ended(victory: bool) -> void:
 	var hp_after := {}
 	for u in _battle_allies:
 		hp_after[u.uid] = u.hp
+	meta.add_service(hp_after.keys(), "battles")
 	if not victory:
 		_finish_run(false)
 		return
 	run.apply_battle(hp_after, MetaState.HERO_UID)
 	run.change_hp_all(int(relic_mods().get("post_battle_heal", 0)))
-	_bury_fallen()
+	var farewell := _bury_fallen()
 	if _battle_kind == "boss":
-		_finish_run(true)
+		meta.add_service(run.party, "clears")
+		_finish_run(true, farewell)
 	else:
-		_offer_reward(_battle_kind, "승리", "")
+		_offer_reward(_battle_kind, "승리", farewell)
 
 
 func _offer_reward(kind: String, title: String, body: String) -> void:
@@ -231,25 +238,35 @@ func _event_join() -> String:
 	return "%s(%s)이(가) 합류했다." % [meta.members[uid]["name"], DataDB.unit(class_id).get("class", class_id)]
 
 
-func _bury_fallen() -> void:
+## 쓰러진 동료를 묻고, 화면에 띄울 작별 글을 돌려준다(없으면 빈 글).
+func _bury_fallen() -> String:
+	var lines: Array = []
 	for uid in run.fallen:
 		if meta.members.has(uid):
+			var m: Dictionary = meta.members[uid]
+			lines.append("%s %s, 여기 잠들다. %s" % [DataDB.unit(m["class_id"]).get("class", ""), m["name"], MetaState.service_text(m)])
 			meta.bury(uid, meta.runs, "%d구역" % (int(run.node(run.current).get("depth", 0)) + 1))
+	if not lines.is_empty():
+		lines.append("지니던 장비는 거점 창고로 돌아갔다.")
+	return "\n".join(lines)
 
 
-func _finish_run(cleared: bool) -> void:
+func _finish_run(cleared: bool, farewell: String = "") -> void:
 	var body := ""
 	if cleared:
 		meta.clears += 1
-		body = "텅 빈 왕이 쓰러졌다.\n획득 골드 %d · 유물 %d개는 다음 출정에도 함께한다." % [run.gold_earned, meta.relics.size()]
+		var next_boss: String = Rewards.boss_group(DataDB.table("encounters"), meta.clears)[0]
+		body = "%s\n획득 골드 %d · 유물 %d개는 다음 출정에도 함께한다.\n다음 출정의 보스: %s" % [boss_data()["defeat"], run.gold_earned, meta.relics.size(), DataDB.table("enemies")[next_boss]["name"]]
 	else:
 		for uid in run.party:
 			if uid != MetaState.HERO_UID and not uid in run.fallen:
 				run.fallen.append(uid)
-		_bury_fallen()
+		farewell = _bury_fallen()
 		var lost: int = meta.relics.size()
 		meta.relics = []
 		body = "파티가 전멸했다. 방랑기사는 거점에서 다시 눈을 뜬다.\n쓰러진 동료는 돌아오지 않는다. 유물 %d개를 잃었다. (장비·골드는 유지)" % lost
+	if farewell != "":
+		body += "\n\n" + farewell
 	run = null
 	save_game()
 	goto("message", {"title": "던전 정복" if cleared else "전멸", "body": body, "next": "hub"})

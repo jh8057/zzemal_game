@@ -31,6 +31,7 @@ import { placementHints } from '../ui/infoText';
 import { drawBanner, drawBossBars, drawToasts, type Banner, type Toast, type Tone } from '../ui/mapOverlays';
 import { drawEffects, type Effect } from '../ui/effects';
 import { drawTerrainFx } from '../ui/terrainFx';
+import { drawRouteDots } from '../ui/routeDots';
 import { drawHerald, type HeraldIntro } from '../ui/herald';
 import { drawEnemyPanel } from '../ui/enemyPanel';
 import { MAP_BOTTOM, MAP_H, MAP_W, PLACE, RIGHT_X, UI, pf } from '../ui/theme';
@@ -797,26 +798,9 @@ export class GameScene extends Phaser.Scene {
       return fl.life > 0;
     });
 
-    // 열린 전장(27차): 둥지 입구 칸마다 적이 지금 올 길(넓은 길의 줄)을 흐르는 점선으로 보여 준다. 병사를 세우면 바로 바뀐다.
-    // 여러 줄이 지나는 칸에는 점을 한 번만 찍는다
-    {
-      const flowT = (this.time.now / 600) % 1;
-      const drawn = new Set<string>();
-      w.map.nests.forEach((_, ni) => {
-        for (const { start, route } of w.laneRoutes(ni)) {
-          const tiles = [start, ...route];
-          for (let i = 1; i < tiles.length; i++) {
-            const k = `${tiles[i - 1].x},${tiles[i - 1].y}>${tiles[i].x},${tiles[i].y}`;
-            if (drawn.has(k)) continue;
-            drawn.add(k);
-            const x = (tiles[i - 1].x + 0.5 + (tiles[i].x - tiles[i - 1].x) * flowT) * TILE;
-            const y = TOP + (tiles[i - 1].y + 0.5 + (tiles[i].y - tiles[i - 1].y) * flowT) * TILE;
-            g.fillStyle(0x0b0807, w.phase === 'build' ? 0.55 : 0.3).fillCircle(x, y, 4.5);
-            g.fillStyle(0xd8a050, w.phase === 'build' ? 0.75 : 0.35).fillCircle(x, y, 3);
-          }
-        }
-      });
-    }
+    // 적이 올 길. 병사를 세울 칸 위에 마우스를 두면 세운 뒤의 길을 미리 보여 준다
+    const spot = this.mode.kind === 'soldier' && this.hover && w.checkSoldier(this.mode.id, this.hover).ok ? this.hover : null;
+    drawRouteDots(g, w.allLanes(), spot ? w.previewBlock(spot).lanes : null, w.phase === 'build', this.time.now);
 
     // 타워 모드: 지을 수 있는 칸을 옅게 표시
     if (this.mode.kind === 'soldier') {
@@ -1003,10 +987,13 @@ export class GameScene extends Phaser.Scene {
     if (!w.checkSoldier(sid, h).ok) return;
     const text = placementHints(w, kind, h, sid).join(' · ');
     if (!text) return;
-    const cx = Math.min(Math.max(MAP_X + h.x * TILE + TILE / 2, MAP_X + 120), RIGHT_X - 120);
-    const y = TOP + h.y * TILE - 26;
-    const ty = y < TOP + 4 ? TOP + (h.y + 1) * TILE + 8 : y;
-    const t = this.label(cx, ty, text, { ox: 0.5, color: UI.goldText, depth: 5 });
+    // 바로 옆 칸으로 비켜 가는 길을 가리지 않게 한 칸 띄운다
+    const y = TOP + (h.y - 1) * TILE - 24;
+    const ty = y < TOP + 4 ? TOP + (h.y + 2) * TILE + 6 : y;
+    const t = this.label(0, ty, text, { ox: 0.5, color: UI.goldText, depth: 5 });
+    const half = t.width / 2 + 10;
+    const cx = Math.min(Math.max(MAP_X + h.x * TILE + TILE / 2, MAP_X + half), RIGHT_X - half);
+    t.setX(cx);
     g.fillStyle(UI.frameDark, 0.85).fillRoundedRect(cx - t.width / 2 - 6, ty - 3, t.width + 12, t.height + 6, 6);
   }
 

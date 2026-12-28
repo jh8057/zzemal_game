@@ -43,6 +43,7 @@ func _init() -> void:
 	test_relics()
 	test_enemy_ai()
 	test_enrage()
+	test_weeping_queen()
 	test_ambush()
 	test_summon_and_loadout()
 	test_combo()
@@ -115,6 +116,9 @@ func test_timing_ring() -> void:
 	check(e.press(300.0) == TimingRing.MISS, "너무 이르면 빗나감")
 	var n = TimingRing.new(0.0, 800.0, 70.0, 160.0)
 	check(not n.finished(950.0) and n.finished(961.0) and n.result == TimingRing.MISS, "안 누르면 빗나감으로 끝남")
+	check([r.lean(), g.lean(), e.lean(), n.lean()] == ["", "late", "early", "late"], "어긋난 쪽: 완벽은 없음, 늦음, 이름, 안 누르면 늦음")
+	var early = TimingRing.new(0.0, 800.0, 70.0, 160.0)
+	check(early.lean() == "" and early.press(700.0) == TimingRing.GOOD and early.lean() == "early" and early.offset_ms == -100.0, "어긋난 쪽: 판정 전에는 없음, 조금 이른 좋음은 빨랐다")
 	var w = TimingRing.from_config(0.0, D["config"], {"timing_window_pct": 0.5, "ring_slow_ms": 200}, _rng())
 	check(is_equal_approx(w.perfect_ms, 105.0) and w.hit_ms >= 820.0, "매의 눈 +50%%·모래시계 +0.2초 (%.0f, %.0f)" % [w.perfect_ms, w.hit_ms])
 	check(TimingRing.power_mult("miss", D["config"], {}) == 0.5 and TimingRing.power_mult("miss", D["config"], {"miss_forgive": 1}) == 1.0, "빗나감 절반, 사냥꾼의 맥박이면 보통")
@@ -426,6 +430,22 @@ func test_enemy_ai() -> void:
 	var k = _unit("hollow_king", "enemies", false)
 	var st2 = _state([a], [k])
 	check(st2.targets_for(k, "dark_nova").size() == 1 and st2.targets_for(k, "sweep", a) == [a], "적 전체기·단일기 대상")
+
+
+## 통곡의 왕비: 입맞춤으로 깎은 만큼 회복하고, 방어하면 피해와 회복이 함께 준다.
+func test_weeping_queen() -> void:
+	var healed: Array = []
+	for guarded in [false, true]:
+		var a = _unit("hero", "units", true)
+		var q = _unit("weeping_queen", "enemies", false)
+		var st = _state([a], [q])
+		if guarded:
+			a.statuses["guard"] = true
+		q.hp = 100
+		var r: Array = st.resolve(q, "soul_kiss", [a])
+		check(int(r[0]["amount"]) > 0 and q.hp == 100 + int(r[0]["amount"]), "왕비: 준 피해만큼 회복 (방어 %s)" % guarded)
+		healed.append(q.hp - 100)
+	check(healed[1] < healed[0], "왕비: 방어하면 덜 회복")
 
 
 func test_enrage() -> void:
@@ -774,6 +794,12 @@ func test_assign_encounters() -> void:
 				total += used[key][g]
 			var limit := ceili(float(total) / D["encounters"][key].size())
 			even = even and used[key].values().max() <= limit
+	var boss_nodes: Dictionary = MapGenerator.generate(D["config"]["map"], _rng())["nodes"]
+	Rewards.assign_encounters(boss_nodes, D["encounters"], from, _rng(), 1)
+	var bosses: Array = D["encounters"]["boss"]
+	check(boss_nodes["boss"]["group"] == bosses[1], "정복 1번이면 다음 보스")
+	check(Rewards.boss_group(D["encounters"], 0) == bosses[0] and Rewards.boss_group(D["encounters"], bosses.size()) == bosses[0], "보스는 차례로 돌고 끝나면 처음으로")
+	check(bosses.all(func(g): return D["enemies"][g[0]].get("defeat", "") != ""), "보스마다 쓰러질 때 문장이 있음")
 	check(valid, "싸우는 방에만 제 종류의 적 묶음이 정해짐")
 	check(even, "봉지 방식: 같은 묶음은 다른 묶음을 다 쓴 뒤에만 다시 나옴")
 	check(JSON.stringify(D["encounters"]) == before, "봉지를 꺼내도 원본 표는 그대로")
@@ -823,6 +849,8 @@ func test_meta_and_save() -> void:
 	var uid: String = meta.party[1]
 	meta.buy("padded_coat", 30)
 	meta.equip(uid, "padded_coat", D["items"])
+	check(MetaState.service_text(meta.members[uid]) == "", "기록 없는 동료(예전 저장)는 빈 글")
+	meta.add_service([uid, "없는 사람"], "battles")
 	meta.bury(uid, 1, "3층")
 	check(not meta.members.has(uid) and "padded_coat" in meta.inventory, "영구사망: 장비 회수")
 	check(meta.graveyard.size() == 1, "묘지 기록")
@@ -831,6 +859,7 @@ func test_meta_and_save() -> void:
 	SaveSystem.save(path, meta.to_dict())
 	var back = MetaState.from_dict(SaveSystem.load_meta(path))
 	check(back.gold == meta.gold and back.members.size() == meta.members.size() and back.graveyard.size() == 1, "저장/불러오기 왕복")
+	check(MetaState.service_text(back.graveyard[0]) == "함께 싸운 전투 1번", "묘비의 함께한 기록 저장")
 	check(back.members["hero"]["equip"].get("weapon", "") == "rusty_blade", "장비 저장")
 	SaveSystem.delete(path)
 

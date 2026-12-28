@@ -169,6 +169,24 @@ export interface Leak {
   amount: number;
 }
 
+/** 넓은 길의 줄 하나: 입구 칸과 거기서 진지까지 적이 갈 길 */
+export interface Lane {
+  start: Point;
+  route: Point[];
+}
+
+/** 어느 칸에 병사를 세우면 적의 길이 어떻게 바뀌나(배치 미리보기) */
+export interface BlockPreview {
+  /** 세운 뒤의 길(allLanes와 같은 순서) */
+  lanes: Lane[];
+  /** 그 칸을 지나다가 옆으로 돌아가는 줄 수 */
+  turned: number;
+  /** 돌아가지 않고 병사를 때려 뚫으려는 줄 수 */
+  smashed: number;
+  /** 돌아가는 줄 중 가장 많이 길어지는 칸 수(옆 줄로 비켜 갈 뿐이면 0) */
+  longer: number;
+}
+
 export class World {
   readonly chapter: Chapter;
   readonly map: ParsedMap;
@@ -253,11 +271,13 @@ export class World {
     this.flows = this.map.camps.map((c) => this.flowTo(c));
   }
 
-  private flowTo(camp: Point): number[] {
+  /** extra: 아직 세우지 않은 병사 한 명이 그 칸에 섰다고 칠 때(배치 미리보기) */
+  private flowTo(camp: Point, extra?: Point): number[] {
     const { width: W, height: H } = this.map;
     const dist = new Array(W * H).fill(Infinity);
     const done = new Array(W * H).fill(false);
     const blocked = new Set(this.towers.map((t) => this.idx(t)));
+    if (extra) blocked.add(this.idx(extra));
     dist[this.idx(camp)] = 0;
     for (;;) {
       let best = -1;
@@ -334,8 +354,35 @@ export class World {
   }
 
   /** 둥지 입구 칸마다 적이 지금 갈 길(넓은 길의 줄들). 화면의 예상 경로가 쓴다 */
-  laneRoutes(nest: number): { start: Point; route: Point[] }[] {
+  laneRoutes(nest: number): Lane[] {
     return (this.map.gates[nest] ?? []).map((g, i) => ({ start: g, route: this.routeFromTile(g, this.trackOf(nest, i)) }));
+  }
+
+  /** 모든 둥지 입구 칸의 지금 길(둥지·입구 칸 순서) */
+  allLanes(): Lane[] {
+    return this.map.nests.flatMap((_, ni) => this.laneRoutes(ni));
+  }
+
+  /** p에 병사를 세우면 적이 갈 길을 미리 잰다. 판의 상태는 바꾸지 않는다 */
+  previewBlock(p: Point): BlockPreview {
+    const before = this.allLanes();
+    const flows = this.flows;
+    this.flows = this.map.camps.map((c) => this.flowTo(c, p));
+    const lanes = this.allLanes();
+    this.flows = flows;
+    const through = (l: Lane) => l.route.some((q) => q.x === p.x && q.y === p.y);
+    let turned = 0;
+    let smashed = 0;
+    let longer = 0;
+    before.forEach((l, i) => {
+      if (!through(l)) return;
+      if (through(lanes[i])) smashed++;
+      else {
+        turned++;
+        longer = Math.max(longer, lanes[i].route.length - l.route.length);
+      }
+    });
+    return { lanes, turned, smashed, longer };
   }
 
   /** 아무 칸에서 그 줄의 진지 칸까지 적이 지금 갈 길(어느 진지 칸이든 닿으면 끝) */
@@ -363,7 +410,7 @@ export class World {
   /** 모든 둥지 입구에서 오는 지금 경로 칸(겹치지 않게) */
   routeTiles(): Point[] {
     const seen = new Map<string, Point>();
-    this.map.nests.forEach((_, ni) => this.laneRoutes(ni).forEach(({ route }) => route.forEach((p) => seen.set(key(p), p))));
+    for (const { route } of this.allLanes()) for (const p of route) seen.set(key(p), p);
     return [...seen.values()];
   }
 
@@ -702,6 +749,23 @@ export class World {
   /** 병사가 한 번에 붙잡아 둘 수 있는 적 수 */
   holdCap(t: Pick<Tower, 'kind' | 'level'>): number {
     return BLOCK.hold[t.kind] + (t.level >= HERO_LEVEL ? BLOCK.holdHero : 0);
+  }
+
+  /** 이 병사가 지금 붙잡고 있는 적 수 */
+  heldCount(t: Pick<Tower, 'id'>): number {
+    return this.enemies.filter((e) => e.hp > 0 && e.heldBy === t.id).length;
+  }
+
+  /** 적 하나가 이 병사를 때리는 초당 피해(얼면 못 때린다) */
+  private hitPerSec(e: Enemy, t: Tower): number {
+    return e.slowFactor > 0 || e.slowUntil <= this.time ? enemyAtk(e.kind) * (1 - this.guardOf(t)) : 0;
+  }
+
+  /** 이 병사가 지금 맞고 있는 초당 피해(때리는 적 모두 더함) */
+  damageTaken(t: Tower): number {
+    let sum = 0;
+    for (const e of this.enemies) if (e.hp > 0 && e.attacking === t.id) sum += this.hitPerSec(e, t);
+    return sum;
   }
 
   /** 이 칸에 선 적을 붙잡을 병사: 둘레 한 칸(대각선 포함) 안에서 손이 남는 병사 중 가장 가까운 병사 */
@@ -1053,7 +1117,7 @@ export class World {
           if (blocker) {
             // 길을 막은 병사를 때린다(얼면 못 때린다)
             e.attacking = blocker.id;
-            if (e.slowFactor > 0 || e.slowUntil <= this.time) blocker.hp -= enemyAtk(e.kind) * (1 - this.guardOf(blocker)) * dt;
+            blocker.hp -= this.hitPerSec(e, blocker) * dt;
             break;
           }
           const cx = e.tx + 0.5;

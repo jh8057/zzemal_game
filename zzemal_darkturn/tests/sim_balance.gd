@@ -32,8 +32,8 @@ func _init() -> void:
 		T[f] = DataDBScript.load_json("res://data/%s.json" % f)
 	rng.seed = 11
 	print("timing: perfect %.0f%% miss %.0f%%" % [p_perfect * 100, p_miss * 100])
-	for kind_depth in [["battle", 0], ["battle", 1], ["battle", 3], ["elite", 2], ["elite", 4], ["mimic", 1], ["ambush", 2], ["boss", 5]]:
-		_report(kind_depth[0], kind_depth[1])
+	for kind_depth in [["battle", 0], ["battle", 1], ["battle", 3], ["elite", 2], ["elite", 4], ["mimic", 1], ["ambush", 2], ["boss", 5], ["boss", 5, 1]]:
+		_report(kind_depth[0], kind_depth[1], kind_depth[2] if kind_depth.size() > 2 else 0)
 	_run_report()
 	quit(0)
 
@@ -47,13 +47,14 @@ func _party(hp: Dictionary = {}) -> Array:
 	return out
 
 
-func _enemies(kind: String, depth: int, mods: Dictionary) -> Array:
+## clears = 정복 횟수(보스전에서 어느 보스가 나올지).
+func _enemies(kind: String, depth: int, mods: Dictionary, clears: int = 0) -> Array:
 	var sc: Dictionary = T["config"]["scaling"]
 	var sd := mini(depth, int(sc.get("max_depth", 99)))
 	mods["enemy_hp_mult"] = 1.0 + float(sc["hp_per_row"]) * sd
 	mods["enemy_atk_mult"] = 1.0 + float(sc["atk_per_row"]) * sd
 	var pool: Array = T["encounters"][Rewards.encounter_key(kind, depth, int(T["config"]["map"]["normal2_from"]))]
-	var group: Array = pool[rng.randi() % pool.size()]
+	var group: Array = Rewards.boss_group(T["encounters"], clears) if kind == "boss" else pool[rng.randi() % pool.size()]
 	var out: Array = []
 	for i in group.size():
 		out.append(UnitFactory.build_enemy(group[i], T["enemies"], i + 1, mods))
@@ -61,12 +62,12 @@ func _enemies(kind: String, depth: int, mods: Dictionary) -> Array:
 
 
 ## 한 전투. 반환: {win, hp: {uid: hp}, turns}
-func battle(kind: String, depth: int, hp: Dictionary = {}) -> Dictionary:
+func battle(kind: String, depth: int, hp: Dictionary = {}, clears: int = 0) -> Dictionary:
 	var mods := {}
 	if kind in ["ambush", "mimic"]:
 		mods["enemy_first"] = 1.0
 	var allies := _party(hp)
-	var st = BattleState.new(allies, _enemies(kind, depth, mods), T["skills"], T["config"], mods)
+	var st = BattleState.new(allies, _enemies(kind, depth, mods, clears), T["skills"], T["config"], mods)
 	var ambush := Ambush.roll(kind, depth, T["config"], T["encounters"], rng)
 	var turns := 0
 	while st.outcome() == null and turns < 400:
@@ -140,7 +141,7 @@ func _enemy_turn(st, e) -> void:
 			st.add_enemy(UnitFactory.build_enemy(r["id"], T["enemies"], 9, {}))
 
 
-func _report(kind: String, depth: int) -> void:
+func _report(kind: String, depth: int, clears: int = 0) -> void:
 	var wins := 0
 	var loss := 0.0
 	var turns := 0
@@ -148,13 +149,15 @@ func _report(kind: String, depth: int) -> void:
 	for u in _party():
 		full += u.max_hp
 	for i in n:
-		var r := battle(kind, depth)
+		var r := battle(kind, depth, {}, clears)
 		wins += 1 if r["win"] else 0
 		turns += int(r["turns"])
 		var left := 0.0
 		for uid in r["hp"]:
 			left += maxf(0.0, float(r["hp"][uid]))
 		loss += 1.0 - left / full
+	if kind == "boss":
+		kind = T["enemies"][Rewards.boss_group(T["encounters"], clears)[0]]["name"]
 	print("%-7s 깊이 %d: 승률 %3.0f%%  파티 HP 손실 평균 %3.0f%%  차례 %.0f" % [kind, depth, 100.0 * wins / n, 100.0 * loss / n, float(turns) / n])
 
 

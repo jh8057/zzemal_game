@@ -152,7 +152,30 @@
     ],
     "scale": 1.5,
     "desc": "분쇄, 암흑 파동, 해골 소환. HP가 줄면 광폭해진다.",
+    "defeat": "텅 빈 왕이 쓰러졌다.",
     "enrage": true
+  },
+  "weeping_queen": {
+    "name": "통곡의 왕비",
+    "hp": 300,
+    "atk": 19,
+    "def": 3,
+    "speed": 10,
+    "telegraph_ms": 750,
+    "skills": [
+      "soul_kiss",
+      "scream",
+      "summon"
+    ],
+    "model": "weeping_queen",
+    "color": [
+      0.5,
+      0.52,
+      0.62
+    ],
+    "scale": 1.4,
+    "desc": "입맞춤으로 준 피해만큼 되살아난다. 노려진 아군이 방어하면 덜 빨린다.",
+    "defeat": "통곡의 왕비가 마침내 울음을 그쳤다."
   },
   "mimic": {
     "name": "미믹",
