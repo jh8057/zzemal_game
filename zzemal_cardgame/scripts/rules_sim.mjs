@@ -139,9 +139,17 @@ for (const e of enemies) {
 const pool = cards.filter((c) => c.rarity !== '기본');
 function playRun(botName) {
   const deck = [...start]; let sleep = rules.startSleep; const seen = [];
-  const tribe = ['장단', '심술', '묵힘', '무리'][Math.floor(rnd() * 4)];
+  const tribe = ['자장가', '쫓기', '늦잠', '솜뭉치'][Math.floor(rnd() * 4)];
   const value = (c) => (c.tribe === tribe ? 2 : 0) + (c.rarity === '귀함' ? 1.5 : 0) + rnd();
-  const pick = () => deck.push(shuffle(pool).slice(0, rules.rewardChoices).sort((a, b) => value(b) - value(a))[0].id);
+  let bag = []; // 봉지 방식: 다 쓸 때까지 같은 카드가 다시 나오지 않는다
+  const pick = () => {
+    const offer = [];
+    while (offer.length < rules.rewardChoices) {
+      if (!bag.length) bag = shuffle(pool.filter((c) => !offer.includes(c)));
+      offer.push(bag.pop());
+    }
+    deck.push(offer.map((c) => ({ id: c.id, v: value(c) })).sort((a, b) => b.v - a.v)[0].id);
+  };
   for (const node of run) {
     if (node.type === 'shop') {
       if (sleep > rules.loseSleep + rules.shopRemove) { const i = deck.indexOf('bear'); if (i >= 0) { deck.splice(i, 1); sleep -= rules.shopRemove; } }
