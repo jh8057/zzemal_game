@@ -1,0 +1,371 @@
+// 싸움 하나의 규칙. 화면을 모른다. 상태를 직접 바꾸고, 일어난 일을 onEvent로 알린다.
+import type { Card, CardEffect, Content, FoeEffect, Monster, Move } from './content.ts';
+import { shuffle } from './rng.ts';
+
+export interface Inst { uid: number; id: string; discount: number }
+export interface Unit extends Inst {
+  atk: number; hp: number; maxHp: number;
+  attacks: number;   // 이번 턴에 남은 공격 횟수
+  struck: boolean;   // 이번 턴에 공격했는지(자람 판정)
+  bound: boolean;    // 다음 내 턴에 공격할 수 없음
+}
+export interface FoeMinion { uid: number; id: string; hp: number; maxHp: number }
+export interface Battle {
+  rng: number; nextUid: number; turn: number; mana: number; manaMax: number;
+  hp: number; maxHp: number; ward: number;
+  deck: Inst[]; hand: Inst[]; line: Unit[];
+  foe: { id: string; hp: number; maxHp: number; step: number; phase: 1 | 2; dizzy: boolean };
+  minions: FoeMinion[]; embers: number; attacked: boolean;
+  seen: string[];    // 이 싸움에서 실제로 겪은 기술 "괴물.기술"
+  result: null | 'won' | 'lost'; killer: string | null;
+}
+
+export type Target = 'foe' | number;
+/** 화면이 연출에 쓰는 사건. who는 'foe', 'me', 또는 카드·졸개의 uid */
+export type Event =
+  | { t: 'play' | 'legend'; id: string; uid: number }
+  | { t: 'attack'; uid: number; target: Target | 'me' }
+  | { t: 'hit' | 'heal'; who: Target | 'me'; n: number }
+  | { t: 'embers' | 'burst'; n: number }
+  | { t: 'grow' | 'buff' | 'die' | 'recall' | 'bind' | 'draw'; uid: number }
+  | { t: 'move'; key: string }
+  | { t: 'summon' | 'douse' | 'dizzy' | 'line' | 'turn' };
+export type OnEvent = (e: Event, b: Battle) => void;
+
+const NONE: OnEvent = () => {};
+
+export const card = (c: Content, id: string): Card => c.cards[id];
+export const costOf = (c: Content, i: Inst): number => Math.max(1, c.cards[i.id].cost - i.discount);
+export const monsterOf = (c: Content, b: Battle): Monster => c.monsters[b.foe.id];
+export function moveKey(c: Content, b: Battle): string {
+  const m = monsterOf(c, b);
+  const p = b.foe.phase === 2 && m.pattern2 ? m.pattern2 : m.pattern;
+  return p[b.foe.step % p.length];
+}
+export const currentMove = (c: Content, b: Battle): Move => monsterOf(c, b).moves[moveKey(c, b)];
+/** 수풀: 둘 이상이면 맨 뒤 동료가 숨는다 */
+export const isHidden = (b: Battle, i: number): boolean => b.line.length >= 2 && i === b.line.length - 1;
+export const rageOf = (c: Content, b: Battle): number => Math.max(0, b.turn - c.rules.rageTurn + 1);
+
+/** 자리와 특성을 모두 셈한 지금 공격력 */
+export function attackOf(c: Content, b: Battle, i: number): number {
+  const u = b.line[i];
+  const p = c.cards[u.id].passive;
+  let n = p?.hpAttack ? u.hp : u.atk;
+  if (p?.solo && b.line.length === 1) n += p.solo;
+  if (i > 0) n += c.cards[b.line[0].id].passive?.leadAura ?? 0;
+  return n;
+}
+
+const has = (c: Content, b: Battle, key: 'allVanguard' | 'growAnyway') => b.line.some((u) => c.cards[u.id].passive?.[key]);
+
+function draw(c: Content, b: Battle, n: number, on: OnEvent): void {
+  for (; n > 0 && b.deck.length && b.hand.length < c.rules.maxHand; n--) {
+    const i = b.deck.shift()!;
+    b.hand.push(i);
+    on({ t: 'draw', uid: i.uid }, b);
+  }
+}
+
+export function startBattle(c: Content, foe: string, deck: readonly string[], hp: number, maxHp: number, seed: number): Battle {
+  const m = c.monsters[foe];
+  const b: Battle = {
+    rng: seed | 0, nextUid: 1, turn: 0, mana: 0, manaMax: 0, hp, maxHp, ward: 0, deck: [], hand: [], line: [],
+    foe: { id: foe, hp: m.hp, maxHp: m.hp, step: 0, phase: 1, dizzy: false },
+    minions: [], embers: 0, attacked: false, seen: [], result: null, killer: null,
+  };
+  b.deck = shuffle(b, deck.map((id) => ({ uid: b.nextUid++, id, discount: 0 })));
+  // 첫 손패에 비용 2 이하 동료가 한 장은 들어오게 한다(첫 턴부터 막히는 극단을 없앤다)
+  const cheap = (i: Inst) => c.cards[i.id].type === 'ally' && c.cards[i.id].cost <= 2;
+  if (!b.deck.slice(0, c.rules.startHand).some(cheap)) {
+    const at = b.deck.findIndex(cheap);
+    if (at >= 0) [b.deck[0], b.deck[at]] = [b.deck[at], b.deck[0]];
+  }
+  draw(c, b, c.rules.startHand, NONE);
+  beginTurn(c, b, NONE);
+  return b;
+}
+
+function beginTurn(c: Content, b: Battle, on: OnEvent): void {
+  b.turn++;
+  b.manaMax = Math.min(c.rules.maxMana, b.turn);
+  b.mana = b.manaMax;
+  b.ward = 0;
+  b.attacked = false;
+  for (const u of b.line) {
+    u.attacks = u.bound ? 0 : 1;
+    u.bound = false;
+    u.struck = false;
+  }
+  on({ t: 'turn' }, b);
+  draw(c, b, 1, on);
+}
+
+// ── 피해와 자리 ──
+function hurtFoe(b: Battle, n: number, on: OnEvent): void {
+  if (n <= 0 || b.result) return;
+  const real = b.foe.dizzy ? Math.ceil(n * 1.5) : n;
+  b.foe.hp = Math.max(0, b.foe.hp - real);
+  on({ t: 'hit', who: 'foe', n: real }, b);
+  if (b.foe.hp === 0) b.result = 'won';
+}
+
+function hurtMinion(b: Battle, m: FoeMinion, n: number, on: OnEvent): void {
+  m.hp -= n;
+  on({ t: 'hit', who: m.uid, n }, b);
+  if (m.hp <= 0) {
+    on({ t: 'die', uid: m.uid }, b);
+    b.minions = b.minions.filter((x) => x !== m);
+  }
+}
+
+function hurtMe(b: Battle, n: number, by: string, on: OnEvent): void {
+  const real = Math.max(0, n - b.ward);
+  if (real === 0 || b.result) return;
+  b.hp = Math.max(0, b.hp - real);
+  on({ t: 'hit', who: 'me', n: real }, b);
+  if (b.hp === 0) { b.result = 'lost'; b.killer = by; }
+}
+
+function healMe(b: Battle, n: number, on: OnEvent): void {
+  const real = Math.min(n, b.maxHp - b.hp);
+  if (real <= 0) return;
+  b.hp += real;
+  on({ t: 'heal', who: 'me', n: real }, b);
+}
+
+/** 대열을 바꾸고, 자리가 달라진 동료의 '자리가 바뀔 때' 특성을 푼다 */
+function setLine(c: Content, b: Battle, next: Unit[], on: OnEvent): void {
+  const before = new Map(b.line.map((u, i) => [u.uid, i]));
+  b.line = next;
+  next.forEach((u, i) => {
+    const k = c.cards[u.id].passive?.moveBuff;
+    if (k && before.has(u.uid) && before.get(u.uid) !== i) { u.atk += k; on({ t: 'buff', uid: u.uid }, b); }
+  });
+  on({ t: 'line' }, b);
+}
+
+/** 동료에게 피해. 막고 남은 피해를 돌려준다 */
+function hurtUnit(c: Content, b: Battle, u: Unit, n: number, on: OnEvent): number {
+  const at = b.line.indexOf(u);
+  if (at < 0) return n;
+  const ahead = b.line[at - 1];
+  const who = ahead && ahead.hp > 0 && c.cards[ahead.id].passive?.coverBehind ? ahead : u;
+  const real = Math.max(0, n - b.ward);
+  if (real === 0) return 0;
+  const over = Math.max(0, real - who.hp);
+  who.hp -= real;
+  on({ t: 'hit', who: who.uid, n: real }, b);
+  const spikes = c.cards[who.id].passive?.spikes;
+  if (spikes && b.line[0] === who) hurtFoe(b, spikes, on);
+  return over;
+}
+
+function bury(c: Content, b: Battle, on: OnEvent): void {
+  const dead = b.line.filter((u) => u.hp <= 0);
+  if (!dead.length) return;
+  for (const u of dead) on({ t: 'die', uid: u.uid }, b);
+  setLine(c, b, b.line.filter((u) => u.hp > 0), on);
+}
+
+function recall(c: Content, b: Battle, u: Unit, on: OnEvent): void {
+  if (b.hand.length >= c.rules.maxHand) return; // 손이 가득하면 대열에 남는다
+  on({ t: 'recall', uid: u.uid }, b);
+  b.hand.push({ uid: u.uid, id: u.id, discount: u.discount + 1 });
+  setLine(c, b, b.line.filter((x) => x !== u), on);
+}
+
+function buff(b: Battle, u: Unit | undefined, atk: number, hp: number, on: OnEvent, t: 'buff' | 'grow' = 'buff'): void {
+  if (!u) return;
+  u.atk += atk; u.hp += hp; u.maxHp += hp;
+  on({ t, uid: u.uid }, b);
+}
+
+function addEmbers(b: Battle, n: number, on: OnEvent): void {
+  b.embers += n;
+  on({ t: 'embers', n }, b);
+}
+
+function apply(c: Content, b: Battle, e: CardEffect, self: Unit | undefined, target: Unit | undefined, on: OnEvent): void {
+  if (b.result) return;
+  const at = self ? b.line.indexOf(self) : -1;
+  switch (e.do) {
+    case 'ember': return addEmbers(b, e.n, on);
+    case 'emberDouble': return addEmbers(b, Math.min(b.embers, e.n), on);
+    case 'emberHit': return hurtFoe(b, b.embers * e.n, on);
+    case 'burst': {
+      const n = b.embers * e.n;
+      b.embers = 0;
+      on({ t: 'burst', n }, b);
+      return hurtFoe(b, n, on);
+    }
+    case 'draw': return draw(c, b, e.n, on);
+    case 'heal': return healMe(b, e.n, on);
+    case 'ward': b.ward += e.n; return;
+    case 'buff': return buff(b, target, e.atk, e.hp, on);
+    case 'buffAll': return b.line.forEach((u) => buff(b, u, e.atk, e.hp, on));
+    case 'buffOthers': return b.line.forEach((u) => u !== self && buff(b, u, e.atk, e.hp, on));
+    case 'buffAdjacent': return [b.line[at - 1], b.line[at + 1]].forEach((u) => buff(b, u, e.atk, e.hp, on));
+    case 'recall': if (target) recall(c, b, target, on); return;
+    case 'recallAhead': if (at > 0) recall(c, b, b.line[at - 1], on); return;
+    case 'returnSelf': if (self && self.hp > 0) recall(c, b, self, on); return;
+    case 'rushFront':
+      if (!target) return;
+      target.attacks++;
+      return setLine(c, b, [target, ...b.line.filter((u) => u !== target)], on);
+    case 'toBack': if (self && self.hp > 0) setLine(c, b, [...b.line.filter((u) => u !== self), self], on); return;
+    case 'reverse':
+      for (const u of b.line) u.attacks++;
+      return setLine(c, b, [...b.line].reverse(), on);
+    case 'harvest': return hurtFoe(b, Math.max(0, ...b.line.map((_, i) => attackOf(c, b, i))), on);
+  }
+}
+
+// ── 플레이어가 하는 일 ──
+export function canPlay(c: Content, b: Battle, uid: number): string | null {
+  const i = b.hand.find((x) => x.uid === uid);
+  if (!i || b.result) return '지금은 낼 수 없어요';
+  const k = c.cards[i.id];
+  if (costOf(c, i) > b.mana) return `마나가 ${costOf(c, i) - b.mana} 모자라요`;
+  if (k.type !== 'spell' && b.line.length >= c.rules.lineSize) return '대열이 가득 찼어요';
+  if (k.target && !b.line.length) return '고를 동료가 없어요';
+  return null;
+}
+
+/** at: 동료는 끼워 넣을 자리(0이 맨 앞), 동료를 고르는 주문은 그 동료의 자리 */
+export function play(c: Content, b: Battle, uid: number, at: number, on: OnEvent = NONE): boolean {
+  if (canPlay(c, b, uid)) return false;
+  const i = b.hand.find((x) => x.uid === uid)!;
+  const k = c.cards[i.id];
+  const target = k.target ? b.line[at] : undefined;
+  if (k.target && !target) return false;
+  b.mana -= costOf(c, i);
+  b.hand = b.hand.filter((x) => x !== i);
+  let self: Unit | undefined;
+  if (k.type !== 'spell') {
+    at = Math.max(0, Math.min(at, b.line.length));
+    const quick = (k.vanguard && at === 0) || has(c, b, 'allVanguard') || !!k.passive?.allVanguard;
+    self = { ...i, atk: k.atk!, hp: k.hp!, maxHp: k.hp!, attacks: quick ? 1 : 0, struck: false, bound: false };
+    setLine(c, b, [...b.line.slice(0, at), self, ...b.line.slice(at)], NONE);
+  }
+  on({ t: k.type === 'legend' ? 'legend' : 'play', id: i.id, uid }, b);
+  for (const e of k.play ?? []) apply(c, b, e, self, target, on);
+  return true;
+}
+
+export function canAttack(b: Battle, uid: number): boolean {
+  const u = b.line.find((x) => x.uid === uid);
+  return !!u && !b.result && u.attacks > 0;
+}
+
+export function attack(c: Content, b: Battle, uid: number, target: Target, on: OnEvent = NONE): boolean {
+  if (!canAttack(b, uid)) return false;
+  const minion = target === 'foe' ? undefined : b.minions.find((m) => m.uid === target);
+  if (target !== 'foe' && !minion) return false;
+  const at = b.line.findIndex((x) => x.uid === uid);
+  const u = b.line[at];
+  const k = c.cards[u.id];
+  const n = attackOf(c, b, at);
+  u.attacks--;
+  u.struck = true;
+  b.attacked = true;
+  on({ t: 'attack', uid, target }, b);
+  if (minion) hurtMinion(b, minion, n, on); else hurtFoe(b, n, on);
+  if (b.result) return true;
+  for (const near of [b.line[at - 1], b.line[at + 1]]) {
+    const s = near && c.cards[near.id].passive?.sparkAdjacent;
+    if (s) addEmbers(b, s, on);
+  }
+  const thorns = currentMove(c, b).stance?.thorns;
+  if (thorns && target === 'foe') {
+    remember(b, moveKey(c, b));
+    u.hp -= thorns; // 가시는 스스로 찔린 것이라 대신 맞아 줄 수 없다
+    on({ t: 'hit', who: u.uid, n: thorns }, b);
+  }
+  if (u.hp > 0) for (const e of k.hit ?? []) apply(c, b, e, u, undefined, on);
+  bury(c, b, on);
+  return true;
+}
+
+function remember(b: Battle, key: string): void {
+  const full = `${b.foe.id}.${key}`;
+  if (!b.seen.includes(full)) b.seen.push(full);
+}
+
+export function endTurn(c: Content, b: Battle, on: OnEvent = NONE): boolean {
+  if (b.result) return false;
+  for (const u of [...b.line]) for (const e of c.cards[u.id].end ?? []) apply(c, b, e, u, undefined, on);
+  if (b.result) return true;
+  const anyway = has(c, b, 'growAnyway');
+  b.line.forEach((u, i) => {
+    const k = c.cards[u.id];
+    if (!k.grow || (u.struck && !anyway)) return;
+    buff(b, u, k.grow, k.grow, on, 'grow');
+    if (k.passive?.growAhead && i > 0) buff(b, b.line[i - 1], k.passive.growAhead, k.passive.growAhead, on, 'grow');
+  });
+  b.foe.dizzy = false;
+  foeTurn(c, b, on);
+  if (!b.result) beginTurn(c, b, on);
+  return true;
+}
+
+// ── 괴물 차례 ──
+function foeTurn(c: Content, b: Battle, on: OnEvent): void {
+  const key = moveKey(c, b);
+  on({ t: 'move', key }, b);
+  const name = c.monsters[b.foe.id].moves[key].name;
+  for (const e of currentMove(c, b).act) foeAct(c, b, e, name, on);
+  remember(b, key);
+  bury(c, b, on);
+  for (const m of [...b.minions]) {
+    if (b.result || !b.minions.includes(m) || summonedNow.has(m)) continue;
+    on({ t: 'attack', uid: m.uid, target: 'me' }, b);
+    hurtMe(b, c.minions[m.id].atk, c.minions[m.id].name, on);
+  }
+  if (rageOf(c, b)) hurtMe(b, rageOf(c, b), '사나워진 기세', on);
+  // 새 순서로 넘어가는 것은 괴물 차례가 끝날 때뿐이다. 이미 보여 준 낌새는 바뀌지 않는다
+  const m = monsterOf(c, b);
+  if (b.foe.phase === 1 && m.pattern2 && b.foe.hp <= m.hp * (m.below ?? 0)) { b.foe.phase = 2; b.foe.step = 0; }
+  else b.foe.step++;
+}
+
+const summonedNow = new WeakSet<FoeMinion>(); // 막 나온 졸개는 그 차례에 물지 않는다
+
+function foeAct(c: Content, b: Battle, e: FoeEffect, name: string, on: OnEvent): void {
+  if (b.result) return;
+  switch (e.do) {
+    case 'strike': {
+      const over = b.line.length ? hurtUnit(c, b, b.line[0], e.n, on) : e.n;
+      // 넘친 피해는 이미 방패를 거쳤으니 다시 줄이지 않는다
+      if (over > 0) hurtMe(b, b.line.length ? over + b.ward : over, name, on);
+      return bury(c, b, on);
+    }
+    case 'direct': return hurtMe(b, e.n, name, on);
+    case 'sweep':
+      b.line.filter((_, i) => !isHidden(b, i)).forEach((u) => hurtUnit(c, b, u, e.n, on));
+      return bury(c, b, on);
+    case 'snipe':
+      if (b.line.length) hurtUnit(c, b, b.line[b.line.length - 1], e.n, on); else hurtMe(b, e.n, name, on);
+      return bury(c, b, on);
+    case 'mend': {
+      const n = Math.min(e.n, b.foe.maxHp - b.foe.hp);
+      b.foe.hp += n;
+      if (n) on({ t: 'heal', who: 'foe', n }, b);
+      return;
+    }
+    case 'bind': if (b.line[0]) { b.line[0].bound = true; on({ t: 'bind', uid: b.line[0].uid }, b); } return;
+    case 'douse': b.embers = Math.floor(b.embers / 2); return on({ t: 'douse' }, b);
+    case 'dizzy': b.foe.dizzy = true; return on({ t: 'dizzy' }, b);
+    case 'summon': {
+      const k = c.minions[e.id];
+      for (let i = 0; i < e.count && b.minions.length < 3; i++) {
+        const m = { uid: b.nextUid++, id: e.id, hp: k.hp, maxHp: k.hp };
+        summonedNow.add(m);
+        b.minions.push(m);
+      }
+      return on({ t: 'summon' }, b);
+    }
+    case 'ifCrowd': return (b.line.length >= e.min ? e.then : e.else ?? []).forEach((x) => foeAct(c, b, x, name, on));
+    case 'ifAttacked': return (b.attacked ? e.then : e.else ?? []).forEach((x) => foeAct(c, b, x, name, on));
+  }
+}

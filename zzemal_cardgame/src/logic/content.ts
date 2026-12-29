@@ -1,0 +1,108 @@
+// data/의 JSON을 읽어 타입을 붙이고 검사한다. 수치와 문구는 전부 data/에만 있다.
+export type Clan = 'fire' | 'wind' | 'root' | 'road';
+export type LegendId = 'ember' | 'shade' | 'stump';
+
+export type CardEffect =
+  | { do: 'ember' | 'emberDouble' | 'emberHit' | 'burst' | 'draw' | 'heal' | 'ward'; n: number }
+  | { do: 'buff' | 'buffAll' | 'buffAdjacent' | 'buffOthers'; atk: number; hp: number }
+  | { do: 'recall' | 'recallAhead' | 'returnSelf' | 'rushFront' | 'toBack' | 'reverse' | 'harvest' };
+
+export interface Passive {
+  sparkAdjacent?: number; leadAura?: number; moveBuff?: number; spikes?: number; growAhead?: number;
+  hpAttack?: number; coverBehind?: number; solo?: number; allVanguard?: number; growAnyway?: number;
+}
+
+export interface Card {
+  id: string; name: string; clan: Clan; type: 'ally' | 'spell' | 'legend'; tier: 'start' | 'find' | 'legend';
+  cost: number; atk?: number; hp?: number; target?: boolean; vanguard?: boolean; grow?: number;
+  play?: CardEffect[]; end?: CardEffect[]; hit?: CardEffect[]; passive?: Passive;
+  text: string; entrance?: string; trail?: string;
+}
+
+export type FoeEffect =
+  | { do: 'strike' | 'direct' | 'sweep' | 'snipe' | 'mend'; n: number }
+  | { do: 'bind' | 'douse' | 'dizzy' }
+  | { do: 'summon'; id: string; count: number }
+  | { do: 'ifCrowd'; min: number; then: FoeEffect[]; else?: FoeEffect[] }
+  | { do: 'ifAttacked'; then: FoeEffect[]; else?: FoeEffect[] };
+
+export interface Move { sign: string; pose: string; name: string; note: string; stance?: { thorns?: number }; act: FoeEffect[] }
+export interface Monster {
+  id: string; name: string; hp: number; kind: string; boss?: boolean;
+  pattern: string[]; below?: number; pattern2?: string[]; moves: Record<string, Move>;
+}
+export interface Minion { id: string; name: string; atk: number; hp: number }
+export interface MapNode {
+  id: string; col: number; row: number; type: 'fight' | 'chest' | 'camp' | 'footprint' | 'legendPath';
+  foe?: string; legend?: string; name?: string; next: string[];
+}
+export interface Rules {
+  deckSize: number; maxCopies: number; maxLegends: number; startHand: number; maxHand: number; lineSize: number;
+  maxMana: number; heroHp: number; winHeal: number; campHeal: number; bearCampBonus: number; rageTurn: number;
+}
+export interface Content {
+  rules: Rules; keywords: Record<string, string>;
+  clans: Record<Clan, { name: string; plan: string }>;
+  cards: Record<string, Card>; recipes: { clan: Clan; name: string; deck: Record<string, number> }[];
+  chapter: { id: string; name: string; rule: string };
+  monsters: Record<string, Monster>; minions: Record<string, Minion>;
+  start: string[]; nodes: Record<string, MapNode>;
+}
+
+const CARD_DO = new Set(['ember', 'emberDouble', 'emberHit', 'burst', 'draw', 'heal', 'ward', 'buff', 'buffAll', 'buffAdjacent', 'buffOthers', 'recall', 'recallAhead', 'returnSelf', 'rushFront', 'toBack', 'reverse', 'harvest']);
+const FOE_DO = new Set(['strike', 'direct', 'sweep', 'snipe', 'mend', 'bind', 'douse', 'dizzy', 'summon', 'ifCrowd', 'ifAttacked']);
+const PASSIVES = new Set(['sparkAdjacent', 'leadAura', 'moveBuff', 'spikes', 'growAhead', 'hpAttack', 'coverBehind', 'solo', 'allVanguard', 'growAnyway']);
+
+function byId<T extends { id: string }>(what: string, list: T[], errors: string[]): Record<string, T> {
+  const out: Record<string, T> = {};
+  for (const x of list) {
+    if (out[x.id]) errors.push(`${what} id가 겹침: ${x.id}`);
+    out[x.id] = x;
+  }
+  return out;
+}
+
+export function parseContent(cardsJson: any, monstersJson: any): Content {
+  const errors: string[] = [];
+  const cards = byId<Card>('카드', cardsJson.cards, errors);
+  const monsters = byId<Monster>('괴물', monstersJson.monsters, errors);
+  const minions = byId<Minion>('졸개', monstersJson.minions, errors);
+  const nodes = byId<MapNode>('지도', monstersJson.map.nodes, errors);
+  const rules: Rules = cardsJson.rules;
+
+  for (const c of Object.values(cards)) {
+    if (!cardsJson.clans[c.clan]) errors.push(`${c.id}: 없는 무리 ${c.clan}`);
+    if (c.cost < 1 || c.cost > rules.maxMana) errors.push(`${c.id}: 비용 ${c.cost}은 낼 수 없음`);
+    if (c.type !== 'spell' && (c.hp === undefined || c.atk === undefined)) errors.push(`${c.id}: 능력치 없음`);
+    for (const e of [...(c.play ?? []), ...(c.end ?? []), ...(c.hit ?? [])]) if (!CARD_DO.has(e.do)) errors.push(`${c.id}: 모르는 효과 ${e.do}`);
+    for (const p of Object.keys(c.passive ?? {})) if (!PASSIVES.has(p)) errors.push(`${c.id}: 모르는 특성 ${p}`);
+  }
+  for (const r of cardsJson.recipes) {
+    const n = Object.entries(r.deck as Record<string, number>).reduce((a, [id, k]) => {
+      if (cards[id]?.tier !== 'start') errors.push(`추천 덱 ${r.name}: 처음에 없는 카드 ${id}`);
+      return a + k;
+    }, 0);
+    if (n !== rules.deckSize - 1) errors.push(`추천 덱 ${r.name}: 전설을 뺀 ${rules.deckSize - 1}장이어야 함 (${n}장)`);
+  }
+  const checkAct = (where: string, list: FoeEffect[]): void => list.forEach((e) => {
+    if (!FOE_DO.has(e.do)) errors.push(`${where}: 모르는 기술 ${e.do}`);
+    if (e.do === 'summon' && !minions[e.id]) errors.push(`${where}: 없는 졸개 ${e.id}`);
+    if (e.do === 'ifCrowd' || e.do === 'ifAttacked') { checkAct(where, e.then); checkAct(where, e.else ?? []); }
+  });
+  for (const m of Object.values(monsters)) {
+    for (const k of [...m.pattern, ...(m.pattern2 ?? [])]) if (!m.moves[k]) errors.push(`${m.id}: 없는 기술 ${k}`);
+    for (const [k, v] of Object.entries(m.moves)) checkAct(`${m.id}.${k}`, v.act);
+    const signs = Object.values(m.moves).map((v) => v.sign);
+    if (new Set(signs).size !== signs.length) errors.push(`${m.id}: 낌새가 겹쳐 구별할 수 없음`);
+  }
+  for (const n of Object.values(nodes)) {
+    if (n.type === 'fight' && !monsters[n.foe ?? '']) errors.push(`${n.id}: 없는 괴물 ${n.foe}`);
+    if (n.type === 'legendPath' && cards[n.legend ?? '']?.type !== 'legend') errors.push(`${n.id}: 없는 전설 ${n.legend}`);
+    for (const t of n.next) if (!nodes[t]) errors.push(`${n.id}: 없는 길 ${t}`);
+  }
+  if (errors.length) throw new Error(`데이터 오류\n${errors.join('\n')}`);
+  return {
+    rules, keywords: cardsJson.keywords, clans: cardsJson.clans, cards, recipes: cardsJson.recipes,
+    chapter: monstersJson.chapter, monsters, minions, start: monstersJson.map.start, nodes,
+  };
+}

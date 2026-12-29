@@ -1,34 +1,66 @@
 {
-  "starterDeck": { "bear": 4, "rabbit": 2, "duck": 2, "hedgehog": 2, "cat": 1, "elephant": 1 },
+  "rules": {
+    "deckSize": 20, "maxCopies": 2, "maxLegends": 3, "startHand": 4, "maxHand": 8, "lineSize": 5,
+    "maxMana": 7, "heroHp": 30, "winHeal": 6, "campHeal": 14, "bearCampBonus": 6, "rageTurn": 11
+  },
+  "keywords": {
+    "선봉": "맨 앞에 놓으면 그 턴에 바로 공격할 수 있어요. 다른 자리에 놓으면 다음 턴부터 공격해요.",
+    "불씨": "괴물에게 쌓이는 표시예요. 쌓기만 해서는 피해가 없고, 터뜨리는 카드가 있어야 피해가 돼요.",
+    "터뜨리기": "괴물에게 쌓인 불씨를 모두 없애고, 없앤 만큼 피해를 줘요.",
+    "자람": "공격하지 않고 턴을 끝내면 공격력과 체력이 적힌 만큼 올라요.",
+    "되돌리기": "동료가 손으로 돌아와요. 다시 낼 때 비용이 1 싸지고(가장 싸도 1), 능력치는 처음으로 돌아가요."
+  },
+  "clans": {
+    "fire": { "name": "불씨", "plan": "불씨를 잔뜩 쌓아 두었다가 한 번에 터뜨려요." },
+    "wind": { "name": "바람", "plan": "맨 앞으로 치고 나가 때리고, 위험하면 손으로 빠져요." },
+    "root": { "name": "뿌리", "plan": "공격을 참고 키운 동료 하나로 끝내요." },
+    "road": { "name": "길손", "plan": "어느 덱에나 어울리는 길동무예요." }
+  },
   "cards": [
-    { "id": "bear", "name": "단추눈 곰", "tribe": "솜뭉치", "rarity": "기본", "power": 4, "effects": [], "text": "" },
-    { "id": "rabbit", "name": "귀 접힌 토끼", "tribe": "솜뭉치", "rarity": "기본", "power": 5, "effects": [], "text": "" },
-    { "id": "duck", "name": "태엽 오리", "tribe": "자장가", "rarity": "기본", "power": 2, "effects": [{ "do": "buffAdjacent", "n": 2 }], "text": "놓으면 양옆 인형 힘 +2" },
-    { "id": "hedgehog", "name": "바늘꽂이 고슴도치", "tribe": "쫓기", "rarity": "기본", "power": 3, "effects": [{ "do": "hitStrongest", "n": 2 }], "text": "놓으면 가장 센 악몽 힘 -2" },
-    { "id": "cat", "name": "식빵 고양이", "tribe": "늦잠", "rarity": "기본", "power": 2, "effects": [{ "do": "hold", "n": 3 }], "text": "늦잠 3: 꿈이 끝날 때 손에 있으면 힘 +3" },
-    { "id": "elephant", "name": "베개 코끼리", "tribe": "늦잠", "rarity": "기본", "power": 4, "effects": [{ "do": "stay" }], "text": "곁잠: 다음 꿈에도 절반 힘(내림)으로 남음" },
+    { "id": "newt", "name": "부싯돌 도마뱀", "clan": "fire", "type": "ally", "tier": "start", "cost": 1, "atk": 1, "hp": 2, "play": [{ "do": "ember", "n": 2 }], "text": "낼 때: 불씨 2개를 쌓아요." },
+    { "id": "spark", "name": "불티 던지기", "clan": "fire", "type": "spell", "tier": "start", "cost": 1, "play": [{ "do": "ember", "n": 3 }], "text": "불씨 3개를 쌓아요." },
+    { "id": "mole", "name": "등불지기 두더지", "clan": "fire", "type": "ally", "tier": "start", "cost": 2, "atk": 1, "hp": 3, "end": [{ "do": "ember", "n": 2 }], "text": "내 턴이 끝날 때마다 불씨 2개를 쌓아요." },
+    { "id": "puff", "name": "후 불기", "clan": "fire", "type": "spell", "tier": "start", "cost": 2, "play": [{ "do": "burst", "n": 2 }], "text": "터뜨리기: 불씨 하나당 피해 2." },
+    { "id": "badger", "name": "화로지기 오소리", "clan": "fire", "type": "ally", "tier": "start", "cost": 3, "atk": 2, "hp": 4, "passive": { "sparkAdjacent": 2 }, "text": "양옆 동료가 공격할 때마다 불씨 2개를 쌓아요." },
+    { "id": "raccoon", "name": "숯검댕 너구리", "clan": "fire", "type": "ally", "tier": "find", "cost": 2, "atk": 2, "hp": 2, "hit": [{ "do": "ember", "n": 2 }], "text": "공격한 뒤 불씨 2개를 쌓아요." },
+    { "id": "spread", "name": "번지는 불", "clan": "fire", "type": "spell", "tier": "find", "cost": 3, "play": [{ "do": "emberDouble", "n": 10 }], "text": "쌓인 불씨를 두 배로 늘려요. 한 번에 10개까지만 늘어요." },
+    { "id": "lynx", "name": "불꼬리 살쾡이", "clan": "fire", "type": "ally", "tier": "find", "cost": 4, "atk": 3, "hp": 3, "play": [{ "do": "emberHit", "n": 1 }], "text": "낼 때: 불씨 하나당 피해 1. 불씨는 그대로 남아요." },
+    { "id": "blaze", "name": "큰불", "clan": "fire", "type": "spell", "tier": "find", "cost": 5, "play": [{ "do": "burst", "n": 3 }], "text": "터뜨리기: 불씨 하나당 피해 3." },
 
-    { "id": "musicbox", "name": "오르골 양", "tribe": "자장가", "rarity": "보통", "power": 3, "effects": [{ "do": "buffAdjacent", "n": 3 }], "text": "놓으면 양옆 인형 힘 +3" },
-    { "id": "frogs", "name": "개구리 합창단", "tribe": "자장가", "rarity": "보통", "power": 3, "effects": [{ "do": "buffAll", "n": 1 }], "text": "놓으면 내 다른 인형 모두 힘 +1" },
-    { "id": "penguin", "name": "지휘봉 펭귄", "tribe": "자장가", "rarity": "보통", "power": 2, "effects": [{ "do": "selfPerAlly", "n": 2 }], "text": "놓으면 이불 위 내 다른 인형 하나마다 힘 +2" },
-    { "id": "whale", "name": "자장가 고래", "tribe": "자장가", "rarity": "귀함", "power": 4, "effects": [{ "do": "buffAll", "n": 2 }], "text": "놓으면 내 다른 인형 모두 힘 +2" },
+    { "id": "mouse", "name": "치고 빠지는 들쥐", "clan": "wind", "type": "ally", "tier": "start", "cost": 1, "atk": 2, "hp": 2, "vanguard": true, "hit": [{ "do": "toBack" }], "text": "선봉. 공격한 뒤 대열 맨 뒤로 가요." },
+    { "id": "step", "name": "앞으로 한 발", "clan": "wind", "type": "spell", "tier": "start", "cost": 1, "target": true, "play": [{ "do": "buff", "atk": 1, "hp": 0 }, { "do": "rushFront" }], "text": "동료 하나의 공격력 +1. 맨 앞으로 옮기고 한 번 더 공격할 수 있어요." },
+    { "id": "weasel", "name": "앞장서는 족제비", "clan": "wind", "type": "ally", "tier": "start", "cost": 2, "atk": 3, "hp": 3, "vanguard": true, "text": "선봉." },
+    { "id": "crow", "name": "물어 가는 까마귀", "clan": "wind", "type": "ally", "tier": "start", "cost": 2, "atk": 3, "hp": 2, "play": [{ "do": "recallAhead" }, { "do": "draw", "n": 1 }], "text": "낼 때: 바로 앞 동료를 되돌리고 카드 1장을 뽑아요." },
+    { "id": "swallow", "name": "길잡이 제비", "clan": "wind", "type": "ally", "tier": "start", "cost": 3, "atk": 2, "hp": 5, "passive": { "leadAura": 1 }, "text": "맨 앞에 있는 동안 다른 동료의 공격력 +1." },
+    { "id": "veil", "name": "그늘로 숨기", "clan": "wind", "type": "spell", "tier": "find", "cost": 1, "target": true, "play": [{ "do": "recall" }, { "do": "draw", "n": 1 }], "text": "동료 하나를 되돌리고 카드 1장을 뽑아요." },
+    { "id": "marten", "name": "발바꿈 담비", "clan": "wind", "type": "ally", "tier": "find", "cost": 3, "atk": 3, "hp": 4, "passive": { "moveBuff": 1 }, "text": "대열에서 자리가 바뀔 때마다 공격력 +1." },
+    { "id": "nightwolf", "name": "밤손님 늑대", "clan": "wind", "type": "ally", "tier": "find", "cost": 4, "atk": 5, "hp": 3, "vanguard": true, "hit": [{ "do": "returnSelf" }], "text": "선봉. 공격한 뒤 스스로 되돌아와요. 낼 때마다 비용이 1씩 싸져요." },
+    { "id": "parade", "name": "뒤로 돌아", "clan": "wind", "type": "spell", "tier": "find", "cost": 4, "play": [{ "do": "reverse" }], "text": "대열의 순서를 뒤집어요. 모든 동료가 한 번 더 공격할 수 있어요." },
 
-    { "id": "owl", "name": "손전등 부엉이", "tribe": "쫓기", "rarity": "보통", "power": 4, "effects": [{ "do": "hitNext", "n": 4 }], "text": "놓으면 다음에 나올 악몽 힘 -4" },
-    { "id": "crab", "name": "가위손 꽃게", "tribe": "쫓기", "rarity": "보통", "power": 2, "effects": [{ "do": "hitAll", "n": 1 }], "text": "놓으면 악몽 모두 힘 -1" },
-    { "id": "puppy", "name": "으르렁 강아지", "tribe": "쫓기", "rarity": "보통", "power": 3, "effects": [{ "do": "hitStrongest", "n": 4 }], "text": "놓으면 가장 센 악몽 힘 -4" },
-    { "id": "dragon", "name": "천 조각 용", "tribe": "쫓기", "rarity": "귀함", "power": 2, "effects": [{ "do": "hitStrongest", "n": 8 }], "text": "놓으면 가장 센 악몽 힘 -8" },
+    { "id": "squirrel", "name": "도토리 다람쥐", "clan": "root", "type": "ally", "tier": "start", "cost": 1, "atk": 0, "hp": 1, "grow": 1, "text": "자람 1." },
+    { "id": "rain", "name": "단비", "clan": "root", "type": "spell", "tier": "start", "cost": 1, "target": true, "play": [{ "do": "buff", "atk": 1, "hp": 3 }], "text": "동료 하나의 공격력 +1, 체력 +3." },
+    { "id": "hedgehog", "name": "밤송이 고슴도치", "clan": "root", "type": "ally", "tier": "start", "cost": 2, "atk": 1, "hp": 3, "passive": { "spikes": 2 }, "text": "맨 앞에서 맞을 때마다 괴물에게 피해 2." },
+    { "id": "rabbit", "name": "새싹 토끼", "clan": "root", "type": "ally", "tier": "start", "cost": 2, "atk": 0, "hp": 2, "grow": 1, "passive": { "growAhead": 1 }, "text": "자람 1. 자랄 때 바로 앞 동료도 공격력과 체력 +1." },
+    { "id": "toad", "name": "이끼 두꺼비", "clan": "root", "type": "ally", "tier": "start", "cost": 3, "atk": 1, "hp": 3, "grow": 1, "end": [{ "do": "heal", "n": 1 }], "text": "자람 1. 내 턴이 끝날 때마다 내 체력 1 회복." },
+    { "id": "turtle", "name": "느림보 거북", "clan": "root", "type": "ally", "tier": "find", "cost": 4, "atk": 1, "hp": 6, "grow": 2, "text": "자람 2." },
+    { "id": "bison", "name": "힘겨루기 들소", "clan": "root", "type": "ally", "tier": "find", "cost": 4, "atk": 0, "hp": 6, "passive": { "hpAttack": 1 }, "text": "공격력이 언제나 지금 체력과 같아요." },
+    { "id": "roots", "name": "뿌리 내리기", "clan": "root", "type": "spell", "tier": "find", "cost": 3, "play": [{ "do": "buffAll", "atk": 1, "hp": 2 }], "text": "모든 동료의 공격력 +1, 체력 +2." },
+    { "id": "harvest", "name": "거둬들이기", "clan": "root", "type": "spell", "tier": "find", "cost": 3, "play": [{ "do": "harvest" }], "text": "가장 센 동료의 공격력만큼 괴물에게 피해를 줘요." },
 
-    { "id": "sloth", "name": "하품 나무늘보", "tribe": "늦잠", "rarity": "보통", "power": 3, "effects": [{ "do": "hold", "n": 4 }], "text": "늦잠 4: 꿈이 끝날 때 손에 있으면 힘 +4" },
-    { "id": "seal", "name": "이불 물범", "tribe": "늦잠", "rarity": "보통", "power": 6, "effects": [{ "do": "stay" }], "text": "곁잠: 다음 꿈에도 절반 힘(내림)으로 남음" },
-    { "id": "raccoon", "name": "눈물 닦는 너구리", "tribe": "늦잠", "rarity": "보통", "power": 3, "effects": [{ "do": "loseBuffHand", "n": 1 }], "text": "이 인형이 나선 꿈을 지면 손에 있는 인형 모두 힘 +1" },
-    { "id": "bigbear", "name": "겨울잠 큰곰", "tribe": "늦잠", "rarity": "귀함", "power": 1, "effects": [{ "do": "hold", "n": 7 }], "text": "늦잠 7: 꿈이 끝날 때 손에 있으면 힘 +7" },
+    { "id": "pup", "name": "길동무 강아지", "clan": "road", "type": "ally", "tier": "start", "cost": 1, "atk": 1, "hp": 2, "play": [{ "do": "buffAdjacent", "atk": 1, "hp": 0 }], "text": "낼 때: 양옆 동료의 공격력 +1." },
+    { "id": "duck", "name": "냄비 쓴 오리", "clan": "road", "type": "ally", "tier": "start", "cost": 2, "atk": 1, "hp": 5, "passive": { "coverBehind": 1 }, "text": "바로 뒤 동료가 받을 피해를 대신 받아요." },
+    { "id": "shield", "name": "나무 방패", "clan": "road", "type": "spell", "tier": "start", "cost": 1, "play": [{ "do": "ward", "n": 3 }], "text": "이번 괴물 차례에 나와 모든 동료가 받는 피해를 3씩 줄여요." },
+    { "id": "cat", "name": "떠돌이 악사 고양이", "clan": "road", "type": "ally", "tier": "start", "cost": 3, "atk": 2, "hp": 3, "play": [{ "do": "draw", "n": 2 }], "text": "낼 때: 카드 2장을 뽑아요." },
+    { "id": "boar", "name": "외톨이 멧돌이", "clan": "road", "type": "ally", "tier": "find", "cost": 5, "atk": 4, "hp": 7, "passive": { "solo": 4 }, "text": "대열에 혼자 있으면 공격력 +4." },
+    { "id": "map", "name": "낡은 지도", "clan": "road", "type": "spell", "tier": "find", "cost": 2, "play": [{ "do": "draw", "n": 2 }, { "do": "heal", "n": 2 }], "text": "카드 2장을 뽑고 내 체력 2 회복." },
 
-    { "id": "mittens", "name": "벙어리장갑 쌍둥이", "tribe": "솜뭉치", "rarity": "보통", "power": 3, "effects": [{ "do": "token", "n": 1, "power": 3 }], "text": "놓으면 오른쪽에 힘 3 솜뭉치 하나" },
-    { "id": "hen", "name": "솜 품은 암탉", "tribe": "솜뭉치", "rarity": "보통", "power": 2, "effects": [{ "do": "token", "n": 2, "power": 2 }], "text": "놓으면 오른쪽에 힘 2 솜뭉치 둘" },
-    { "id": "hippo", "name": "꾹꾹 하마", "tribe": "솜뭉치", "rarity": "보통", "power": 7, "effects": [], "text": "" },
-    { "id": "matryoshka", "name": "겹겹이 인형", "tribe": "솜뭉치", "rarity": "귀함", "power": 4, "effects": [{ "do": "token", "n": 3, "power": 2 }], "text": "놓으면 오른쪽에 힘 2 솜뭉치 셋" },
-
-    { "id": "sockmonkey", "name": "짝짝이 양말 원숭이", "tribe": "떠돌이", "rarity": "보통", "power": 3, "effects": [{ "do": "draw", "n": 1 }], "text": "놓으면 카드 1장 뽑기" },
-    { "id": "knight", "name": "종이 갑옷 생쥐", "tribe": "떠돌이", "rarity": "보통", "power": 4, "effects": [{ "do": "selfIfBehind", "n": 4 }], "text": "놓을 때 내가 지고 있으면 힘 +4" }
+    { "id": "ember", "name": "새끼용 불티", "clan": "fire", "type": "legend", "tier": "legend", "cost": 6, "atk": 4, "hp": 5, "play": [{ "do": "ember", "n": 5 }], "end": [{ "do": "emberHit", "n": 1 }], "text": "낼 때: 불씨 5개를 쌓아요. 내 턴이 끝날 때마다 불씨 하나당 피해 1. 불씨는 그대로 남아요.", "entrance": "숲이 한순간 환해집니다", "trail": "가시덤불을 태워 길을 열어요." },
+    { "id": "shade", "name": "그림자 여우 그늘", "clan": "wind", "type": "legend", "tier": "legend", "cost": 5, "atk": 4, "hp": 4, "vanguard": true, "passive": { "allVanguard": 1 }, "text": "선봉. 그늘이 대열에 있는 동안, 어디에 놓든 모든 동료가 그 턴에 바로 공격할 수 있어요.", "entrance": "그림자가 먼저 도착합니다", "trail": "아무도 모르는 그늘길을 찾아내요." },
+    { "id": "stump", "name": "바위곰 그루", "clan": "root", "type": "legend", "tier": "legend", "cost": 6, "atk": 3, "hp": 6, "grow": 1, "passive": { "growAnyway": 1 }, "play": [{ "do": "buffOthers", "atk": 1, "hp": 2 }], "text": "자람 1. 낼 때: 다른 모든 동료의 공격력 +1, 체력 +2. 그루가 있는 동안에는 공격한 동료도 자라요.", "entrance": "땅이 한 번 크게 울립니다", "trail": "쓰러진 거목을 밀어내요. 야영지에서 체력을 6 더 회복해요." }
+  ],
+  "recipes": [
+    { "clan": "fire", "name": "한 번에 터뜨리기", "deck": { "newt": 2, "spark": 2, "mole": 2, "puff": 2, "badger": 2, "pup": 2, "duck": 2, "shield": 2, "cat": 2, "weasel": 1 } },
+    { "clan": "wind", "name": "맨 앞으로 몰아치기", "deck": { "mouse": 2, "step": 2, "weasel": 2, "crow": 2, "swallow": 2, "pup": 2, "duck": 2, "shield": 2, "cat": 2, "newt": 1 } },
+    { "clan": "root", "name": "참고 키우기", "deck": { "squirrel": 2, "rain": 2, "hedgehog": 2, "rabbit": 2, "toad": 2, "pup": 1, "duck": 2, "shield": 2, "cat": 2, "step": 2 } }
   ]
 }

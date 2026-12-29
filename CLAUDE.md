@@ -4,7 +4,7 @@
 
 - `zzemal_darkturn/` — 다크 판타지 2.5D 액션 턴제(Godot 4 + GDScript). 기준 문서는 `zzemal_darkturn/CLAUDE.md`와 `AGENTS.md`. 기록은 `zzemal_darkturn/docs/`.
 - `zzemal_defense/` — 인디 디펜스 게임(Vite + TypeScript + Electron). 기획·기록은 Obsidian 보관함 `~/Documents/treasure/treasure/03-Projects/인디 디펜스 게임/`에 있고, 규칙은 보관함 `AGENTS.md`의 "인디 디펜스 게임 프로젝트" 절을 따른다. 보관함을 못 읽는 환경(클라우드·새벽 작업)은 `zzemal_defense/docs/현재 방향과 다음 작업.md`에서 지금 방향과 다음 작업을 먼저 읽는다.
-- `zzemal_cardgame/` — 덱빌딩 로그라이크 카드게임(기획 단계, PR #78). 기준 문서는 그 폴더의 `CLAUDE.md`와 `docs/백로그.md`.
+- `zzemal_cardgame/` — '전설과 함께 걷는 모험'(가제), 덱을 직접 짜는 1인용 카드게임(Vite + TypeScript). 기준 문서는 그 폴더의 `CLAUDE.md`와 `docs/백로그.md`.
 
 다크턴과 디펜스에서 다음에 할 일은 `docs/backlog/README.md`에서 고른다. 두 게임의 우선순위와 Claude·Codex의 담당을 여기서 정한다(2026-12-29 사용자 지시).
 

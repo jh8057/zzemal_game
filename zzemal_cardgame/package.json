@@ -1,0 +1,28 @@
+{
+  "name": "zzemal-cardgame",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "simulate": "node scripts/simulate.ts",
+    "single": "node scripts/single.mjs"
+  },
+  "dependencies": {
+    "@fontsource/gowun-batang": "^5.2.5",
+    "@fontsource/gowun-dodum": "^5.2.5"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.2.4"
+  }
+}

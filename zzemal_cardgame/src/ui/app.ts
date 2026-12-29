@@ -1,0 +1,93 @@
+import { content as c } from '../data.ts';
+import * as adv from '../logic/adventure.ts';
+import { BattleView } from './battle-view.ts';
+import { detailHtml } from './card-view.ts';
+import * as view from './screens.ts';
+import { loadAdventure, loadSettings, saveAdventure, saveSettings } from './store.ts';
+
+/** 받침에 맞춰 을/를을 붙인다 */
+const withObject = (w: string): string => w + ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? '을' : '를');
+const fresh = () => adv.newAdventure(c, (Date.now() ^ (Math.random() * 2 ** 31)) | 0);
+
+export function startApp(): void {
+  const stage = document.getElementById('stage')!, screen = document.getElementById('screen')!, modal = document.getElementById('modal')!, note = document.getElementById('toast')!;
+  let a = loadAdventure() ?? fresh();
+  const settings = loadSettings();
+  let tab: string = 'all';
+  let battle: BattleView | null = null;
+  let timer = 0;
+
+  const fit = () => stage.style.setProperty('--scale', String(Math.min(innerWidth / 1280, innerHeight / 720)));
+  addEventListener('resize', fit);
+  fit();
+  const toast = (t: string) => { note.textContent = t; note.className = 'on'; clearTimeout(timer); timer = window.setTimeout(() => { note.className = ''; }, 2200); };
+  const learn = (seen: string[]) => { for (const k of seen) if (!a.known.includes(k)) { a.known.push(k); toast(`도감에 적었어요: ${c.monsters[k.split('.')[0]].moves[k.split('.')[1]].sign}`); } };
+
+  function render(): void {
+    saveAdventure(a);
+    battle?.destroy();
+    battle = null;
+    stage.classList.toggle('fast', settings.fast);
+    if (a.phase === 'battle') {
+      if (a.battle!.result) { adv.settle(c, a); return render(); }
+      battle = new BattleView(screen, a.battle!, {
+        known: () => a.known, learn, save: () => saveAdventure(a), fast: () => settings.fast, toast, hud: () => view.hud(a),
+        done: () => { adv.settle(c, a); render(); },
+      });
+      if (!settings.sawRules) { settings.sawRules = true; saveSettings(settings); modal.innerHTML = view.rulesModal(); }
+      return;
+    }
+    const keep = new Map([...screen.querySelectorAll<HTMLElement>('[data-keep]')].map((x) => [x.dataset.keep, x.scrollTop]));
+    screen.innerHTML = {
+      partner: view.partner, deck: () => view.deck(a, tab), map: () => view.map(a), reward: () => view.reward(a), legend: () => view.reward(a),
+      camp: () => view.camp(a), defeat: () => view.defeat(a), clear: () => view.clear(a),
+    }[a.phase]();
+    screen.querySelectorAll<HTMLElement>('[data-keep]').forEach((x) => { x.scrollTop = keep.get(x.dataset.keep) ?? 0; });
+  }
+
+  const acts: Record<string, (id: string) => void> = {
+    partner: (id) => { adv.choosePartner(c, a, id); tab = 'all'; },
+    tab: (id) => { tab = id; screen.querySelector('[data-keep=shelf]')?.scrollTo(0, 0); },
+    add: (id) => { const no = adv.whyNotAdd(c, a, id); if (no) toast(no); else adv.addCard(c, a, id); },
+    remove: (id) => { adv.removeCard(a, id); },
+    recipe: (id) => adv.useRecipe(c, a, id),
+    'clear-deck': () => { a.deck = []; },
+    lead: (id) => adv.setLead(c, a, id),
+    walk: () => { adv.closeDeck(c, a); },
+    'open-deck': () => adv.openDeck(a),
+    enter: (id) => { const no = adv.whyNotEnter(c, a, id); if (no) toast(no); else adv.enter(c, a, id); },
+    take: (id) => { adv.take(c, a, id); toast(`${withObject(c.cards[id].name)} 얻었어요. ‘덱 고치기’에서 넣어 보세요`); },
+    skip: () => { adv.take(c, a, null); },
+    rest: () => adv.rest(c, a),
+    restart: () => adv.restart(c, a),
+    fast: () => { settings.fast = !settings.fast; saveSettings(settings); toast(settings.fast ? '연출을 빠르게 보여 줘요' : '연출을 천천히 보여 줘요'); },
+    'reset-yes': () => { a = fresh(); modal.innerHTML = ''; },
+  };
+  const press = (el: HTMLElement): void => {
+    const act = el.dataset.act!;
+    if (act === 'close') modal.innerHTML = '';
+    else if (act === 'rules') modal.innerHTML = view.rulesModal();
+    else if (act === 'codex') modal.innerHTML = view.codexModal(a);
+    else if (act === 'reset') modal.innerHTML = view.resetModal();
+    else { acts[act]?.(el.dataset.id ?? ''); if (act !== 'fast') render(); }
+  };
+  const target = (e: Event) => { const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]'); return el && !(el as HTMLButtonElement).disabled ? el : null; };
+  stage.addEventListener('click', (e) => {
+    const el = target(e);
+    if (el) press(el); else if (e.target === modal) modal.innerHTML = '';
+  });
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') modal.innerHTML = '';
+    const el = target(e);
+    if ((e.key === 'Enter' || e.key === ' ') && el && el.tagName !== 'BUTTON') { e.preventDefault(); press(el); }
+  });
+  // 덱 짜기에서 목록에 올린 카드의 풀이
+  screen.addEventListener('pointerover', (e) => {
+    const peek = screen.querySelector<HTMLElement>('.peek');
+    if (!peek) return;
+    const el = (e.target as HTMLElement).closest<HTMLElement>('aside li, .grid .card');
+    peek.className = `peek ${el ? 'on' : ''} ${el?.matches('li') ? 'side' : ''}`;
+    if (el) peek.innerHTML = detailHtml(el.dataset.card!);
+  });
+  render();
+}
