@@ -1,11 +1,18 @@
 // 도감 칸 고르기(방향키). Phaser 없이 계산만 해서 GameScene의 도감 그리기와 키 입력이 함께 쓴다.
-import { TOWERS, type TowerKind } from '../config';
+import { SOLDIERS, TOWERS, type Soldier, type TowerKind } from '../config';
 import { codexEnemyOrder } from './infoText';
 
 export type CodexKind = 'enemy' | 'tower';
 
-/** 도감 한 줄에 놓는 칸 수(몬스터 5칸, 타워 3칸) */
-export const CODEX_COLS: Record<CodexKind, number> = { enemy: 5, tower: 3 };
+/** 도감 한 줄에 놓는 칸 수. 병과는 9개까지 크게 3칸, 더 많으면 작게 5칸 */
+export function codexCols(kind: CodexKind, n = codexCount(kind)): number {
+  return kind === 'tower' && n <= 9 ? 3 : 5;
+}
+
+/** 병과에 속한 병사(도감에서 넘겨 본다) */
+export function classMembers(kind: TowerKind): Soldier[] {
+  return SOLDIERS.filter((s) => s.cls === kind);
+}
 
 /** 타워 도감 순서(config의 TOWERS 순서) */
 export function codexTowerOrder(): TowerKind[] {
@@ -21,7 +28,7 @@ export function codexCount(kind: CodexKind): number {
 export function codexMove(kind: CodexKind, sel: number, key: string, n = codexCount(kind)): number {
   if (key === 'Home') return 0;
   if (key === 'End') return n - 1;
-  const cols = CODEX_COLS[kind];
+  const cols = codexCols(kind, n);
   if (key === 'ArrowLeft') return (sel - 1 + n) % n;
   if (key === 'ArrowRight') return (sel + 1) % n;
   if (key === 'ArrowUp') return sel - cols >= 0 ? sel - cols : sel;

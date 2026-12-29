@@ -17,7 +17,7 @@ export function hitsFlying(kind: TowerKind): boolean {
 }
 
 /** 한 방 피해가 단단함에 절반 넘게 막히지 않는지(독은 단단함을 무시한다) */
-function piercesArmor(kind: TowerKind, damage: number, armor: number): boolean {
+export function piercesArmor(kind: TowerKind, damage: number, armor: number): boolean {
   return kind === 'poison' || damage >= armor * 2;
 }
 

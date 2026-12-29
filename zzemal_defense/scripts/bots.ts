@@ -9,6 +9,7 @@
 // 봇은 매 정비 시간에 "길을 덮는 정도 × 화력 ÷ 비용"이 가장 큰 행동(새로 짓기 또는 강화)을 고른다. 무작위 요소는 없다.
 import { DECK_SIZE, defaultDeck, rosterFor, BRIDGE_SLOW, CRYSTAL_DAMAGE_BONUS, ICE_FAST, SWAMP_SLOW, ENEMIES, PEDESTAL_DAMAGE_BONUS, SPRING_COOLDOWN, GROUND_ONLY, MAX_LEVEL, TOWERS, type Chapter, type EnemyKind, type TowerKind } from '../src/config';
 import { key, type Point } from '../src/logic/grid';
+import { deckWorth } from '../src/logic/matchup';
 import { World } from '../src/logic/world';
 
 export type BotKind = 'smart' | 'arrow' | 'naive';
@@ -188,7 +189,7 @@ function buildPhase(bot: BotKind, w: World, _base: Map<string, number>): void {
 
 /** 봇이 들고 갈 덱(2026-12-13 덱 규칙). 아처 타워만 봇은 궁수만, 단순 봇은 처음 덱, 공략 봇은 덱 후보를 다 해 보고 가장 잘 막은 덱 */
 export function botDeck(ch: Chapter, bot: BotKind): string[] {
-  if (bot === 'arrow') return rosterFor(ch).filter((s) => s.cls === 'arrow').map((s) => s.id);
+  if (bot === 'arrow') return rosterFor(ch).filter((s) => s.cls === 'arrow' && s.starter).map((s) => s.id);
   if (bot === 'naive') return defaultDeck(ch);
   let best: { deck: string[]; score: number } | null = null;
   for (const deck of deckCandidates(ch)) {
@@ -199,15 +200,30 @@ export function botDeck(ch: Chapter, bot: BotKind): string[] {
   return best!.deck;
 }
 
-/** 병과를 DECK_SIZE개 고르는 모든 조합(병과마다 첫 병사).
- *  병과가 DECK_SIZE보다 적으면 병과마다 첫 병사를 넣고, 남은 자리를 두 번째 병사로 채우는 모든 조합 */
-function deckCandidates(ch: Chapter): string[][] {
-  const roster = rosterFor(ch);
-  const classes = [...new Set(roster.map((s) => s.cls))];
+/** 덱 후보 상한. 병과 9개에서 6개를 고르는 수라, 병과가 9개일 때까지는 모든 조합을 그대로 해 본다 */
+export const DECK_TRIALS = 84;
+const TRIAL_CLASSES = 9;
+
+/** n개에서 k개를 고르는 수 */
+function choose(n: number, k: number): number {
+  let v = 1;
+  for (let i = 1; i <= k; i++) v = (v * (n - k + i)) / i;
+  return Math.round(v);
+}
+
+/** 병과를 DECK_SIZE개 고르는 조합(병과마다 첫 병사). 병과가 많으면 상성과 쓸모가 좋은 TRIAL_CLASSES개만 조합한다.
+ *  병과가 DECK_SIZE보다 적으면 병과마다 첫 병사를 넣고, 남은 자리를 나머지 병사로 채우는 조합 */
+export function deckCandidates(ch: Chapter): string[][] {
+  // 병과마다 starter가 앞에 오게 한다(정렬은 순서를 지키므로 지금 병사들의 순서는 그대로다)
+  const roster = rosterFor(ch).sort((a, b) => Number(!!b.starter) - Number(!!a.starter));
+  const all = [...new Set(roster.map((s) => s.cls))];
+  const kept = new Set([...all].sort((a, b) => deckWorth(ch, b) - deckWorth(ch, a)).slice(0, TRIAL_CLASSES));
+  const classes = all.filter((c) => kept.has(c));
   if (classes.length <= DECK_SIZE) {
     const first = classes.map((c) => roster.find((s) => s.cls === c)!.id);
     const seconds = roster.filter((s) => !first.includes(s.id)).map((s) => s.id);
     const room = Math.min(DECK_SIZE - first.length, seconds.length);
+    while (seconds.length > room && choose(seconds.length, room) > DECK_TRIALS) seconds.pop();
     const fills: string[][] = [];
     const fill = (start: number, cur: string[]) => {
       if (cur.length === room) return void fills.push(cur);
