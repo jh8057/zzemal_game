@@ -13,7 +13,8 @@
 ## 기술
 - Vite + TypeScript, 화면은 DOM과 CSS. Phaser 같은 게임 엔진은 쓰지 않는다(글자와 카드 위주라 DOM이 만들고 시험하기 쉽다).
 - 테스트는 Vitest, 화면 확인은 브라우저(Playwright). 데스크톱 포장(Electron)은 나중이다.
-- 명령은 `npm run dev`, `npm test`, `npm run build`, `npm run simulate`로 맞춘다. C01에서 만든다.
+- 명령은 `npm run dev`, `npm test`, `npm run build`, `npm run simulate`다. 처음 한 번 `npm install`을 한다. Node 22.18 이상이 필요하다(시뮬레이션이 `.ts`를 바로 읽는다).
+- `http://localhost:5173/?seed=숫자`로 열고 새 여정을 시작하면 같은 여정이 다시 나온다.
 
 ## 폴더와 담당
 | 폴더 | 내용 | 주 담당 |
@@ -22,7 +23,7 @@
 | `data/` | 카드, 악몽, 규칙 수치(JSON) | Claude |
 | `src/art/` | 인형·악몽 그림(SVG를 돌려주는 함수) | Claude |
 | `src/logic/` | 규칙. 화면을 모르는 순수 함수 | Codex |
-| `src/ui/` | 화면, 입력, 연출 | Codex |
+| `src/ui/` | 화면, 입력, 연출, 저장 위치 | Codex |
 | `tests/`, `scripts/` | 테스트, 시뮬레이션 | Codex |
 
 담당이 아닌 폴더도 작업에 꼭 필요하면 고쳐도 된다. PR 본문에 고친 이유를 한 줄 적는다.
@@ -30,6 +31,6 @@
 ## 지킬 것
 - 수치와 카드 문구는 `data/`에만 둔다. 코드와 테스트에 카드 수치를 베껴 적지 않는다.
 - 무작위는 모두 시드를 받는 난수 하나로 만든다. 같은 시드와 같은 입력이면 결과가 같아야 한다.
-- `scripts/rules_sim.mjs`는 규칙의 기준 구현이다. 규칙을 바꾸면 기획서, 이 파일, 게임 로직을 같은 PR에서 함께 바꾼다.
+- 규칙의 기준 구현은 `src/logic/`이다. 게임과 `scripts/rules_sim.mjs`가 같은 코드를 쓴다. 규칙을 바꾸면 기획서와 `src/logic/`을 같은 PR에서 함께 바꾼다.
 - 다른 카드게임의 이름, 그림, 카드 문구, 화면 배치를 베끼지 않는다.
 - 커밋 메시지는 `[카테고리] 카드게임: 변경 내용`.
