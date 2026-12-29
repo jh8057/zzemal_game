@@ -1,7 +1,8 @@
-// 모험 진행: 전설 고르기, 덱 짜기, 숲길, 보상. 카드 모음과 도감은 져도 남는다.
+// 모험 진행: 전설 고르기, 덱 짜기, 맵에서 만나는 일, 보상. 카드 모음과 도감은 져도 남는다.
 import type { Battle } from './battle.ts';
 import { startBattle } from './battle.ts';
 import type { Content, MapNode } from './content.ts';
+import { near } from './field.ts';
 import { random, shuffle } from './rng.ts';
 
 export type Phase = 'partner' | 'deck' | 'map' | 'battle' | 'reward' | 'legend' | 'camp' | 'defeat' | 'clear';
@@ -15,7 +16,8 @@ export interface Adventure {
   bag: string[];                // 보상 봉지
   offer: string[]; picks: number; // 지금 고를 보상과 남은 횟수
   hp: number; maxHp: number;
-  at: string | null; path: string[]; // 지금 있는 곳과 지나온 길
+  pos: { x: number; y: number };     // 맵에서 서 있는 곳(칸 단위)
+  at: string | null; done: string[]; // 지금 겪는 자리와 끝난 자리
   battle: Battle | null; lastFoe: string | null; killer: string | null;
   walks: number; clears: number;
 }
@@ -25,7 +27,7 @@ export function newAdventure(c: Content, seed: number): Adventure {
     rng: seed | 0, phase: 'partner',
     owned: Object.values(c.cards).filter((k) => k.tier === 'start').map((k) => k.id),
     deck: [], lead: null, known: [], met: [], bag: [], offer: [], picks: 0,
-    hp: c.rules.heroHp, maxHp: c.rules.heroHp, at: null, path: [],
+    hp: c.rules.heroHp, maxHp: c.rules.heroHp, pos: { x: c.field.start.x + 0.5, y: c.field.start.y + 0.5 }, at: null, done: [],
     battle: null, lastFoe: null, killer: null, walks: 0, clears: 0,
   };
 }
@@ -83,20 +85,21 @@ export function closeDeck(c: Content, a: Adventure): boolean {
 }
 export function openDeck(a: Adventure): void { if (a.phase === 'map') a.phase = 'deck'; }
 
-// ── 숲길 ──
-export const nextNodes = (c: Content, a: Adventure): string[] => (a.at ? c.nodes[a.at].next : c.start);
+// ── 맵에서 만나는 일 ──
 export function whyNotEnter(c: Content, a: Adventure, id: string): string | null {
   const n = c.nodes[id];
-  if (!nextNodes(c, a).includes(id)) return '지금 있는 곳에서 이어지지 않아요';
-  if (n.type === 'legendPath' && a.lead !== n.legend) return `${c.cards[n.legend!].name}와 함께 걸을 때만 열려요`;
+  if (n.type === 'bridge' || n.type === 'trace') return '들어갈 수 있는 곳이 아니에요';
+  if (a.done.includes(id)) return '이미 지나온 곳이에요';
+  if (!near(a, n)) return '더 가까이 가야 해요';
+  if (n.type === 'gate' && a.lead !== n.legend) return `${c.cards[n.legend!].name}와 함께 걸을 때만 열려요`;
   return null;
 }
 
 export function enter(c: Content, a: Adventure, id: string): boolean {
   if (a.phase !== 'map' || !deckReady(c, a) || whyNotEnter(c, a, id)) return false;
   const n: MapNode = c.nodes[id];
-  a.at = id;
-  a.path.push(id);
+  if (n.type !== 'gate') a.at = id;
+  if (n.type !== 'fight' && n.type !== 'camp') a.done.push(id);
   switch (n.type) {
     case 'fight':
       if (!a.met.includes(n.foe!)) a.met.push(n.foe!);
@@ -115,8 +118,11 @@ export const campHeal = (c: Content, a: Adventure): number => c.rules.campHeal +
 export function rest(c: Content, a: Adventure): void {
   if (a.phase !== 'camp') return;
   a.hp = Math.min(a.maxHp, a.hp + campHeal(c, a));
+  a.done.push(a.at!);
   a.phase = 'map';
 }
+/** 쉬지 않고 돌아선다. 불은 그대로 남아 나중에 쉴 수 있다 */
+export function leaveCamp(a: Adventure): void { if (a.phase === 'camp') a.phase = 'map'; }
 
 /** 봉지 방식: 아직 없는 카드를 섞어 담고, 다 쓸 때까지 같은 카드는 다시 나오지 않는다 */
 function offer(c: Content, a: Adventure, picks: number): void {
@@ -137,13 +143,15 @@ function offerLegend(c: Content, a: Adventure): void {
   if (a.offer.length) a.phase = 'legend'; else offer(c, a, 1);
 }
 
+const atBoss = (c: Content, a: Adventure): boolean => { const n = c.nodes[a.at ?? '']; return n?.type === 'fight' && !!c.monsters[n.foe!].boss; };
+
 /** 카드 고르기. null이면 받지 않고 지나간다 */
 export function take(c: Content, a: Adventure, id: string | null): boolean {
   if (a.phase !== 'reward' && a.phase !== 'legend') return false;
   if (id !== null && !a.offer.includes(id)) return false;
   const picks = id === null ? 0 : a.picks - 1;
   if (id) a.owned.push(id);
-  const boss = a.at !== null && c.nodes[a.at].next.length === 0;
+  const boss = atBoss(c, a);
   a.offer = [];
   if (picks > 0) offer(c, a, picks); else a.phase = boss ? 'clear' : 'map';
   a.picks = picks;
@@ -160,7 +168,8 @@ export function settle(c: Content, a: Adventure): void {
   a.walks++;
   if (b.result === 'lost') { a.hp = 0; a.killer = b.killer; a.phase = 'defeat'; return; }
   a.hp = Math.min(a.maxHp, b.hp + c.rules.winHeal);
-  if (c.nodes[a.at!].next.length === 0) {
+  a.done.push(a.at!);
+  if (atBoss(c, a)) {
     a.clears++;
     offerLegend(c, a);
     if ((a.phase as Phase) === 'map') a.phase = 'clear';
@@ -170,6 +179,6 @@ export function settle(c: Content, a: Adventure): void {
 /** 챕터 처음으로. 카드, 덱, 도감은 그대로 남는다 */
 export function restart(c: Content, a: Adventure): void {
   a.hp = a.maxHp = c.rules.heroHp;
-  a.at = null; a.path = []; a.battle = null; a.killer = null; a.offer = []; a.picks = 0;
+  a.at = null; a.done = []; a.pos = { x: c.field.start.x + 0.5, y: c.field.start.y + 0.5 }; a.battle = null; a.killer = null; a.offer = []; a.picks = 0;
   a.phase = 'deck';
 }

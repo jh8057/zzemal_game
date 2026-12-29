@@ -1,5 +1,5 @@
-import { emberIcon, smallArt } from '../art/animals.ts';
-import { legendArt } from '../art/big.ts';
+import { emberIcon } from '../art/animals.ts';
+import { legendArt, smallArt } from '../art/gallery.ts';
 import { content as c } from '../data.ts';
 import type { Card } from '../logic/content.ts';
 

@@ -1,6 +1,7 @@
 :root { --deep: #17322b; --moss: #24483c; --fern: #4f8a56; --paper: #f7f1df; --ink: #2b2a25; --gold: #f0c04c; --red: #c8433a; --fire: #cf5630; --wind: #40669c; --root: #56803c; --road: #8a6a48; }
 * { box-sizing: border-box; margin: 0; }
-body { height: 100vh; overflow: hidden; background: #10241f; color: var(--paper); font: 16px/1.45 'Gowun Dodum', sans-serif; user-select: none; -webkit-user-select: none; word-break: keep-all; }
+html, body { position: fixed; inset: 0; overflow: hidden; touch-action: none; overscroll-behavior: none; }
+body { background: #10241f; color: var(--paper); font: 16px/1.45 'Gowun Dodum', sans-serif; user-select: none; -webkit-user-select: none; word-break: keep-all; }
 #stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; transform: translate(-50%, -50%) scale(var(--scale, 1)); overflow: hidden; background: var(--deep); }
 #screen, #screen > *, .back, .scene, .fx { position: absolute; inset: 0; }
 .back svg { width: 100%; height: 100%; display: block; }
@@ -38,7 +39,7 @@ button.primary { background: var(--gold); border-color: #fbe6a4; color: var(--in
 /* 전설 고르기, 보상 */
 .partner, .pick { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
 .partner > :not(.back), .pick > :not(.back) { position: relative; }
-.partner .back, .pick .back, .map .back { filter: brightness(.45) saturate(.9); }
+.partner .back, .pick .back { filter: brightness(.45) saturate(.9); }
 .partner h1 { font-size: 50px; }
 .trio { display: flex; gap: 26px; margin: 14px 0; }
 .legend-pick { width: 350px; padding: 14px 20px 18px; background: linear-gradient(color-mix(in srgb, var(--c) 78%, #fff), color-mix(in srgb, var(--c) 72%, #000)); border: 3px solid #ffffff55; border-radius: 14px; display: flex; flex-direction: column; align-items: center; gap: 7px; transition: translate .15s; }
@@ -55,11 +56,11 @@ button.primary { background: var(--gold); border-color: #fbe6a4; color: var(--in
 .shelf { padding: 18px 0 0 26px; display: flex; flex-direction: column; min-height: 0; } .shelf header { display: flex; align-items: center; gap: 24px; } .shelf nav { display: flex; gap: 7px; }
 .shelf nav button { background: color-mix(in srgb, var(--c, #55665e) 80%, #000); border-color: transparent; } .shelf nav .on { border-color: var(--gold); }
 .plan { margin: 9px 0 0; color: #dbe8d2; }
-.grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(6, 122px); gap: 22px 24px; padding: 18px 12px 30px; align-content: start; scrollbar-color: #6f9a7c transparent; }
+.grid { touch-action: pan-y; flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(6, 122px); gap: 22px 24px; padding: 18px 12px 30px; align-content: start; scrollbar-color: #6f9a7c transparent; }
 .grid .card { cursor: pointer; transition: translate .1s; } .grid .card:hover { translate: 0 -4px; } .grid .full { opacity: .72; } .grid .locked { filter: grayscale(.9) brightness(.62); cursor: default; }
 .deck aside { background: var(--deep); padding: 16px 18px; display: flex; flex-direction: column; gap: 9px; min-height: 0; } .deck aside h2 { display: flex; justify-content: space-between; } .deck aside h2 b { color: #ffab8f; } .deck aside h2 .ok { color: #a5e08a; }
 .curve { display: flex; gap: 6px; height: 74px; } .curve div { flex: 1; display: flex; flex-direction: column; justify-content: end; align-items: center; font-size: 12px; line-height: 1.2; } .curve i { width: 100%; background: #57a2ae; border-radius: 3px 3px 0 0; max-height: 42px; }
-.deck ul { flex: 1; overflow-y: auto; display: grid; gap: 3px; align-content: start; scrollbar-color: #6f9a7c transparent; }
+.deck ul { touch-action: pan-y; flex: 1; overflow-y: auto; display: grid; gap: 3px; align-content: start; scrollbar-color: #6f9a7c transparent; }
 .deck li { display: flex; align-items: center; gap: 9px; background: color-mix(in srgb, var(--c) 70%, #000); border-radius: 5px; padding: 2px 10px 2px 3px; cursor: pointer; font-size: 15px; } .deck li:hover { background: var(--c); } .deck li i { width: 23px; text-align: center; font: 700 15px 'Gowun Batang'; background: #2a7f8f; border-radius: 4px; } .deck li span { flex: 1; } .deck li.legend { outline: 1.5px solid var(--gold); outline-offset: -1.5px; }
 .recipes, .lead { display: flex; flex-wrap: wrap; gap: 5px; } .recipes span, .lead span { width: 100%; font-size: 13.5px; color: #cfe0c4; } .recipes button { flex: 1; font-size: 13px; padding: 5px 3px; letter-spacing: -.6px; background: color-mix(in srgb, var(--c) 75%, #000); border: 0; white-space: nowrap; }
 .lead button { padding: 2px 10px; } .lead svg { height: 40px; } .lead .on { border-color: var(--gold); background: #4d7a5b; }
@@ -68,17 +69,14 @@ button.primary { background: var(--gold); border-color: #fbe6a4; color: var(--in
 .peek.on.side { display: block; }
 .info dl, .peek dl { margin-top: 6px; font-size: 13.5px; } dt { font: 700 14px 'Gowun Batang'; color: var(--gold); } .info small, .peek small { color: #cfe0c4; } .info p b, .peek p b { color: var(--gold); }
 
-/* 지도 */
-.roads { position: absolute; inset: 0; } .roads path { fill: none; stroke: #e9dfb955; stroke-width: 6; stroke-dasharray: 3 13; stroke-linecap: round; } .roads .open { stroke: var(--gold); } .roads .done { stroke: #fff3c4; stroke-dasharray: none; }
-.node { position: absolute; width: 92px; translate: -50% -38px; padding: 0; border: 0; background: none; text-align: center; }
-.node i { display: grid; place-items: center; width: 76px; height: 76px; margin: 0 auto; border-radius: 50%; background: #2f5647; border: 3px solid #7f9f86; } .node svg { width: 56px; max-height: 54px; }
-.node span { display: inline-block; font-size: 14px; white-space: nowrap; text-shadow: 0 1px 3px #000, 0 0 5px #000; }
-.node.fight i { background: #5b3331; border-color: #a5746a; } .node.fight:not(.met) svg { filter: brightness(0) opacity(.75); } .node.legendPath i { background: #54492a; border-style: dashed; border-color: var(--gold); }
-.node.boss { translate: -50% -52px; } .node.boss i { width: 104px; height: 104px; } .node.boss svg { width: 82px; max-height: 80px; }
-.node:not(.open):not(.done) i { opacity: .8; } .node.done i { filter: brightness(.6); } .node.shut i { filter: grayscale(.8); }
-.node.open i { border-color: var(--gold); box-shadow: 0 0 0 5px #f0c04c55, 0 0 22px #f0c04c99; animation: call 1.4s infinite alternate; } @keyframes call { to { box-shadow: 0 0 0 9px #f0c04c33, 0 0 30px #f0c04c; } }
-.walker { position: absolute; z-index: 3; display: flex; align-items: end; translate: -78% -104%; pointer-events: none; } .walker > svg { height: 62px; } .buddy svg { height: 62px; animation: bob 1.6s infinite ease-in-out; } @keyframes bob { 50% { translate: 0 -5px; } }
-.map footer { position: absolute; inset: auto 0 0; height: 96px; padding: 0 24px; background: #10241fe6; display: flex; align-items: center; gap: 24px; } .choices { flex: 1; font-size: 15px; } .choices .no { opacity: .55; }
+/* 걸어 다니는 맵 */
+.map { background: #17332a; } .field { position: absolute; inset: 0; width: 1280px; height: 720px; touch-action: none; cursor: pointer; } .retro .field { image-rendering: pixelated; }
+.tag { position: absolute; translate: -50% -100%; pointer-events: none; font: 700 17px 'Gowun Batang', serif; color: #fff1cf; background: #15121dcc; border-radius: 6px; padding: 1px 12px; }
+.stick { display: none; position: absolute; translate: -50% -50%; width: 120px; height: 120px; border-radius: 50%; border: 3px solid #fff6; background: #0003; pointer-events: none; } .stick i { position: absolute; inset: 34px; border-radius: 50%; background: #fff8; }
+.iris { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: #0a0d12; z-index: 8; } .iris.on { animation: iris .62s forwards; } @keyframes iris { 0% { opacity: 0; } 18% { opacity: .75; } 36% { opacity: .1; } 60% { opacity: .85; } to { opacity: 1; } }
+.map footer { position: absolute; left: 16px; right: 16px; bottom: 14px; display: flex; align-items: center; gap: 16px; pointer-events: none; } .map footer button { pointer-events: auto; }
+.near { flex: 1; min-height: 66px; display: flex; align-items: center; justify-content: center; } .near p { display: flex; align-items: baseline; gap: 14px; background: #10241fec; border-radius: 10px; padding: 14px 20px; font-size: 17px; } .near p b { font-size: 20px; color: var(--gold); white-space: nowrap; } .near .dim { background: #10241f99; color: #dbe8d2; font-size: 15px; padding: 8px 18px; } .near button { margin-left: 10px; padding: 12px 26px; white-space: nowrap; }
+.camp .go { display: flex; gap: 12px; align-items: center; } .partner .style { position: absolute; right: 18px; top: 14px; }
 .heart { width: 74px; height: 74px; border-radius: 50% 50% 46% 46%; background: var(--red); border: 3px solid #f3b0a5; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; } .heart b { font-size: 29px; } .heart small { font-size: 13px; }
 
 /* 싸움 */
@@ -88,8 +86,7 @@ button.primary { background: var(--gold); border-color: #fbe6a4; color: var(--in
 .aim { cursor: crosshair; filter: drop-shadow(0 0 10px var(--gold)); }
 .head { transform-origin: 40% 70%; transition: transform .5s; } .bulk, .spines, .wings, .claws, .cap { transform-box: fill-box; transform-origin: 50% 100%; }
 .pose-low .monster-art { transform: scale(1.05, .9); } .pose-low .head { transform: translate(-8px, 14px) rotate(-5deg); }
-.pose-swell .bulk, .pose-swell .spines, .pose-swell .wings { animation: swell 1.5s infinite alternate ease-in-out; } @keyframes swell { from { scale: 1.02; } to { scale: 1.1; } }
-.pose-glow .eye { fill: #ff3b2b; filter: drop-shadow(0 0 9px #ff3b2b); } .pose-glow .maw { fill: #d8461f; filter: drop-shadow(0 0 14px #ff6a2b); }
+.pose-swell .monster-art { animation: swell 1.5s infinite alternate ease-in-out; } @keyframes swell { from { scale: 1; } to { scale: 1.05; } }
 .dizzy .monster-art { transform: rotate(5deg); filter: brightness(.8); }
 .foebar { position: absolute; left: 930px; top: 446px; width: 300px; display: flex; align-items: center; flex-wrap: wrap; gap: 3px 10px; } .foebar > b { font-size: 19px; text-shadow: 0 1px 4px #000; }
 .bar { position: relative; width: 100%; height: 21px; background: #10241f; border-radius: 6px; overflow: hidden; order: 3; } .bar i { position: absolute; inset: 0 auto 0 0; background: var(--red); transition: width .25s; } .bar span { position: absolute; inset: 0; text-align: center; font-size: 14px; line-height: 21px; }
@@ -121,8 +118,17 @@ button.primary { background: var(--gold); border-color: #fbe6a4; color: var(--in
 
 /* 창, 알림 */
 #modal { position: absolute; inset: 0; z-index: 30; } #modal:empty { display: none; } #modal { background: #0a1512cc; display: grid; place-items: center; }
-#modal .sheet { width: 860px; max-height: 684px; overflow-y: auto; background: var(--paper); color: var(--ink); border-radius: 12px; padding: 24px 34px; } .sheet h2 { margin: 12px 0 4px; } .sheet ol { margin-top: 10px; display: grid; gap: 6px; } .sheet ol b { display: inline-block; min-width: 78px; color: #8f2f2a; } .sheet dl { display: grid; grid-template-columns: 78px 1fr; gap: 3px 6px; font-size: 15px; } .sheet dt { color: #8f2f2a; font-size: 16px; }
+#modal .sheet { touch-action: pan-y; width: 860px; max-height: 684px; overflow-y: auto; background: var(--paper); color: var(--ink); border-radius: 12px; padding: 24px 34px; } .sheet h2 { margin: 12px 0 4px; } .sheet ol { margin-top: 10px; display: grid; gap: 6px; } .sheet ol b { display: inline-block; min-width: 78px; color: #8f2f2a; } .sheet dl { display: grid; grid-template-columns: 78px 1fr; gap: 3px 6px; font-size: 15px; } .sheet dt { color: #8f2f2a; font-size: 16px; }
 .sheet .foot { margin-top: 16px; display: flex; gap: 10px; align-items: center; justify-content: end; } .sheet .foot small { flex: 1; } #modal .small { width: 480px; }
 .codex article { display: flex; gap: 16px; padding: 9px 0; border-top: 1.5px solid #cfc6aa; } .codex article i { flex: 0 0 110px; } .codex article svg { width: 110px; height: 96px; } .codex article > div { flex: 1; } .codex .notes li { background: #e8dfc4; } .codex h2 { margin: 0 0 4px; } .codex h2 small { font-size: 14px; } .codex .unmet svg { filter: brightness(0) opacity(.6); }
 #toast { position: absolute; z-index: 40; left: 50%; top: 52px; translate: -50% 0; background: var(--ink); color: #fff; border: 2px solid var(--gold); border-radius: 8px; padding: 7px 20px; opacity: 0; pointer-events: none; transition: opacity .2s; white-space: nowrap; } #toast.on { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .breathe, .flap, .buddy svg, .node.open i, .pose-swell * { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .breathe, .pose-swell .monster-art, .iris.on { animation: none !important; } }
+#loading { position: absolute; inset: 0; z-index: 50; display: none; place-content: center; gap: 14px; background: #10181a; text-align: center; font-size: 20px; } #loading.on { display: grid; } #loading div { width: 300px; height: 8px; background: #2a3a38; } #loading i { display: block; width: 0; height: 100%; background: var(--gold); }
+#turn { display: none; } @media (orientation: portrait) and (max-width: 700px) { #turn { display: block; position: absolute; inset: auto 0 12vh; text-align: center; } }
+
+/* 레트로: 도트 글꼴과 각진 창 */
+.retro, .retro :is(h1, h2, h3, strong, b, button, dt, i, .tag, .cost, .atk, .hp, .legend-pick p, .legend-pick small) { font-family: Galmuri11, 'Gowun Dodum', sans-serif; }
+.retro { --deep: #17332a; --moss: #23492f; --paper: #f7ecc9; --ink: #231c30; --gold: #f0a04a; --red: #b03a32; --fire: #b03a32; --wind: #25477a; --root: #3a6636; --road: #61402b; }
+.retro :is(button, .card, .info, .sign, .sheet, .near p, .tag, #toast, .bar, .legend-pick, .notes li, .peek, .cry, .deck li, .kind, .card .pic) { border-radius: 0 !important; }
+.retro :is(button, .info, .near p, .card, .sheet, .peek, .legend-pick) { box-shadow: 0 0 0 4px #15121d; } .retro button { border-width: 4px; } .retro .hand .can { box-shadow: 0 0 0 4px var(--gold); }
+.retro :is(.card p, .card.legend p) { font-size: 11px; line-height: 1.3; letter-spacing: -.6px; } .retro .card strong { font-size: 12px; } .retro h1 { font-size: 34px; } .retro .partner h1 { font-size: 44px; } .retro .monster-art { filter: none; } .retro svg image { image-rendering: pixelated; }

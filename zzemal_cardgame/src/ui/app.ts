@@ -1,7 +1,10 @@
+import { loadArt } from '../art/gallery.ts';
+import type { Style } from '../art/paint.ts';
 import { content as c } from '../data.ts';
 import * as adv from '../logic/adventure.ts';
 import { BattleView } from './battle-view.ts';
 import { detailHtml } from './card-view.ts';
+import { FieldView } from './field-view.ts';
 import * as view from './screens.ts';
 import { loadAdventure, loadSettings, saveAdventure, saveSettings } from './store.ts';
 
@@ -14,10 +17,10 @@ export function startApp(): void {
   let a = loadAdventure() ?? fresh();
   const settings = loadSettings();
   let tab: string = 'all';
-  let battle: BattleView | null = null;
+  let live: BattleView | FieldView | null = null; // 스스로 그리는 화면(싸움, 맵)
   let timer = 0;
 
-  const fit = () => stage.style.setProperty('--scale', String(Math.min(innerWidth / 1280, innerHeight / 720)));
+  const fit = () => stage.style.setProperty('--scale', String(Math.min(document.documentElement.clientWidth / 1280, document.documentElement.clientHeight / 720)));
   addEventListener('resize', fit);
   fit();
   const toast = (t: string) => { note.textContent = t; note.className = 'on'; clearTimeout(timer); timer = window.setTimeout(() => { note.className = ''; }, 2200); };
@@ -25,23 +28,27 @@ export function startApp(): void {
 
   function render(): void {
     saveAdventure(a);
-    battle?.destroy();
-    battle = null;
+    live?.destroy();
+    live = null;
     stage.classList.toggle('fast', settings.fast);
     if (a.phase === 'battle') {
       if (a.battle!.result) { adv.settle(c, a); return render(); }
-      battle = new BattleView(screen, a.battle!, {
+      live = new BattleView(screen, a.battle!, {
         known: () => a.known, learn, save: () => saveAdventure(a), fast: () => settings.fast, toast, hud: () => view.hud(a),
         done: () => { adv.settle(c, a); render(); },
       });
       if (!settings.sawRules) { settings.sawRules = true; saveSettings(settings); modal.innerHTML = view.rulesModal(); }
       return;
     }
+    if (a.phase === 'map') {
+      live = new FieldView(screen, a, { hud: view.hud(a), save: () => saveAdventure(a), toast, enter: (id) => { if (adv.enter(c, a, id) && c.nodes[id].opened) toast(c.nodes[id].opened!); render(); } });
+      return;
+    }
     const keep = new Map([...screen.querySelectorAll<HTMLElement>('[data-keep]')].map((x) => [x.dataset.keep, x.scrollTop]));
     screen.innerHTML = {
-      partner: view.partner, deck: () => view.deck(a, tab), map: () => view.map(a), reward: () => view.reward(a), legend: () => view.reward(a),
+      partner: view.partner, deck: () => view.deck(a, tab), reward: () => view.reward(a), legend: () => view.reward(a),
       camp: () => view.camp(a), defeat: () => view.defeat(a), clear: () => view.clear(a),
-    }[a.phase]();
+    }[a.phase as Exclude<adv.Phase, 'battle' | 'map'>]();
     screen.querySelectorAll<HTMLElement>('[data-keep]').forEach((x) => { x.scrollTop = keep.get(x.dataset.keep) ?? 0; });
   }
 
@@ -55,20 +62,32 @@ export function startApp(): void {
     lead: (id) => adv.setLead(c, a, id),
     walk: () => { adv.closeDeck(c, a); },
     'open-deck': () => adv.openDeck(a),
-    enter: (id) => { const no = adv.whyNotEnter(c, a, id); if (no) toast(no); else adv.enter(c, a, id); },
     take: (id) => { adv.take(c, a, id); toast(`${withObject(c.cards[id].name)} 얻었어요. ‘덱 고치기’에서 넣어 보세요`); },
     skip: () => { adv.take(c, a, null); },
     rest: () => adv.rest(c, a),
+    'leave-camp': () => adv.leaveCamp(a),
     restart: () => adv.restart(c, a),
     fast: () => { settings.fast = !settings.fast; saveSettings(settings); toast(settings.fast ? '연출을 빠르게 보여 줘요' : '연출을 천천히 보여 줘요'); },
     'reset-yes': () => { a = fresh(); modal.innerHTML = ''; },
   };
+  /** 그림을 다시 칠하고 화면을 새로 그린다 */
+  async function restyle(style: Style): Promise<void> {
+    const cover = document.getElementById('loading')!;
+    cover.className = 'on';
+    await new Promise((ok) => setTimeout(ok, 40));
+    await loadArt(style, (n, all) => { cover.querySelector<HTMLElement>('i')!.style.width = `${(n / all) * 100}%`; });
+    settings.style = style; saveSettings(settings);
+    stage.classList.toggle('retro', style === 'retro');
+    render();
+    cover.className = '';
+  }
   const press = (el: HTMLElement): void => {
     const act = el.dataset.act!;
     if (act === 'close') modal.innerHTML = '';
     else if (act === 'rules') modal.innerHTML = view.rulesModal();
     else if (act === 'codex') modal.innerHTML = view.codexModal(a);
     else if (act === 'reset') modal.innerHTML = view.resetModal();
+    else if (act === 'style') void restyle(settings.style === 'real' ? 'retro' : 'real');
     else { acts[act]?.(el.dataset.id ?? ''); if (act !== 'fast') render(); }
   };
   const target = (e: Event) => { const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]'); return el && !(el as HTMLButtonElement).disabled ? el : null; };
@@ -89,5 +108,5 @@ export function startApp(): void {
     peek.className = `peek ${el ? 'on' : ''} ${el?.matches('li') ? 'side' : ''}`;
     if (el) peek.innerHTML = detailHtml(el.dataset.card!);
   });
-  render();
+  void restyle(settings.style);
 }

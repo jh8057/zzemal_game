@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import cards from '../data/cards.json';
+import field from '../data/forest-field.json';
 import monsters from '../data/monsters.json';
 import { hasSmallArt } from '../src/art/animals.ts';
 import { legendArt, minionArt, monsterArt } from '../src/art/big.ts';
 import { parseContent, type FoeEffect } from '../src/logic/content.ts';
 import { c } from './helpers.ts';
 
-const broken = (edit: (k: any, m: any) => void) => () => { const k = structuredClone(cards), m = structuredClone(monsters); edit(k, m); parseContent(k, m); };
+const broken = (edit: (k: any, m: any, f: any) => void) => () => { const k = structuredClone(cards), m = structuredClone(monsters), f = structuredClone(field); edit(k, m, f); parseContent(k, m, f); };
 
 describe('데이터', () => {
   it('틀린 데이터를 잡아낸다', () => {
@@ -15,7 +16,7 @@ describe('데이터', () => {
     expect(broken((k) => { k.recipes[0].deck.newt = 1; })).toThrow('추천 덱');
     expect(broken((_, m) => { m.monsters[0].pattern.push('x'); })).toThrow('없는 기술');
     expect(broken((_, m) => { m.monsters[0].moves.claw.sign = m.monsters[0].moves.sniff.sign; })).toThrow('낌새');
-    expect(broken((_, m) => { m.map.nodes[0].next.push('zz'); })).toThrow('없는 길');
+    expect(broken((_, _m, f) => { f.nodes[0].x = 0; })).toThrow('걸을 수 없는 칸');
   });
   it('카드 글에 효과 수치가 빠짐없이 적혀 있다', () => {
     for (const k of Object.values(c.cards)) {
