@@ -16,9 +16,8 @@
     "single": "node scripts/single.mjs"
   },
   "dependencies": {
-    "@fontsource/gowun-batang": "^5.2.5",
-    "@fontsource/gowun-dodum": "^5.2.5",
-    "galmuri": "^2.40.3"
+    "@fontsource/hahmlet": "^6.0.1",
+    "@fontsource/ibm-plex-sans-kr": "^6.0.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

@@ -1,5 +1,4 @@
 import { loadArt } from '../art/gallery.ts';
-import type { Style } from '../art/paint.ts';
 import { content as c } from '../data.ts';
 import * as adv from '../logic/adventure.ts';
 import { BattleView } from './battle-view.ts';
@@ -70,14 +69,12 @@ export function startApp(): void {
     fast: () => { settings.fast = !settings.fast; saveSettings(settings); toast(settings.fast ? '연출을 빠르게 보여 줘요' : '연출을 천천히 보여 줘요'); },
     'reset-yes': () => { a = fresh(); modal.innerHTML = ''; },
   };
-  /** 그림을 다시 칠하고 화면을 새로 그린다 */
-  async function restyle(style: Style): Promise<void> {
+  /** 그림을 모두 칠한 뒤 첫 화면을 연다 */
+  async function open(): Promise<void> {
     const cover = document.getElementById('loading')!;
     cover.className = 'on';
     await new Promise((ok) => setTimeout(ok, 40));
-    await loadArt(style, (n, all) => { cover.querySelector<HTMLElement>('i')!.style.width = `${(n / all) * 100}%`; });
-    settings.style = style; saveSettings(settings);
-    stage.classList.toggle('retro', style === 'retro');
+    await loadArt((n, all) => { cover.querySelector<HTMLElement>('i')!.style.width = `${(n / all) * 100}%`; });
     render();
     cover.className = '';
   }
@@ -87,7 +84,6 @@ export function startApp(): void {
     else if (act === 'rules') modal.innerHTML = view.rulesModal();
     else if (act === 'codex') modal.innerHTML = view.codexModal(a);
     else if (act === 'reset') modal.innerHTML = view.resetModal();
-    else if (act === 'style') void restyle(settings.style === 'real' ? 'retro' : 'real');
     else { acts[act]?.(el.dataset.id ?? ''); if (act !== 'fast') render(); }
   };
   const target = (e: Event) => { const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]'); return el && !(el as HTMLButtonElement).disabled ? el : null; };
@@ -108,5 +104,5 @@ export function startApp(): void {
     peek.className = `peek ${el ? 'on' : ''} ${el?.matches('li') ? 'side' : ''}`;
     if (el) peek.innerHTML = detailHtml(el.dataset.card!);
   });
-  void restyle(settings.style);
+  void open();
 }

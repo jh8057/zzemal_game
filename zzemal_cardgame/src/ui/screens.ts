@@ -1,17 +1,15 @@
 // 싸움이 아닌 화면. 모두 문자열을 돌려주고, 누르는 일은 data-act로 app.ts에 넘긴다.
-import { forestBack, legendArt, monsterArt, styleNow, travelerArt } from '../art/gallery.ts';
+import { forestBack, legendArt, monsterArt, travelerArt } from '../art/gallery.ts';
 import { content as c } from '../data.ts';
 import { campHeal, deckReady, legendsOwned, whyNotAdd, type Adventure } from '../logic/adventure.ts';
 import { cardHtml, detailHtml, rich } from './card-view.ts';
 
 const FINDS = Object.values(c.cards).filter((k) => k.tier === 'find');
 export const hud = (a: Adventure): string => `<header class="hud"><b>${c.chapter.name}</b><span class="rule" title="${c.chapter.rule}">${c.chapter.rule}</span>
-  <button data-act="codex">괴물 도감 ${a.known.length}</button><button data-act="rules">규칙</button><button data-act="fast">빠르게</button>${styleButton()}</header>`;
-/** 그림체를 고르는 동안만 두는 단추. 하나로 정하면 지운다 */
-const styleButton = (): string => `<button class="style" data-act="style">그림체: ${styleNow() === 'real' ? '사실적' : '레트로'}</button>`;
+  <button data-act="codex">괴물 도감 ${a.known.length}</button><button data-act="rules">규칙</button><button data-act="fast">빠르게</button></header>`;
 
 export const partner = (): string => `<section class="partner"><div class="back">${forestBack()}</div>
-  <h1>전설과 함께 걷는 모험</h1><p>숲 어귀에서 전설 하나가 따라나서려 해요. 누구와 함께 걸을까요?</p>${styleButton()}
+  <h1>전설과 함께 걷는 모험</h1><p>숲 어귀에서 전설 하나가 따라나서려 해요. 누구와 함께 걸을까요?</p>
   <div class="trio">${Object.values(c.cards).filter((k) => k.type === 'legend').map((k) => `<button class="legend-pick ${k.clan}" data-act="partner" data-id="${k.id}">
     ${legendArt(k.id)}<h2>${k.name}</h2><b>${c.clans[k.clan].plan}</b><p>${rich(k.text)}</p><small>길에서: ${k.trail}</small></button>`).join('')}</div></section>`;
 

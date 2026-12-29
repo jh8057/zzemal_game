@@ -13,7 +13,7 @@
 기획서의 "확정 여부" 표에서 `사용자 확정`은 묻지 않고 바꾸지 않는다. `추천안`은 그대로 개발하되 사용자가 바꾸면 그 말이 우선한다.
 
 ## 기술
-- Vite + TypeScript, 화면은 DOM과 CSS, 맵은 캔버스. 밑그림은 SVG이고 `src/art/paint.ts`가 그림체에 맞춰 칠한다. 게임 엔진은 쓰지 않는다.
+- Vite + TypeScript, 화면은 DOM과 CSS, 맵은 캔버스. 밑그림은 SVG이고 `src/art/paint.ts`가 먹선과 그림자를 얹어 칠한다. 게임 엔진은 쓰지 않는다.
 - 테스트는 Vitest, 화면 확인은 브라우저(Playwright). 명령은 `README.md`에 있다.
 
 ## 폴더와 담당

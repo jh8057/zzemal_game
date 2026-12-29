@@ -1,7 +1,7 @@
 // 걸어 다니는 맵 화면. 규칙은 logic/field.ts가 정하고, 여기서는 그리기와 조작만 한다.
-import { sprite, styleNow } from '../art/gallery.ts';
-import { noise } from '../art/paint.ts';
-import { CHUNK, FLORA, groundChunk, TILE, unitOf, type Flora } from '../art/scenery.ts';
+import { sprite, WALKER } from '../art/gallery.ts';
+import { noise, PAD } from '../art/paint.ts';
+import { CHUNK, FLORA, groundChunk, TILE, type Flora } from '../art/scenery.ts';
 import { content as c } from '../data.ts';
 import { campHeal, whyNotEnter, type Adventure } from '../logic/adventure.ts';
 import type { MapNode } from '../logic/content.ts';
@@ -37,7 +37,7 @@ const plants: Thing[] = (() => {
 
 export class FieldView {
   private a: Adventure; private h: Hooks; private root: HTMLElement;
-  private ctx: CanvasRenderingContext2D; private grid: Grid; private k: number; private real: boolean;
+  private ctx: CanvasRenderingContext2D; private grid: Grid; private k: number;
   private keys = new Set<string>(); private stick: { id: number; x: number; y: number; dx: number; dy: number; on: boolean } | null = null;
   private way: Pos[] = []; private goal: MapNode | null = null;
   private face: 'down' | 'up' | 'side' = 'side'; private flip = false; private moving = 0; private walked = 0;
@@ -49,8 +49,8 @@ export class FieldView {
   private calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   constructor(root: HTMLElement, a: Adventure, h: Hooks) {
-    this.root = root; this.a = a; this.h = h; this.real = styleNow() === 'real';
-    this.k = this.real ? Math.min(1.5, Math.max(1, devicePixelRatio * (root.getBoundingClientRect().width / 1280))) : unitOf('retro');
+    this.root = root; this.a = a; this.h = h;
+    this.k = Math.min(1.5, Math.max(1, devicePixelRatio * (root.getBoundingClientRect().width / 1280)));
     root.innerHTML = `<section class="map"><canvas class="field" width="${Math.round(1280 * this.k)}" height="${Math.round(720 * this.k)}" aria-label="걸어 다니는 숲"></canvas>${h.hud}
       <div class="tag"></div><div class="stick"><i></i></div>
       <footer><div class="heart"><b>${a.hp}</b><small>/ ${a.maxHp}</small></div><div class="near"></div><button data-act="open-deck">덱 고치기</button></footer><div class="iris"></div></section>`;
@@ -196,20 +196,19 @@ export class FieldView {
     return { x: Math.max(0, Math.min(w - 1280, this.a.pos.x * TILE - 640)), y: Math.max(-42, Math.min(h - 640, this.a.pos.y * TILE - 350 - boss)) };
   }
   private draw(): void {
-    const { ctx, k, real } = this, to = this.camGoal();
+    const { ctx, k } = this, to = this.camGoal();
     this.cam.x += (to.x - this.cam.x) * 0.16; this.cam.y += (to.y - this.cam.y) * 0.16;
-    const snap = (v: number) => (real ? v : Math.round(v)), ox = snap(this.cam.x * k), oy = snap(this.cam.y * k), T = TILE * k;
+    const ox = this.cam.x * k, oy = this.cam.y * k, T = TILE * k;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.imageSmoothingEnabled = real;
-    ctx.fillStyle = real ? '#141a13' : '#17332a'; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.fillStyle = '#10142c'; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     // 땅
     const S = CHUNK * T, first = !this.chunks.size;
     let made = 0;
     for (let y = Math.floor(oy / S); y * S < oy + 720 * k; y++) for (let x = Math.floor(ox / S); x * S < ox + 1280 * k; x++) {
       const id = `${x},${y}`;
       let g = this.chunks.get(id);
-      if (!g) { if (!first && made++) continue; g = groundChunk(c.field.rows, x, y, styleNow(), !bridgesDown(c, this.a)); if (this.chunks.size > 28) this.chunks.delete(this.chunks.keys().next().value!); this.chunks.set(id, g); }
-      ctx.drawImage(g, Math.floor(x * S - ox), Math.floor(y * S - oy), Math.ceil(S) + (real ? 1 : 0), Math.ceil(S) + (real ? 1 : 0));
+      if (!g) { if (!first && made++) continue; g = groundChunk(c.field.rows, x, y, !bridgesDown(c, this.a)); if (this.chunks.size > 28) this.chunks.delete(this.chunks.keys().next().value!); this.chunks.set(id, g); }
+      ctx.drawImage(g, Math.floor(x * S - ox), Math.floor(y * S - oy), Math.ceil(S) + 1, Math.ceil(S) + 1);
     }
     this.water(ox, oy, T);
     // 서 있는 것들: 발밑이 아래일수록 앞에 그린다
@@ -219,7 +218,7 @@ export class FieldView {
     const bob = this.moving > 0 ? Math.abs(Math.sin(this.walked * 4.2)) * 5 : Math.sin(this.clock * 2) * 1.2;
     list.push({ ...this.buddy, y: this.buddy.y + 0.18, art: '', w: 118, h: 97, draw: () => this.stand(sprite(`legend:${this.a.lead}`), this.buddy.x, this.buddy.y + 0.18, 118, 97, ox, oy, this.buddyFlip, bob, 0.5) });
     const beat = this.moving > 0 ? [0, 1, 0, -1][Math.floor(this.walked * 2.6) % 4] : 0;
-    list.push({ ...this.a.pos, y: this.a.pos.y + 0.22, art: '', w: 67, h: 96, draw: () => this.stand(sprite(`walk:${this.face}:${beat}`), this.a.pos.x, this.a.pos.y + 0.22, 67, 96, ox, oy, this.flip && this.face === 'side', 0, 0.36) });
+    list.push({ ...this.a.pos, y: this.a.pos.y + 0.22, art: '', ...WALKER, draw: () => this.stand(sprite(`walk:${this.face}:${beat}`), this.a.pos.x, this.a.pos.y + 0.22, WALKER.w, WALKER.h, ox, oy, this.flip && this.face === 'side', 0, 0.36) });
     list.sort((p, q) => p.y - q.y);
     for (const p of list) {
       if (p.draw) { p.draw(); continue; }
@@ -229,8 +228,8 @@ export class FieldView {
       // 걷는 사람을 덮는 나무는 비쳐 보인다
       const over = p.h > 120 && p.y > this.a.pos.y && p.y - this.a.pos.y < p.h / TILE && Math.abs(p.x - this.a.pos.x) < p.w / TILE / 2;
       if (over) ctx.globalAlpha = 0.45;
-      if (real && p.h > 60) this.shade(p.x, p.y - 0.06, p.w * 0.27, ox, oy);
-      ctx.drawImage(im, snap(p.x * T - ox - w / 2 + sx), snap(p.y * T - oy - h), real ? w : im.width * (p.w / FLORA[p.art.split(':')[0] as Flora].w), real ? h : im.height * (p.h / FLORA[p.art.split(':')[0] as Flora].h));
+      if (p.h > 60) this.shade(p.x, p.y - 0.06, p.w * 0.27, ox, oy);
+      ctx.drawImage(im, p.x * T - ox - w / 2 + sx, p.y * T - oy - h, w, h);
       ctx.globalAlpha = 1;
     }
     this.air(ox, oy, T);
@@ -238,22 +237,20 @@ export class FieldView {
   }
   private shade(x: number, y: number, r: number, ox: number, oy: number): void {
     const { ctx, k } = this, T = TILE * k;
-    if (this.real) { ctx.drawImage(sprite('shadow'), x * T - ox - r * 1.25 * k, y * T - oy - r * 0.5 * k, r * 2.5 * k, r * k); return; }
-    ctx.fillStyle = 'rgba(15,18,29,.55)';
-    ctx.beginPath(); ctx.ellipse(x * T - ox, y * T - oy, r * k, r * k * 0.36, 0, 0, 7); ctx.fill();
+    ctx.drawImage(sprite('shadow'), x * T - ox - r * 1.25 * k, y * T - oy - r * 0.45 * k, r * 2.5 * k, r * 0.9 * k);
   }
   /** 살아 있는 것: 그림자, 좌우 뒤집기, 들썩임 */
   private stand(im: HTMLCanvasElement, x: number, y: number, w: number, h: number, ox: number, oy: number, flip: boolean, lift: number, wide: number): void {
-    const { ctx, k, real } = this, T = TILE * k, X = x * T - ox, Y = y * T - oy, W = real ? w * k : im.width, H = real ? h * k : im.height;
+    const { ctx, k } = this, T = TILE * k, W = w * k * (1 + PAD * 2), H = h * k * (1 + PAD * 2);
     this.shade(x, y - 0.04, w * wide * 0.8, ox, oy);
     ctx.save();
-    ctx.translate(real ? X : Math.round(X), (real ? Y : Math.round(Y)) - (real ? lift * k : Math.round(lift * k)));
+    ctx.translate(x * T - ox, y * T - oy - lift * k);
     if (flip) ctx.scale(-1, 1);
-    ctx.drawImage(im, -Math.round(W / 2), -Math.round(H), W, H);
+    ctx.drawImage(im, -W / 2, -H + h * k * PAD, W, H);
     ctx.restore();
   }
   private nodeThings(n: MapNode, list: (Thing & { draw?: () => void })[]): void {
-    const done = this.a.done.includes(n.id), { k } = this, T = TILE * k, ox = this.real ? this.cam.x * k : Math.round(this.cam.x * k), oy = this.real ? this.cam.y * k : Math.round(this.cam.y * k);
+    const done = this.a.done.includes(n.id), { k } = this, T = TILE * k, ox = this.cam.x * k, oy = this.cam.y * k;
     const x = n.x + 0.5, y = n.y + 0.9;
     const add = (art: string, w: number, h: number, yy: number, flip = false, lift = 0) => list.push({ x, y: yy, art, w, h, draw: () => this.stand(sprite(art), x, yy, w, h, ox, oy, flip, lift, 0.42) });
     if (n.type === 'fight' && !done) {
@@ -262,49 +259,51 @@ export class FieldView {
     } else if (n.type === 'gate' && !done) { const art = GATE[n.legend!], dark = art === 'shade'; add(`prop:${art}`, dark ? 250 : 200, dark ? 218 : PROP_SIZE[art], n.y + 1.45); }
     else if (n.type === 'trace') { const art = n.id === 't-start' ? 'sign' : 'relic'; if (n.id !== 't-pond') add(`prop:${art}`, PROP_SIZE[art], PROP_SIZE[art], y); }
     else if (PROP[n.type]) {
-      if (n.type === 'footprint') { if (!done) list.push({ x, y: y - 2, art: '', w: 74, h: 74, draw: () => { const im = sprite('prop:prints'), W = this.real ? 74 * k : im.width; this.ctx.drawImage(im, Math.round(x * T - ox - W / 2), Math.round(y * T - oy - W), W, W); } }); return; }
+      if (n.type === 'footprint') { if (!done) list.push({ x, y: y - 2, art: '', w: 74, h: 74, draw: () => { const im = sprite('prop:prints'), W = 82 * k; this.ctx.drawImage(im, x * T - ox - W / 2, y * T - oy - W, W, W); } }); return; }
       const art = PROP[n.type]! + (done && n.type !== 'camp' ? 'Open' : '');
       add(`prop:${art}`, PROP_SIZE[art], PROP_SIZE[art], y);
       if (n.type === 'camp' && !done) list.push({ x, y: y + 0.01, art: '', w: 0, h: 0, draw: () => this.fire(x * T - ox, (y - 0.3) * T - oy) });
     }
   }
+  /** 모닥불: 끝이 뾰족한 불꽃 혀를 먹선, 붉은색, 노란색 차례로 겹친다 */
   private fire(x: number, y: number): void {
-    const { ctx, k, real } = this, t = this.clock;
-    for (let i = 0; i < 16; i++) {
-      const p = (t * 1.1 + i / 16) % 1, w = (1 - p) * 15 * k, X = x + Math.sin(i * 2.4 + t * 5) * 9 * k * (1 - p * 0.5), Y = y - p * 52 * k;
-      if (real) { ctx.fillStyle = `rgba(255,${190 - p * 120 | 0},${90 - p * 70 | 0},${0.55 * (1 - p)})`; ctx.beginPath(); ctx.arc(X, Y, w, 0, 7); ctx.fill(); }
-      else { ctx.fillStyle = p < 0.3 ? '#fbdc82' : p < 0.6 ? '#f0a04a' : '#b03a32'; const s = Math.max(1, Math.round(w)); ctx.fillRect(Math.round(X - s / 2), Math.round(Y), s, s); }
+    const { ctx, k } = this, t = this.clock;
+    for (const [color, s] of [['#0d0714', 1.16], ['#e8432e', 1], ['#ff9a3a', 0.72], ['#ffeaa0', 0.4]] as const) {
+      ctx.fillStyle = color; ctx.beginPath();
+      for (let i = -1; i <= 1; i++) {
+        const w = (i ? 11 : 16) * k * s, h = (i ? 34 : 58) * k * s * (0.9 + Math.sin(t * 8 + i * 2) * 0.12), X = x + i * 14 * k, tip = X + Math.sin(t * 5 + i) * 6 * k - i * 5 * k;
+        ctx.moveTo(X - w, y); ctx.bezierCurveTo(X - w * 1.3, y - h * 0.45, tip - w * 0.1, y - h * 0.5, tip, y - h); ctx.bezierCurveTo(tip + w * 0.5, y - h * 0.5, X + w * 1.3, y - h * 0.4, X + w, y); ctx.quadraticCurveTo(X, y + 5 * k * s, X - w, y);
+      }
+      ctx.fill();
     }
   }
   private water(ox: number, oy: number, T: number): void {
-    const { ctx, real, k } = this, x0 = Math.floor(ox / T), y0 = Math.floor(oy / T);
-    for (let y = y0; y < y0 + 13; y++) for (let x = x0; x < x0 + 21; x++) if (tileAt(c, x, y) === '~') for (let i = 0; i < 2; i++) {
-      const p = (this.clock * 0.35 + noise(x * 3.3 + i, y * 7.7)) % 1, X = (x + noise(x + i * 9, y * 2.2)) * T - ox, Y = (y + p) * T - oy, a = Math.sin(p * Math.PI);
-      if (real) { ctx.strokeStyle = `rgba(190,220,215,${a * 0.28})`; ctx.lineWidth = 1.6 * k; ctx.beginPath(); ctx.ellipse(X, Y, 13 * k, 3 * k, 0, 3.4, 6); ctx.stroke(); }
-      else if (a > 0.45) { ctx.fillStyle = i ? '#3c7a9c' : '#78bcc2'; ctx.fillRect(Math.round(X), Math.round(Y), i ? 5 : 3, 1); }
+    const { ctx, k } = this, x0 = Math.floor(ox / T), y0 = Math.floor(oy / T);
+    ctx.fillStyle = '#a4f0dc';
+    for (let y = y0; y < y0 + 13; y++) for (let x = x0; x < x0 + 21; x++) if (tileAt(c, x, y) === '~') {
+      const p = (this.clock * 0.35 + noise(x * 3.3, y * 7.7)) % 1, X = (x + noise(x, y * 2.2)) * T - ox, Y = (y + p) * T - oy, a = Math.sin(p * Math.PI), w = 17 * k * a;
+      ctx.globalAlpha = a * 0.75;
+      ctx.beginPath(); ctx.moveTo(X - w, Y); ctx.quadraticCurveTo(X, Y - 5 * k, X + w, Y); ctx.quadraticCurveTo(X, Y - 1.5 * k, X - w, Y); ctx.fill();
     }
+    ctx.globalAlpha = 1;
   }
-  /** 등불, 안개, 떠다니는 빛 */
+  /** 등불, 저녁 어둠, 떠오르는 불티 */
   private air(ox: number, oy: number, T: number): void {
-    const { ctx, k, real } = this, w = ctx.canvas.width, h = ctx.canvas.height, px = this.a.pos.x * T - ox, py = this.a.pos.y * T - oy;
-    const dark = sprite('gloom');
-    ctx.imageSmoothingEnabled = real;
+    const { ctx, k } = this, w = ctx.canvas.width, h = ctx.canvas.height, px = this.a.pos.x * T - ox, py = this.a.pos.y * T - oy;
     // 어둠의 막은 화면보다 크게 깔아, 맵 끝에서도 빛이 걷는 사람을 따라간다
-    const m = real ? 1.3 : 1.25, W = w * m, H = h * m;
-    ctx.drawImage(dark, Math.round(Math.max(w - W, Math.min(0, px - W / 2))), Math.round(Math.max(h - H, Math.min(0, py - H / 2))), W, H);
-    if (real) {
-      ctx.globalCompositeOperation = 'lighter';
-      const glow = (x: number, y: number, r: number, c0: string) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, c0); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); };
-      glow(px + (this.flip ? -20 : 20) * k, py - 44 * k, 190 * k, `rgba(120,84,34,${0.42 + Math.sin(this.clock * 7) * 0.02})`);
-      for (const n of Object.values(c.nodes)) if (n.type === 'camp' && !this.a.done.includes(n.id)) glow((n.x + 0.5) * T - ox, (n.y + 0.4) * T - oy, 230 * k, `rgba(190,90,26,${0.5 + Math.sin(this.clock * 9) * 0.05})`);
-      for (let i = 0; i < 5; i++) { const x = ((i * 397 + this.clock * 9 - ox * 0.9) % (w * 1.5) + w * 1.5) % (w * 1.5) - w * 0.25, y = ((i * 233 - oy * 0.9) % (h * 1.4) + h * 1.4) % (h * 1.4) - h * 0.2; glow(x, y, 330 * k, 'rgba(66,84,78,.2)'); }
-      ctx.globalCompositeOperation = 'source-over';
+    const W = w * 1.3, H = h * 1.3;
+    ctx.drawImage(sprite('gloom'), Math.max(w - W, Math.min(0, px - W / 2)), Math.max(h - H, Math.min(0, py - H / 2)), W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    const glow = (x: number, y: number, r: number, c0: string) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, c0); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); };
+    glow(px + (this.flip ? -30 : 30) * k, py - 66 * k, 210 * k, `rgba(150,84,26,${0.5 + Math.sin(this.clock * 7) * 0.03})`);
+    for (const n of Object.values(c.nodes)) if (n.type === 'camp' && !this.a.done.includes(n.id)) glow((n.x + 0.5) * T - ox, (n.y + 0.4) * T - oy, 240 * k, `rgba(210,80,30,${0.55 + Math.sin(this.clock * 9) * 0.05})`);
+    ctx.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 26; i++) {
+      const s = 0.5 + noise(i, 3) , x = (((i * 211.7 + Math.sin(this.clock * 0.7 + i) * 34) * k - ox) % w + w) % w, y = (((i * 137.3 - this.clock * 26 * s) * k - oy) % h + h) % h, r = (1.6 + s * 2) * k;
+      ctx.globalAlpha = 0.35 + 0.6 * Math.abs(Math.sin(this.clock * 1.8 + i * 1.7)); ctx.fillStyle = i % 3 ? '#ff8a42' : '#ffdc7a';
+      ctx.beginPath(); ctx.moveTo(x, y - r * 1.8); ctx.lineTo(x + r * 0.8, y); ctx.lineTo(x, y + r * 1.8); ctx.lineTo(x - r * 0.8, y); ctx.fill();
     }
-    for (let i = 0; i < 16; i++) {
-      const x = (((i * 211.7 + Math.sin(this.clock * 0.6 + i) * 30) * k - ox) % w + w) % w, y = (((i * 137.3 + Math.cos(this.clock * 0.5 + i * 2) * 26) * k - oy) % h + h) % h, a = 0.5 + 0.5 * Math.sin(this.clock * 1.8 + i * 1.7);
-      if (real) { ctx.fillStyle = `rgba(232,222,140,${a * 0.7})`; ctx.shadowColor = '#e8de8c'; ctx.shadowBlur = 9; ctx.beginPath(); ctx.arc(x, y, 1.7 * k, 0, 7); ctx.fill(); ctx.shadowBlur = 0; }
-      else if (a > 0.55) { ctx.fillStyle = a > 0.8 ? '#fbdc82' : '#93ab4c'; ctx.fillRect(Math.round(x), Math.round(y), 1, 1); }
-    }
+    ctx.globalAlpha = 1;
   }
   /** 가까운 괴물의 이름표 */
   private tag(): void {
@@ -314,6 +313,6 @@ export class FieldView {
     if (!n) return;
     const m = c.monsters[n.foe!], name = met.includes(m.id) ? m.name : '???';
     if (el.textContent !== name) el.textContent = name;
-    el.style.left = `${(n.x + 0.5) * TILE - this.cam.x}px`; el.style.top = `${Math.max(52, (n.y + 1.25) * TILE - (m.boss ? 312 : 172) - this.cam.y)}px`;
+    el.style.left = `${(n.x + 0.5) * TILE - this.cam.x}px`; el.style.top = `${Math.max(80, (n.y + 1.25) * TILE - (m.boss ? 312 : 172) - this.cam.y)}px`;
   }
 }

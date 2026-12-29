@@ -1,241 +1,228 @@
-// 숲의 땅, 나무, 배경. 두 그림체가 같은 배치를 쓰고 칠하는 법만 다르다.
-import { bayer, canvas, noise, noiseRandom, quantize, type Style } from './paint.ts';
+// 숲의 땅, 나무, 배경. 납작한 색면으로 그린 뒤 paint.ts의 ink()로 먹선과 그림자를 얹는다.
+import { canvas, ink, INK, noise, noiseRandom, smooth, type Rgb } from './paint.ts';
 
-/** 맵 한 칸의 화면 크기(1280×720 기준). 레트로는 화면 네 칸이 한 화소다 */
+/** 맵 한 칸의 화면 크기(1280×720 기준) */
 export const TILE = 64;
-export const unitOf = (s: Style): number => (s === 'retro' ? 0.25 : 1);
-type Rgb = [number, number, number];
+type Ctx = CanvasRenderingContext2D;
 const mix = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-const smooth = (a: number, b: number, v: number): number => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-const css = (c: Rgb, m = 1, a = 1): string => `rgba(${Math.min(255, c[0] * m) | 0},${Math.min(255, c[1] * m) | 0},${Math.min(255, c[2] * m) | 0},${a})`;
+const css = (c: Rgb, a = 1): string => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const shape = (ctx: Ctx, color: string, path: string, x = 0, y = 0, k = 1): void => { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.fillStyle = color; ctx.fill(new Path2D(path)); ctx.restore(); };
+/** 붓으로 한 번 그은 자국: 가운데가 굵고 끝이 뾰족하다 */
+function dash(ctx: Ctx, x: number, y: number, a: number, len: number, w: number): void {
+  const c = Math.cos(a), s = Math.sin(a);
+  ctx.beginPath(); ctx.moveTo(x, y);
+  ctx.quadraticCurveTo(x + c * len * 0.5 - s * w, y + s * len * 0.5 + c * w, x + c * len, y + s * len);
+  ctx.quadraticCurveTo(x + c * len * 0.5 + s * w * 0.4, y + s * len * 0.5 - c * w * 0.4, x, y); ctx.fill();
+}
 
 export const CHUNK = 8;
-/** 땅 한 조각(8×8칸). 칸 경계가 보이지 않게 얼룩으로 휘어 섞는다 */
-export function groundChunk(rows: string[], cx: number, cy: number, style: Style, bridges: boolean): HTMLCanvasElement {
-  const real = style === 'real', per = real ? 32 : 16, size = CHUNK * per;
+/** 땅 한 조각(8×8칸). 색면의 경계를 또렷하게 끊고 먹선으로 두른다 */
+export function groundChunk(rows: string[], cx: number, cy: number, bridges: boolean): HTMLCanvasElement {
+  const per = 40, size = CHUNK * per, k = TILE;
   const [el, ctx] = canvas(size, size), im = ctx.createImageData(size, size), d = im.data;
   const kind = (x: number, y: number, set: string) => (set.includes(rows[y]?.[x] ?? '#') ? 1 : 0);
   const field = (u: number, v: number, set: string): number => {
     const x = Math.floor(u - 0.5), y = Math.floor(v - 0.5), a = u - 0.5 - x, b = v - 0.5 - y;
     return (kind(x, y, set) * (1 - a) + kind(x + 1, y, set) * a) * (1 - b) + (kind(x, y + 1, set) * (1 - a) + kind(x + 1, y + 1, set) * a) * b;
   };
+  const E = 0.035;
   for (let py = 0; py < size; py++) for (let px = 0; px < size; px++) {
     const u = cx * CHUNK + (px + 0.5) / per, v = cy * CHUNK + (py + 0.5) / per;
-    const wu = u + (noise(u * 1.7, v * 1.7) - 0.5) * 0.9 + (noise(u * 5, v * 5 + 40) - 0.5) * 0.3, wv = v + (noise(u * 1.7 + 90, v * 1.7) - 0.5) * 0.9 + (noise(u * 5 + 30, v * 5) - 0.5) * 0.3;
-    const wood = field(wu, wv, '#'), path = field(wu, wv, ':'), water = field(wu, wv, '~='), tall = field(wu, wv, ',');
-    const n1 = noise(u * 0.7, v * 0.7), n2 = noise(u * 3.1, v * 3.1), n3 = noise(u * 9, v * 9);
-    let c: Rgb = mix([52, 74, 38], [98, 112, 52], n1 * 0.7 + n2 * 0.3);
-    c = mix(c, [44, 70, 40], tall * 0.6);
-    c = mix(c, mix([86, 66, 45], [128, 102, 70], n2 * 0.6 + n3 * 0.4), smooth(0.34, 0.6, path));
-    c = mix(c, real ? mix([26, 32, 22], [58, 48, 32], n2) : mix([18, 34, 32], [28, 58, 44], n2), smooth(0.25, 0.75, wood) * 0.92);
-    const shore = smooth(0.3, 0.46, water);
-    c = mix(c, [52, 42, 32], shore);
-    c = mix(c, mix([20, 42, 74], [44, 92, 116], n1 * 0.6 + n2 * 0.4), smooth(0.46, 0.62, water));
-    const g = 0.86 + (n3 - 0.5) * (real ? 0.34 : 0.12) + (n2 - 0.5) * 0.2 + (real ? (noise(px * 0.9, py * 0.9) - 0.5) * 0.2 : 0);
+    const wu = u + (noise(u * 1.3, v * 1.3) - 0.5) * 1.1 + (noise(u * 4, v * 4 + 40) - 0.5) * 0.22, wv = v + (noise(u * 1.3 + 90, v * 1.3) - 0.5) * 1.1 + (noise(u * 4 + 30, v * 4) - 0.5) * 0.22;
+    const wood = field(wu, wv, '#'), path = field(wu, wv, ':'), water = field(wu, wv, '~=');
+    // 넓은 붓 자국: 가로로 누운 얼룩을 두세 단계로 끊는다
+    const n = noise(u * 0.75, v * 1.5) * 0.65 + noise(u * 2.3, v * 4.6) * 0.35, m = noise(u * 0.4 + 9, v * 0.8 + 4) * 0.6 + noise(u * 1.8, v * 5) * 0.4;
+    let c: Rgb = mix([20, 74, 78], [30, 104, 88], smooth(0.44, 0.44 + E, n));
+    c = mix(c, [62, 140, 84], smooth(0.62, 0.62 + E, n));
+    c = mix(c, [128, 176, 84], smooth(0.735, 0.735 + E, n) * 0.85);
+    const way = smooth(0.42, 0.42 + E * 1.6, path), rimP = smooth(0.34, 0.34 + E, path) * (1 - way);
+    c = mix(c, INK, rimP * 0.75);
+    c = mix(c, mix(mix([112, 62, 92], [156, 88, 100], smooth(0.42, 0.42 + E, m)), [214, 138, 112], smooth(0.62, 0.62 + E, m)), way);
+    const dark = smooth(0.4, 0.4 + E * 2, wood);
+    c = mix(c, mix([16, 20, 44], [26, 40, 62], smooth(0.5, 0.5 + E, n)), dark);
+    c = mix(c, INK, smooth(0.36, 0.4, wood) * (1 - dark) * 0.7);
+    const wet = smooth(0.46, 0.46 + E, water), bank = smooth(0.3, 0.3 + E, water) * (1 - wet);
+    c = mix(c, [40, 22, 52], bank);
+    let sea: Rgb = mix([18, 62, 120], [24, 112, 150], smooth(0.45, 0.45 + E, m));
+    sea = mix(sea, [70, 200, 196], smooth(0.68, 0.68 + E * 0.7, m));
+    sea = mix(sea, [10, 34, 84], 1 - smooth(0.52, 0.62, water));
+    c = mix(c, sea, wet);
     const o = (py * size + px) * 4;
-    d[o] = c[0] * g; d[o + 1] = c[1] * g; d[o + 2] = c[2] * g; d[o + 3] = 255;
+    d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
   }
   ctx.putImageData(im, 0, 0);
-  const k = real ? TILE : 16;
-  const [out, o] = real ? canvas(CHUNK * k, CHUNK * k) : [el, ctx];
-  if (real) { o.imageSmoothingQuality = 'high'; o.drawImage(el, 0, 0, out.width, out.height); }
+  const [out, o] = canvas(CHUNK * k, CHUNK * k);
+  o.imageSmoothingQuality = 'high'; o.drawImage(el, 0, 0, out.width, out.height);
   const r = noiseRandom(cx * 971 + cy * 7919 + 5);
-  // 풀, 낙엽, 돌
-  for (let i = 0; i < CHUNK * CHUNK * (real ? 46 : 7); i++) {
-    const u = r() * CHUNK, v = r() * CHUNK, t = rows[Math.floor(cy * CHUNK + v)]?.[Math.floor(cx * CHUNK + u)] ?? '#';
-    const x = u * k, y = v * k, q = r();
-    if (t === '.' || (t === ':' && q < 0.1) || t === ',') {
-      const tone: Rgb = q < 0.5 ? [112, 128, 60] : [62, 88, 42];
-      if (real) for (let b = 0; b < 3; b++) { o.strokeStyle = css(tone, 0.6 + r() * 0.6, 0.65); o.lineWidth = 0.7 + r(); o.beginPath(); o.moveTo(x + b * 2, y); o.quadraticCurveTo(x + b * 2 + (r() - 0.5) * 4, y - 5, x + b * 2 + (r() - 0.5) * 9, y - 6 - r() * 8); o.stroke(); }
-      else { o.fillStyle = css(tone); o.fillRect(x | 0, y | 0, 1, 2); o.fillRect((x | 0) + 1, (y | 0) + 1, 1, 1); }
-    } else if (t === ':' && q < 0.3) {
-      const s = real ? 1.5 + r() * 4 : 1; o.fillStyle = css([150, 134, 108], 0.5 + r() * 0.5, real ? 0.7 : 1);
-      if (real) { o.beginPath(); o.ellipse(x, y, s, s * 0.65, r() * 3, 0, 7); o.fill(); } else o.fillRect(x | 0, y | 0, 2, 1);
-    } else if (t === '#' && real && q < 0.6) { o.fillStyle = css(q < 0.2 ? [126, 82, 40] : [70, 62, 36], 0.5 + r() * 0.6, 0.6); o.beginPath(); o.ellipse(x, y, 2 + r() * 3, 1.4, r() * 3, 0, 7); o.fill(); }
+  for (let i = 0; i < CHUNK * CHUNK * 3; i++) {
+    const u = r() * CHUNK, v = r() * CHUNK, t = rows[Math.floor(cy * CHUNK + v)]?.[Math.floor(cx * CHUNK + u)] ?? '#', x = u * k, y = v * k, q = r();
+    if (t === '.' || t === ',') {
+      if (q < 0.5) { // 풀 포기: 먹으로 뿌리를 누르고 밝은 잎을 세운다
+        o.fillStyle = css(INK, 0.8); for (const a of [-2.3, -1.6, -0.9]) dash(o, x, y + 1, a, 15 + r() * 6, 4.2);
+        o.fillStyle = q < 0.1 ? '#ffb35a' : q < 0.3 ? '#a9dc6a' : '#4fb488'; for (const a of [-2.2, -1.6, -1]) dash(o, x, y, a, 12 + r() * 6, 2.6);
+      } else if (q < 0.56) { o.fillStyle = css(INK, 0.85); o.beginPath(); o.ellipse(x, y, 5.5, 5, 0, 0, 7); o.fill(); o.fillStyle = r() < 0.5 ? '#ff6a8a' : '#ffd36a'; o.beginPath(); o.ellipse(x - 0.6, y - 1, 3.4, 3, 0, 0, 7); o.fill(); }
+    } else if (t === ':' && q < 0.36) {
+      const s = 4 + r() * 8; o.fillStyle = css(INK, 0.8); o.beginPath(); o.ellipse(x + 1, y + 2, s + 1.5, s * 0.6 + 1.5, 0, 0, 7); o.fill();
+      o.fillStyle = r() < 0.4 ? '#f0b48a' : '#a8688a'; o.beginPath(); o.ellipse(x, y, s, s * 0.55, 0, 0, 7); o.fill();
+    } else if (t === '#' && q < 0.4) { o.fillStyle = q < 0.1 ? '#c23a5a' : q < 0.2 ? '#d8703a' : '#1f5a62'; dash(o, x, y, r() * 6, 11, 4); }
   }
-  // 나무 다리
   if (bridges) for (let y = 0; y < CHUNK; y++) for (let x = 0; x < CHUNK; x++) if (rows[cy * CHUNK + y]?.[cx * CHUNK + x] === '=') {
-    const edge = [rows[cy * CHUNK + y - 1]?.[cx * CHUNK + x] !== '=', rows[cy * CHUNK + y + 1]?.[cx * CHUNK + x] !== '='];
-    for (let p = 0; p < 4; p++) {
-      const w = k / 4, X = x * k + p * w, Y = y * k, m = 0.75 + noise(cx * 80 + x * 4 + p, 3) * 0.5;
-      o.fillStyle = '#17110d'; o.fillRect(X, Y, w, k);
-      o.fillStyle = css([118, 88, 58], m); o.fillRect(X, Y, w - (real ? 2 : 1), k);
-      if (real) for (let g = 0; g < 7; g++) { o.fillStyle = `rgba(30,18,10,${0.12 + r() * 0.2})`; o.fillRect(X + r() * w * 0.9, Y, 0.8, k); }
+    const at = (dy: number) => rows[cy * CHUNK + y + dy]?.[cx * CHUNK + x] === '=', X0 = x * k, Y = y * k;
+    for (let p = 0; p < 3; p++) {
+      const w = k / 3, X = X0 + p * w, m = noise(cx * 80 + x * 3.3 + p * 1.7, 3);
+      o.fillStyle = css(INK); o.fillRect(X, Y, w + 1, k);
+      o.fillStyle = m > 0.62 ? '#e09a5a' : m > 0.4 ? '#b8693f' : '#8a4540'; o.fillRect(X + 1.5, Y, w - 3, k);
+      o.fillStyle = 'rgba(255,220,150,.5)'; o.fillRect(X + 1.5, Y, 2.5, k);
+      o.fillStyle = css(INK, 0.7); for (let g = 0; g < 2; g++) dash(o, X + 5 + r() * (w - 9), Y + r() * k * 0.5, 1.57, 14 + r() * 20, 2);
     }
-    o.fillStyle = css([74, 52, 34]);
-    if (edge[0]) o.fillRect(x * k, y * k, k, k * 0.14);
-    if (edge[1]) o.fillRect(x * k, y * k + k * 0.86, k, k * 0.14);
+    for (const side of [-1, 1]) if (!at(side)) { const yy = side < 0 ? Y : Y + k - 11; o.fillStyle = css(INK); o.fillRect(X0, yy - 2, k, 15); o.fillStyle = '#6a3048'; o.fillRect(X0, yy + 1, k, 9); o.fillStyle = '#ffb35a'; o.fillRect(X0, yy + 1, k, 2.5); }
   }
-  if (!real) quantize(o, 13);
   return out;
 }
 
 // ── 나무 ──
-type Dab = { x: number; y: number; z: number; l: number };
-function trunk(ctx: CanvasRenderingContext2D, x: number, top: number, bottom: number, w: number, r: () => number, tone: Rgb): void {
-  const g = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
-  g.addColorStop(0, css(tone, 1.25)); g.addColorStop(0.35, css(tone, 1)); g.addColorStop(1, css(tone, 0.34));
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.moveTo(x - w * 0.32, top); ctx.bezierCurveTo(x - w * 0.4, bottom - w, x - w * 0.5, bottom - w * 0.4, x - w * 1.05, bottom);
-  ctx.quadraticCurveTo(x, bottom + w * 0.35, x + w * 1.05, bottom); ctx.bezierCurveTo(x + w * 0.5, bottom - w * 0.4, x + w * 0.4, bottom - w, x + w * 0.32, top); ctx.fill();
-  for (let i = 0; i < 46 && w > 8; i++) { const X = x + (r() - 0.5) * w * 0.72, Y = top + r() * (bottom - top); ctx.strokeStyle = r() < 0.6 ? 'rgba(14,10,8,.4)' : 'rgba(190,170,135,.16)'; ctx.lineWidth = 0.6 + r() * 1.4; ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + (r() - 0.5) * 3, Y + 6 + r() * 16); ctx.stroke(); }
-}
-function leaves(ctx: CanvasRenderingContext2D, dabs: Dab[], tones: [Rgb, Rgb, Rgb], size: number, r: () => number, square: boolean): void {
-  dabs.sort((a, b) => a.z - b.z);
-  for (const q of dabs) {
-    const l = Math.max(0, Math.min(1, q.l + (r() - 0.5) * (square ? 0.1 : 0.34))), c = l < 0.5 ? mix(tones[0], tones[1], l * 2) : mix(tones[1], tones[2], l * 2 - 1);
-    ctx.fillStyle = css(c);
-    if (square) { ctx.fillRect(Math.round(q.x), Math.round(q.y), r() < 0.5 ? 2 : 3, 2); continue; }
-    const s = size * (0.6 + r() * 0.8);
-    ctx.beginPath(); ctx.ellipse(q.x, q.y, s, s * 0.5, r() * 3.1, 0, 7); ctx.fill();
-  }
-}
 export type Flora = 'oak' | 'pine' | 'dead' | 'bush' | 'fern' | 'rock' | 'tall';
 export const FLORA: Record<Flora, { w: number; h: number; n: number }> = {
-  oak: { w: 210, h: 270, n: 4 }, pine: { w: 170, h: 300, n: 3 }, dead: { w: 170, h: 230, n: 2 },
-  bush: { w: 110, h: 76, n: 3 }, fern: { w: 90, h: 58, n: 2 }, rock: { w: 84, h: 60, n: 2 }, tall: { w: 72, h: 50, n: 3 },
+  oak: { w: 224, h: 270, n: 5 }, pine: { w: 176, h: 300, n: 3 }, dead: { w: 180, h: 230, n: 2 },
+  bush: { w: 116, h: 78, n: 4 }, fern: { w: 90, h: 58, n: 2 }, rock: { w: 88, h: 64, n: 2 }, tall: { w: 72, h: 54, n: 3 },
 };
-const GREENS: [Rgb, Rgb, Rgb][] = [[[10, 22, 18], [44, 74, 38], [138, 152, 74]], [[10, 24, 24], [34, 70, 50], [104, 142, 88]], [[20, 22, 14], [74, 78, 34], [168, 154, 74]], [[24, 18, 14], [98, 66, 30], [182, 128, 58]]];
-
-export function flora(kind: Flora, seed: number, style: Style): HTMLCanvasElement {
-  const { w: W, h: H } = FLORA[kind], real = style === 'real', k = real ? 1.35 : 0.25;
-  const [el, ctx] = canvas(W * k, H * k), r = noiseRandom(seed * 131 + kind.length * 17 + kind.charCodeAt(0));
-  const w = el.width, h = el.height, base = h * 0.965, u = k, sq = !real;
-  const sun = (nx: number, ny: number, nz: number) => 0.34 + (-0.5 * nx - 0.72 * ny + 0.3 * nz) * 0.52;
-  const ball = (out: Dab[], cx: number, cy: number, rx: number, ry: number, n: number, z0: number) => {
-    for (let i = 0; i < n; i++) {
-      const a = r() * 6.283, z = r() * 2 - 1, s = Math.sqrt(1 - z * z), nx = Math.cos(a) * s, ny = z;
-      const nz = Math.sin(a) * s, rough = 0.86 + r() * 0.2;
-      if (nz < -0.2) continue;
-      out.push({ x: cx + nx * rx * rough, y: cy + ny * ry * rough, z: z0 + nz + r() * 0.4, l: sun(nx, ny, nz) + (h * 0.42 - cy) / h * 0.35 });
-    }
+const LEAVES: [Rgb, Rgb, Rgb][] = [
+  [[18, 82, 88], [28, 128, 104], [120, 196, 96]], [[22, 60, 104], [28, 104, 128], [84, 196, 168]], [[104, 28, 78], [190, 44, 78], [255, 128, 84]],
+  [[24, 92, 72], [52, 146, 80], [186, 214, 92]], [[126, 44, 62], [222, 92, 50], [255, 188, 84]],
+];
+/** 잎 뭉치: 물결치는 가장자리의 덩어리 하나 */
+function clump(ctx: Ctx, x: number, y: number, rx: number, ry: number, color: string, r: () => number, lobes = 9): void {
+  ctx.fillStyle = color; ctx.beginPath();
+  const p = r() * 6;
+  for (let i = 0; i <= lobes; i++) {
+    const a = p + (i / lobes) * 6.2832, b = p + ((i - 0.5) / lobes) * 6.2832, k = 1.22 + r() * 0.1;
+    const X = x + Math.cos(a) * rx, Y = y + Math.sin(a) * ry;
+    if (i) ctx.quadraticCurveTo(x + Math.cos(b) * rx * k, y + Math.sin(b) * ry * k, X, Y); else ctx.moveTo(X, Y);
+  }
+  ctx.fill();
+}
+export function flora(kind: Flora, seed: number): HTMLCanvasElement {
+  const { w, h } = FLORA[kind], S = 1.35, [el, ctx] = canvas(w * S, h * S), r = noiseRandom(seed * 131 + kind.length * 17 + kind.charCodeAt(0)), base = h - 7;
+  ctx.scale(S, S);
+  const bark = seed % 2 ? '#5c4a78' : '#7a4a5c', cut = seed % 2 ? '#8a72a0' : '#b0705c';
+  const trunk = (x: number, top: number, t: number) => {
+    const lean = (r() - 0.5) * t * 1.4;
+    shape(ctx, bark, `M${x - t * 0.4 + lean} ${top}C${x - t * 0.7} ${(top + base) / 2} ${x - t * 0.4} ${base - t * 1.3} ${x - t * 1.7} ${base}L${x - t * 0.6} ${base - t * 0.25}L${x - t * 0.2} ${base + 3}L${x + t * 0.35} ${base - t * 0.25}L${x + t * 1.8} ${base}C${x + t * 0.5} ${base - t * 1.3} ${x + t * 0.3} ${(top + base) / 2} ${x + t * 0.5 + lean} ${top}Z`);
+    ctx.fillStyle = cut; for (let i = 0; i < 4; i++) dash(ctx, x - t * 0.2 + r() * t * 0.4, top + 14 + r() * (base - top) * 0.6, 1.5, 24 + r() * 16, t * 0.12);
   };
-  if (kind === 'oak' || kind === 'bush') {
-    const tones = GREENS[kind === 'oak' ? seed % 4 : seed % 2], dabs: Dab[] = [], dense = real ? 1 : 0.55;
-    if (kind === 'oak') {
-      trunk(ctx, w / 2, h * 0.42, base, 25 * u, r, [84, 70, 54]);
-      for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283 + r(), q = i < 2 ? 0 : 1; ball(dabs, w / 2 + Math.cos(a) * w * 0.25 * q, h * 0.31 + Math.sin(a) * h * 0.15 * q, w * (0.19 + r() * 0.06), h * (0.13 + r() * 0.04), 430 * dense, Math.sin(a) * 1.6 + (q ? 0 : 1)); }
-    } else for (let i = 0; i < 5; i++) ball(dabs, w * (0.24 + i * 0.13), h * (0.6 - (i % 2) * 0.16), w * 0.2, h * 0.32, 230 * dense, i % 2);
-    leaves(ctx, dabs, tones, 4.2 * u, r, sq);
+  const leafy = (tone: [Rgb, Rgb, Rgb], list: [number, number, number, number, number][]) => {
+    for (const [x, y, rx, ry, l] of list) clump(ctx, x, y, rx, ry, css(l < 0.5 ? mix(tone[0], tone[1], l * 2) : mix(tone[1], tone[2], l * 1.1 - 0.55)), r);
+    // 잎 끝의 밝은 붓 자국
+    for (const [x, y, rx, ry, l] of list) if (l > 0.35) { ctx.fillStyle = css(tone[2]); for (let i = 0; i < 9; i++) { const a = 3.1 + r() * 1.7, k = 0.45 + r() * 0.42; dash(ctx, x + Math.cos(a) * rx * k, y + Math.sin(a) * ry * k, a + 1.4 + (r() - 0.5) * 0.6, 9 + r() * 7, 3.4); } }
+  };
+  let unit = 1.5, round = 12;
+  if (kind === 'oak') {
+    trunk(w / 2, h * 0.45, 17);
+    ctx.strokeStyle = bark; ctx.lineCap = 'round'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(w / 2, h * 0.62); ctx.quadraticCurveTo(w * 0.4, h * 0.55, w * 0.3, h * 0.44); ctx.moveTo(w / 2, h * 0.58); ctx.quadraticCurveTo(w * 0.62, h * 0.54, w * 0.7, h * 0.43); ctx.stroke();
+    const j = () => (r() - 0.5) * 12;
+    leafy(LEAVES[seed % 5], [[w * 0.5 + j(), h * 0.33, w * 0.33, h * 0.2, 0], [w * 0.75, h * 0.37 + j(), w * 0.18, h * 0.12, 0.1], [w * 0.24, h * 0.38 + j(), w * 0.17, h * 0.12, 0.25], [w * 0.64 + j(), h * 0.22, w * 0.21, h * 0.135, 0.5], [w * 0.36 + j(), h * 0.21, w * 0.23, h * 0.14, 0.78], [w * 0.5 + j(), h * 0.38, w * 0.2, h * 0.09, 0.36]]);
   } else if (kind === 'pine') {
-    trunk(ctx, w / 2, h * 0.2, base, 15 * u, r, [70, 56, 46]);
-    const tones = GREENS[1], dabs: Dab[] = [];
-    for (let lv = 0; lv < 11; lv++) {
-      const y = h * (0.05 + lv * 0.072), half = w * (0.05 + lv * 0.039);
-      for (let i = 0; i < (real ? 200 : 60); i++) { const t = r() * 2 - 1, drop = Math.abs(t) * h * 0.055 + r() * h * 0.05; dabs.push({ x: w / 2 + t * half, y: y + drop, z: lv + r() * 0.5 - (drop / h) * 3, l: 0.46 - t * 0.26 - (drop / (h * 0.1)) * 0.4 + 0.16 }); }
+    trunk(w / 2, h * 0.5, 13);
+    const tone = LEAVES[[1, 0, 1][seed % 3]];
+    for (let lv = 4; lv >= 0; lv--) {
+      const y = h * (0.045 + lv * 0.165), half = w * (0.15 + lv * 0.073), low = y + h * 0.26, c = mix(tone[0], tone[1], 0.25 + (4 - lv) * 0.19);
+      ctx.fillStyle = css(c); ctx.beginPath(); ctx.moveTo(w / 2 + (r() - 0.5) * 8, y);
+      const n = 4 + lv; ctx.quadraticCurveTo(w / 2 + half * 0.35, low - h * 0.09, w / 2 + half, low);
+      for (let i = 1; i <= n; i++) { const X = w / 2 + half - (2 * half * i) / n; ctx.quadraticCurveTo(X + half / n * 1.1, low + 4, X + half / n * 0.7, low - h * 0.03); ctx.lineTo(X, low + (i === n ? 0 : 5 + r() * 4)); }
+      ctx.quadraticCurveTo(w / 2 - half * 0.35, low - h * 0.09, w / 2, y); ctx.fill();
+      ctx.fillStyle = css(tone[2]); for (let i = 0; i < 4 + lv; i++) { const t = r() * 0.75; dash(ctx, w / 2 - half * t * 0.95 + 3, y + h * 0.05 + t * h * 0.17, 2.2, 11 + r() * 8, 3); }
     }
-    if (sq) leaves(ctx, dabs, tones, 2, r, true);
-    else { dabs.sort((a, b) => a.z - b.z); for (const q of dabs) { const l = Math.max(0, Math.min(1, q.l + (r() - 0.5) * 0.35)); ctx.strokeStyle = css(l < 0.5 ? mix(tones[0], tones[1], l * 2) : mix(tones[1], tones[2], l * 2 - 1)); ctx.lineWidth = 1.5 * u; ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x + Math.sign(q.x - w / 2) * (3 + r() * 6) * u, q.y + (4 + r() * 7) * u); ctx.stroke(); } }
+    round = 9;
   } else if (kind === 'dead') {
-    trunk(ctx, w / 2, h * 0.4, base, 22 * u, r, [92, 84, 76]);
-    const limb = (x: number, y: number, a: number, len: number, t: number): void => {
-      if (t < 0.7 * u) return;
-      const X = x + Math.cos(a) * len, Y = y + Math.sin(a) * len;
-      ctx.lineCap = 'round'; ctx.lineWidth = t; ctx.strokeStyle = css([84, 76, 68], 0.55); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(X, Y); ctx.stroke();
-      ctx.lineWidth = t * 0.45; ctx.strokeStyle = css([128, 118, 104]); ctx.beginPath(); ctx.moveTo(x - t * 0.2, y - t * 0.1); ctx.lineTo(X - t * 0.2, Y - t * 0.1); ctx.stroke();
-      limb(X, Y, a - 0.3 - r() * 0.4, len * 0.75, t * 0.66); limb(X, Y, a + 0.25 + r() * 0.5, len * 0.72, t * 0.62);
-    };
-    for (const a of [-2.2, -1.5, -0.9]) limb(w / 2, h * 0.46, a, h * 0.15, 12 * u);
-  } else if (kind === 'fern' || kind === 'tall') {
-    const tones = GREENS[kind === 'fern' ? 0 : 2 - (seed % 2) * 2];
-    for (let i = 0; i < (kind === 'fern' ? 13 : 34) * (sq ? (kind === 'tall' ? 0.32 : 0.55) : 1); i++) {
-      const a = kind === 'fern' ? -Math.PI * (0.08 + r() * 0.84) : -Math.PI / 2 + (r() - 0.5) * 0.7, x0 = kind === 'fern' ? w / 2 : w * (0.1 + r() * 0.8), len = h * (0.55 + r() * 0.4), l = 0.25 + r() * 0.75;
-      const X = x0 + Math.cos(a) * len, Y = base + Math.sin(a) * len * 0.95;
-      ctx.strokeStyle = css(l < 0.5 ? mix(tones[0], tones[1], l * 2) : mix(tones[1], tones[2], l * 2 - 1)); ctx.lineWidth = sq ? 1 : 2;
-      ctx.beginPath(); ctx.moveTo(x0, base); ctx.quadraticCurveTo(x0 + Math.cos(a) * len * 0.4, base - len * 0.8, X, Y); ctx.stroke();
-      if (kind === 'fern' && real) for (let t = 0.3; t < 1; t += 0.07) { const px = x0 + (X - x0) * t, py = base + (Y - base) * (1 - (1 - t) ** 2 * 0.9); ctx.lineWidth = 1.5; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + s * 7 * (1.1 - t), py + 6 * (1.1 - t)); ctx.stroke(); } }
-    }
+    trunk(w / 2, h * 0.36, 15); ctx.strokeStyle = bark; ctx.lineCap = 'round';
+    const limb = (x: number, y: number, a: number, len: number, t: number): void => { if (t < 2.2) return; const X = x + Math.cos(a) * len, Y = y + Math.sin(a) * len; ctx.lineWidth = t; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + Math.cos(a + 0.4) * len * 0.5, y + Math.sin(a + 0.4) * len * 0.5, X, Y); ctx.stroke(); limb(X, Y, a - 0.35 - r() * 0.4, len * 0.74, t * 0.6); limb(X, Y, a + 0.3 + r() * 0.5, len * 0.7, t * 0.58); };
+    for (const a of [-2.35, -1.5, -0.8]) limb(w / 2, h * 0.42, a, h * 0.16, 12);
+    round = 6;
+  } else if (kind === 'bush') {
+    leafy(LEAVES[[0, 3, 1, 2][seed % 4]], [[w * 0.5, h * 0.62, w * 0.36, h * 0.3, 0], [w * 0.74, h * 0.64, w * 0.18, h * 0.22, 0.2], [w * 0.29, h * 0.58, w * 0.2, h * 0.26, 0.55], [w * 0.52, h * 0.44, w * 0.22, h * 0.25, 0.85]]);
+    round = 8; unit = 1.35;
+  } else if (kind === 'rock') {
+    shape(ctx, '#5a6a92', `M8 ${base}L12 ${h * 0.5}L30 ${h * 0.2}L52 ${h * 0.1}L72 ${h * 0.34}L82 ${base}Z`); shape(ctx, '#8aa6bc', `M12 ${h * 0.5}L30 ${h * 0.2}L52 ${h * 0.1}L46 ${h * 0.42}L24 ${h * 0.56}Z`); shape(ctx, '#3a4270', `M46 ${h * 0.42}L52 ${h * 0.1}L72 ${h * 0.34}L82 ${base}H54Z`);
+    round = 5;
   } else {
-    const g = ctx.createLinearGradient(0, 0, w * 0.7, h); g.addColorStop(0, '#9aa08e'); g.addColorStop(0.5, '#626759'); g.addColorStop(1, '#23261f');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(w * 0.06, base);
-    for (let i = 0; i <= 8; i++) { const a = Math.PI * (1 + i / 8); ctx.lineTo(w / 2 + Math.cos(a) * w * (0.4 + r() * 0.06), base + Math.sin(a) * h * (0.6 + r() * 0.25)); }
-    ctx.closePath(); ctx.fill();
-    if (real) for (let i = 0; i < 240; i++) { ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = r() < 0.4 ? 'rgba(96,120,56,.35)' : `rgba(${r() < 0.5 ? '20,20,18' : '200,200,180'},.16)`; ctx.beginPath(); ctx.ellipse(r() * w, r() * h, 1 + r() * 6, 1 + r() * 3, r() * 3, 0, 7); ctx.fill(); }
-    ctx.globalCompositeOperation = 'source-over';
+    const fern = kind === 'fern', tone = fern ? LEAVES[seed % 2] : seed === 1 ? LEAVES[4] : LEAVES[3];
+    for (let i = 0; i < (fern ? 11 : 13); i++) {
+      const a = fern ? -Math.PI * (0.06 + (i / 10) * 0.88) : -Math.PI / 2 + (r() - 0.5) * 0.7, x0 = fern ? w / 2 : w * (0.14 + r() * 0.72), len = h * (0.6 + r() * 0.26);
+      ctx.fillStyle = css(i % 3 ? tone[1] : tone[2]); dash(ctx, x0, base, a, len * (fern ? 1 + Math.abs(Math.cos(a)) * 0.35 : 1), fern ? 8 : 5);
+    }
+    round = 4; unit = 1.1;
   }
-  if (sq) quantize(ctx, 0, kind !== 'tall' && kind !== 'fern');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ink(ctx, { unit, round, rim: seed % 2 ? [176, 78, 84] : [58, 150, 158], line: kind === 'tall' || kind === 'fern' ? 0.8 : 1.15, dark: 0.06 });
   return el;
 }
 
-/** 그림자 여우만 여는 '짙은 그늘'. 길목에 고인 어둠이다 */
-export function darkness(style: Style): HTMLCanvasElement {
-  const real = style === 'real', k = real ? 1 : 0.25, [el, ctx] = canvas(230 * k, 200 * k), w = el.width, h = el.height, r = noiseRandom(9);
-  for (let i = 0; i < 34; i++) {
-    const x = w * (0.5 + (r() - 0.5) * 0.62), y = h * (0.92 - r() ** 1.3 * 0.62), s = w * (0.12 + r() * 0.13) * (1.2 - (0.92 - y / h) * 0.7);
-    if (!real) { ctx.fillStyle = i % 4 ? '#15121d' : '#231c30'; ctx.beginPath(); ctx.ellipse(x, Math.min(y, h - s * 0.5), s * 0.8, s * 0.62, 0, 0, 7); ctx.fill(); continue; }
-    const g = ctx.createRadialGradient(x, y, 0, x, y, s); g.addColorStop(0, i % 5 ? 'rgba(8,8,20,.85)' : 'rgba(44,36,84,.6)'); g.addColorStop(1, 'rgba(8,8,20,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+/** 그림자 여우만 여는 '짙은 그늘'. 길목에 고인 어둠이 혀처럼 솟는다 */
+export function darkness(): HTMLCanvasElement {
+  const [el, ctx] = canvas(330, 290), r = noiseRandom(9);
+  for (let layer = 0; layer < 3; layer++) for (let i = 0; i < 9 - layer; i++) {
+    const x = 44 + layer * 14 + (i / (8 - layer)) * (242 - layer * 28), H = (120 + r() * 120) * (1 - Math.abs(x - 165) / 260) * (1 - layer * 0.2), w = 30 + r() * 12;
+    ctx.fillStyle = ['#7a3cc8', '#2c1450', '#0d0714'][layer];
+    ctx.beginPath(); ctx.moveTo(x - w, 276); ctx.bezierCurveTo(x - w, 276 - H * 0.5, x + w * 0.2, 276 - H * 0.5, x - w * 0.1, 276 - H); ctx.bezierCurveTo(x + w * 1.1, 276 - H * 0.6, x + w * 0.9, 276 - H * 0.3, x + w, 276); ctx.fill();
   }
-  if (!real) { quantize(ctx, 0); const im = ctx.getImageData(0, 0, w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (Math.hypot((x / w - 0.5) * 1.9, (y / h - 0.62) * 1.7) + bayer(x, y) * 0.5 > 0.86) im.data[(y * w + x) * 4 + 3] = 0; ctx.putImageData(im, 0, 0); }
+  ctx.fillStyle = '#0d0714'; ctx.beginPath(); ctx.ellipse(165, 272, 146, 17, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#c89aff'; for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.arc(70 + r() * 190, 60 + r() * 150, 1.5 + r() * 3, 0, 7); ctx.fill(); }
   return el;
 }
-/** 부드러운 발밑 그림자 */
+/** 발밑 그림자 */
 export function softShadow(): HTMLCanvasElement {
-  const [el, ctx] = canvas(64, 64), g = ctx.createRadialGradient(32, 32, 4, 32, 32, 32);
-  g.addColorStop(0, 'rgba(6,10,8,.62)'); g.addColorStop(1, 'rgba(6,10,8,0)');
+  const [el, ctx] = canvas(64, 64), g = ctx.createRadialGradient(32, 32, 18, 32, 32, 32);
+  g.addColorStop(0, 'rgba(13,7,20,.66)'); g.addColorStop(1, 'rgba(13,7,20,0)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
   return el;
 }
 
-/** 싸움과 다른 화면의 숲 배경. 어두운 안쪽에서 빛이 드는 빈터로 이어진다 */
-export function forestScene(style: Style): HTMLCanvasElement {
-  const real = style === 'real', k = real ? 1 : 0.25, W = 1280 * k, H = 720 * k, [el, ctx] = canvas(W, H), r = noiseRandom(77);
-  const sky = ctx.createLinearGradient(0, 0, 0, H * 0.66); sky.addColorStop(0, '#1d2f2c'); sky.addColorStop(0.5, '#52695a'); sky.addColorStop(1, '#a39d72');
-  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-  const sun = ctx.createRadialGradient(W * 0.54, H * 0.36, 0, W * 0.54, H * 0.36, W * 0.36); sun.addColorStop(0, 'rgba(255,238,180,.85)'); sun.addColorStop(1, 'rgba(255,238,180,0)');
-  ctx.fillStyle = sun; ctx.fillRect(0, 0, W, H);
-  const horizon = H * 0.61;
-  for (let layer = 0; layer < 4; layer++) {
-    const n = [26, 17, 10, 5][layer], tone = ([[116, 128, 104], [72, 86, 72], [44, 52, 44], [24, 28, 25]] as Rgb[])[layer], fw = [12, 22, 38, 74][layer] * k;
-    for (let i = 0; i < n; i++) {
-      let x = ((i + 0.2 + r() * 0.6) / n) * W;
-      if (layer === 3) x = [0.02, 0.1, 0.9, 0.985, 0.955][i] * W;
-      else if (layer === 2 && x > W * 0.3 && x < W * 0.72) continue;
-      trunk(ctx, x, -10, horizon + H * [0.0, 0.015, 0.04, 0.09][layer], fw * (0.75 + r() * 0.5), r, tone);
-      if (layer < 3) for (let b = 0; b < 3; b++) { const y = r() * H * 0.36, s = r() < 0.5 ? -1 : 1; ctx.strokeStyle = css(tone, 0.8); ctx.lineWidth = fw * 0.16; ctx.beginPath(); ctx.moveTo(x, y + fw); ctx.quadraticCurveTo(x + s * fw * 1.4, y, x + s * fw * (2 + r() * 2), y - fw * (1 + r())); ctx.stroke(); }
-    }
-    const haze = ctx.createLinearGradient(0, H * 0.2, 0, horizon); haze.addColorStop(0, 'rgba(170,176,130,0)'); haze.addColorStop(1, `rgba(196,190,140,${[0.4, 0.24, 0.1, 0][layer]})`);
-    ctx.fillStyle = haze; ctx.fillRect(0, 0, W, horizon + H * 0.03);
-  }
+/** 싸움과 다른 화면의 숲 배경. 불타는 저녁 빛을 등진 검은 나무들 */
+export function forestScene(): HTMLCanvasElement {
+  const W = 1280, H = 720, [el, ctx] = canvas(W, H), r = noiseRandom(41), sx = W * 0.5, sy = H * 0.33, horizon = H * 0.5;
+  const put = (draw: (c: Ctx) => void, o: Parameters<typeof ink>[1]) => { const [a, c] = canvas(W, H); draw(c); ink(c, o); ctx.drawImage(a, 0, 0); };
+  // 하늘: 둥근 빛의 띠를 끊어서 겹친다
+  ctx.fillStyle = '#1c1448'; ctx.fillRect(0, 0, W, H);
+  (['#38205f', '#6a2470', '#a82f68', '#e0553e', '#ff8a3c', '#ffc45a', '#ffeaa0'] as const).forEach((c, i) => {
+    const R = [640, 520, 410, 310, 220, 140, 78][i]; ctx.fillStyle = c; ctx.beginPath();
+    for (let a = 0; a <= 72; a++) { const t = (a / 72) * 6.2832, q = R * (1 + (noise(Math.cos(t) * 3 + i * 9 + 20, Math.sin(t) * 3 + 20) - 0.5) * 0.34); ctx.lineTo(sx + Math.cos(t) * q * 1.12, sy + Math.sin(t) * q * 0.86); }
+    ctx.fill();
+  });
+  // 멀리 있는 숲: 안개 속 색면, 가까울수록 어둡다
+  const stem = (c: Ctx, x: number, t: number, color: string, foot: number) => {
+    const b = (r() - 0.5) * t * 2.4;
+    shape(c, color, `M${x - t * 0.6 + b} -10C${x - t * 0.3} ${foot * 0.35} ${x - t * 0.9} ${foot * 0.7} ${x - t * 1.9} ${foot}H${x + t * 2}C${x + t * 0.7} ${foot * 0.7} ${x + t * 0.8} ${foot * 0.35} ${x + t * 0.7 + b} -10Z`);
+    for (let i = 0; i < 3; i++) { const y = foot * (0.12 + r() * 0.4), s = r() < 0.5 ? -1 : 1, l = t * (2 + r() * 3); shape(c, color, `M${x} ${y + t * 0.7}Q${x + s * l * 0.5} ${y + t * 0.2} ${x + s * l} ${y - t * (1 + r())}Q${x + s * l * 0.5} ${y - t * 0.4} ${x} ${y - t * 0.2}Z`); }
+  };
+  for (const [n, t, color, foot, gap] of [[15, 8, '#c2466a', 6, 0.02], [11, 14, '#7c2c70', 16, 0.05], [9, 22, '#42205e', 34, 0.17]] as const)
+    for (let i = 0; i < n; i++) { const x = ((i + 0.2 + r() * 0.6) / n) * W; if (Math.abs(x - sx) < W * gap) continue; stem(ctx, x, t * (0.75 + r() * 0.5), color, horizon + foot); }
   // 땅
-  const land = ctx.createLinearGradient(0, horizon, 0, H); land.addColorStop(0, '#7d8148'); land.addColorStop(0.16, '#4f6135'); land.addColorStop(0.45, '#26361f'); land.addColorStop(1, '#0f1714');
-  ctx.fillStyle = land; ctx.beginPath(); ctx.moveTo(0, horizon + 8 * k); for (let x = 0; x <= W; x += 20 * k) ctx.lineTo(x, horizon + (noise(x / k / 130, 5) - 0.5) * 26 * k); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
-  for (let i = 0; i < (real ? 9000 : 700); i++) {
-    const t = r() ** 1.4, y = horizon + t * (H - horizon), x = r() * W, len = (5 + t * 26) * k, light = Math.max(0.16, 1 - t * 1.6) * (1 - Math.abs(x / W - 0.54) * 0.7);
-    ctx.strokeStyle = css(r() < 0.25 ? [176, 166, 88] : [108, 128, 62], light * (0.55 + r() * 0.75), real ? 0.7 : 1); ctx.lineWidth = real ? 0.8 + t * 1.6 : 1;
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + (r() - 0.5) * len * 0.4, y - len * 0.6, x + (r() - 0.5) * len, y - len); ctx.stroke();
-  }
-  // 머리 위 잎과 앞쪽 덤불
-  const canopy: Dab[] = [], shade: Dab[] = [];
-  for (let i = 0; i < (real ? 9000 : 1700); i++) { const x = r() * W, edge = H * (0.09 + noise(x / k / 90, 9) * 0.14 + Math.abs(x / W - 0.54) * 0.24), y = r() * edge; canopy.push({ x, y, z: -y, l: 0.12 + (y / edge) * 0.42 * (1 - Math.abs(x / W - 0.54)) }); }
-  leaves(ctx, canopy, GREENS[0], 6 * k, r, !real);
-  for (let i = 0; i < (real ? 2600 : 420); i++) { const side = r() < 0.5, x = (side ? r() ** 1.6 * 0.24 : 1 - r() ** 1.6 * 0.12) * W, y = horizon + H * 0.1 - r() * H * 0.16 * (1 - Math.min(1, side ? x / (W * 0.26) : (W - x) / (W * 0.14))); shade.push({ x, y, z: y, l: 0.18 + r() * 0.14 }); }
-  leaves(ctx, shade, GREENS[1], 5 * k, r, !real);
-  // 빛줄기
+  put((c) => {
+    c.fillStyle = '#1d6a62'; c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W; x += 16) c.lineTo(x, horizon + 6 + (noise(x / 120, 5) - 0.5) * 30); c.lineTo(W, H); c.fill();
+    for (let i = 0; i < 150; i++) { const t = r(), y = horizon + 22 + t * (H - horizon), x = r() * W, near = Math.abs(x - sx) / W; c.fillStyle = near < 0.3 && t < 0.4 ? (r() < 0.45 ? '#ffb35a' : '#a4c85a') : r() < 0.5 ? '#2f8c6c' : '#164c58'; c.beginPath(); c.ellipse(x, y, 30 + t * 90 * r() + 20, 3 + t * 9, 0, 0, 7); c.fill(); }
+  }, { unit: 1.5, round: 5, line: 0.8, dark: -0.12 });
+  for (let i = 0; i < 260; i++) { const t = r() ** 1.3, y = horizon + 14 + t * (H - horizon), x = r() * W, s = 0.6 + t * 1.5; for (const [col, k] of [[css(INK, 0.9), 1.25], [t < 0.35 && Math.abs(x - sx) < 380 ? '#ffc86a' : '#3fa880', 1]] as const) { ctx.fillStyle = col; for (const a of [-2.3, -1.6, -0.9]) dash(ctx, x, y, a, 15 * s * k, 3 * s * k); } }
+  // 앞쪽의 큰 나무와 덤불이 화면을 감싼다
+  put((c) => { for (const [x, t] of [[36, 46], [1236, 52], [196, 24], [1112, 22]]) { stem(c, x, t, '#4a3a78', horizon + t * 1.6); c.fillStyle = '#8a5aa0'; for (let i = 0; i < 9; i++) dash(c, x + (r() - 0.6) * t * 0.8, 60 + r() * 330, 1.55, 40 + r() * 40, t * 0.07); } }, { unit: 2.2, round: 12, rim: [255, 120, 60], dark: 0.14 });
+  put((c) => {
+    const tone = LEAVES[0], warm = LEAVES[2];
+    for (let i = 0; i < 40; i++) { const x = (i / 39) * W, e = Math.abs(x - sx) / sx, y = 6 + e * e * 96 + r() * 26, T = i % 7 === 3 ? warm : tone; clump(c, x, y, 58 + r() * 26, 40 + e * 34, css(mix(T[0], T[1], r())), r); }
+    for (const [x, y, k] of [[20, 470, 1.2], [96, 494, 0.9], [1262, 474, 1.2], [1186, 498, 0.8]]) { clump(c, x, y, 78 * k, 54 * k, css(LEAVES[1][0]), r); clump(c, x - 14, y - 16, 50 * k, 34 * k, css(LEAVES[1][1]), r); }
+  }, { unit: 2, round: 10, rim: [255, 140, 70], dark: 0.12 });
+  // 빛줄기와 불티
   ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 7; i++) { const x = W * (0.3 + i * 0.075 + r() * 0.03), g = ctx.createLinearGradient(0, 0, 0, horizon * 1.05); g.addColorStop(0, 'rgba(255,232,160,.17)'); g.addColorStop(1, 'rgba(255,232,160,0)'); ctx.fillStyle = g; const w = (16 + r() * 34) * k; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + w, 0); ctx.lineTo(x + w * 2 - W * 0.09, horizon * 1.05); ctx.lineTo(x - w - W * 0.09, horizon * 1.05); ctx.fill(); }
+  for (let i = 0; i < 6; i++) { const x = W * (0.3 + i * 0.075), w = 18 + r() * 40; const g = ctx.createLinearGradient(0, 40, 0, horizon + 60); g.addColorStop(0, 'rgba(255,170,90,.26)'); g.addColorStop(1, 'rgba(255,120,90,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + w, 0); ctx.lineTo(x + w * 2 - 110, horizon + 60); ctx.lineTo(x - w - 110, horizon + 60); ctx.fill(); }
+  for (let i = 0; i < 70; i++) { ctx.fillStyle = r() < 0.6 ? '#ff9a4a' : '#ffe08a'; dash(ctx, r() * W, r() * H * 0.8, -1 - r(), 3 + r() * 7, 1.6); }
   ctx.globalCompositeOperation = 'source-over';
-  const v = ctx.createRadialGradient(W * 0.54, H * 0.4, W * 0.24, W * 0.54, H * 0.45, W * 0.74); v.addColorStop(0, 'rgba(6,12,12,0)'); v.addColorStop(1, 'rgba(6,12,12,.72)');
+  const v = ctx.createRadialGradient(sx, H * 0.42, W * 0.26, sx, H * 0.45, W * 0.72); v.addColorStop(0, 'rgba(13,7,20,0)'); v.addColorStop(1, 'rgba(13,7,20,.78)');
   ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
-  if (!real) quantize(ctx, 24);
   return el;
 }
 
-/** 걸을 때 화면 가장자리를 어둡게 하는 막. 걷는 사람의 등불 둘레만 밝다 */
-export function gloom(style: Style): HTMLCanvasElement {
-  const k = unitOf(style), [el, ctx] = canvas(1280 * k, 720 * k), w = el.width, h = el.height;
-  if (style === 'real') {
-    const g = ctx.createRadialGradient(w / 2, h / 2, h * 0.2, w / 2, h / 2, w * 0.58);
-    g.addColorStop(0, 'rgba(8,14,20,0)'); g.addColorStop(0.55, 'rgba(8,14,20,.3)'); g.addColorStop(1, 'rgba(6,10,16,.82)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-    return el;
-  }
-  const im = ctx.createImageData(w, h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const t = Math.hypot((x - w / 2) / w, (y - h / 2) / h * 0.8) * 1.75 - 0.52, o = (y * w + x) * 4;
-    im.data[o] = 12; im.data[o + 1] = 14; im.data[o + 2] = 28;
-    im.data[o + 3] = [0, 70, 130, 185][Math.max(0, Math.min(3, Math.floor(t * 4 + bayer(x, y) + 0.4)))];
-  }
-  ctx.putImageData(im, 0, 0);
+/** 걸을 때 화면 가장자리를 덮는 보랏빛 어둠. 걷는 사람의 등불 둘레만 밝다 */
+export function gloom(): HTMLCanvasElement {
+  const [el, ctx] = canvas(640, 360), g = ctx.createRadialGradient(320, 180, 90, 320, 180, 390);
+  g.addColorStop(0, 'rgba(20,8,52,0)'); g.addColorStop(0.5, 'rgba(20,8,52,.3)'); g.addColorStop(1, 'rgba(13,5,34,.88)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 640, 360);
   return el;
 }
