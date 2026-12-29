@@ -20,6 +20,13 @@ export interface Card {
   text: string; entrance?: string; trail?: string;
 }
 
+/** 유물: 모험 한 번 동안 이어지는 규칙. 수치의 뜻은 battle.ts의 relic()을 부르는 곳에 있다 */
+export interface RelicRule {
+  emberKeep?: number; fallEmber?: number; backQuick?: number; thirdDraw?: number;
+  calmWard?: number; heir?: number; backVanguard?: number; lineMax?: number; lineAtk?: number;
+}
+export interface Relic { id: string; name: string; clan: Clan; rule: RelicRule; text: string }
+
 export type FoeEffect =
   | { do: 'strike' | 'direct' | 'sweep' | 'snipe' | 'mend'; n: number }
   | { do: 'bind' | 'douse' | 'dizzy' }
@@ -44,7 +51,7 @@ export interface Rules {
 export interface Content {
   rules: Rules; keywords: Record<string, string>;
   clans: Record<Clan, { name: string; plan: string }>;
-  cards: Record<string, Card>; recipes: { clan: Clan; name: string; deck: Record<string, number> }[];
+  cards: Record<string, Card>; relics: Record<string, Relic>; recipes: { clan: Clan; name: string; deck: Record<string, number> }[];
   chapter: { id: string; name: string; rule: string };
   monsters: Record<string, Monster>; minions: Record<string, Minion>;
   start: string[]; nodes: Record<string, MapNode>;
@@ -53,6 +60,7 @@ export interface Content {
 const CARD_DO = new Set(['ember', 'emberDouble', 'emberHit', 'burst', 'draw', 'heal', 'ward', 'buff', 'buffAll', 'buffAdjacent', 'buffAhead', 'buffOthers', 'recall', 'recallAhead', 'returnSelf', 'rushFront', 'toBack', 'reverse', 'harvest']);
 const FOE_DO = new Set(['strike', 'direct', 'sweep', 'snipe', 'mend', 'bind', 'douse', 'dizzy', 'summon', 'ifCrowd', 'ifAttacked']);
 const PASSIVES = new Set(['sparkAdjacent', 'leadAura', 'moveBuff', 'spikes', 'hpAttack', 'coverBehind', 'solo', 'allVanguard', 'growAnyway']);
+const RELIC_RULES = new Set(['emberKeep', 'fallEmber', 'backQuick', 'thirdDraw', 'calmWard', 'heir', 'backVanguard', 'lineMax', 'lineAtk']);
 
 function byId<T extends { id: string }>(what: string, list: T[], errors: string[]): Record<string, T> {
   const out: Record<string, T> = {};
@@ -66,6 +74,7 @@ function byId<T extends { id: string }>(what: string, list: T[], errors: string[
 export function parseContent(cardsJson: any, monstersJson: any): Content {
   const errors: string[] = [];
   const cards = byId<Card>('카드', cardsJson.cards, errors);
+  const relics = byId<Relic>('유물', cardsJson.relics, errors);
   const monsters = byId<Monster>('괴물', monstersJson.monsters, errors);
   const minions = byId<Minion>('졸개', monstersJson.minions, errors);
   const nodes = byId<MapNode>('지도', monstersJson.map.nodes, errors);
@@ -77,6 +86,10 @@ export function parseContent(cardsJson: any, monstersJson: any): Content {
     if (c.type !== 'spell' && (c.hp === undefined || c.atk === undefined)) errors.push(`${c.id}: 능력치 없음`);
     for (const e of [...(c.play ?? []), ...(c.end ?? []), ...(c.hit ?? []), ...(c.rest ?? [])]) if (!CARD_DO.has(e.do)) errors.push(`${c.id}: 모르는 효과 ${e.do}`);
     for (const p of Object.keys(c.passive ?? {})) if (!PASSIVES.has(p)) errors.push(`${c.id}: 모르는 특성 ${p}`);
+  }
+  for (const r of Object.values(relics)) {
+    if (!cardsJson.clans[r.clan]) errors.push(`${r.id}: 없는 무리 ${r.clan}`);
+    for (const k of Object.keys(r.rule)) if (!RELIC_RULES.has(k)) errors.push(`${r.id}: 모르는 유물 규칙 ${k}`);
   }
   for (const r of cardsJson.recipes) {
     const n = Object.entries(r.deck as Record<string, number>).reduce((a, [id, k]) => {
@@ -103,6 +116,7 @@ export function parseContent(cardsJson: any, monstersJson: any): Content {
   }
   if (errors.length) throw new Error(`데이터 오류\n${errors.join('\n')}`);
   return {
+    relics,
     rules, keywords: cardsJson.keywords, clans: cardsJson.clans, cards, recipes: cardsJson.recipes,
     chapter: monstersJson.chapter, monsters, minions, start: monstersJson.map.start, nodes,
   };

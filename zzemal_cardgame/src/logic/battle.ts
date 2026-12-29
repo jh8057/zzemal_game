@@ -1,5 +1,5 @@
 // 싸움 하나의 규칙. 화면을 모른다. 상태를 직접 바꾸고, 일어난 일을 onEvent로 알린다.
-import type { Card, CardEffect, Content, FoeEffect, Monster, Move } from './content.ts';
+import type { Card, CardEffect, Content, FoeEffect, Monster, Move, RelicRule } from './content.ts';
 import { shuffle } from './rng.ts';
 
 export interface Inst { uid: number; id: string; discount: number }
@@ -18,6 +18,8 @@ export interface Battle {
   minions: FoeMinion[]; embers: number; attacked: boolean;
   seen: string[];    // 이 싸움에서 실제로 겪은 기술 "괴물.기술"
   result: null | 'won' | 'lost'; killer: string | null;
+  relics?: string[]; // 이번 모험에서 가진 유물
+  strikes?: number;  // 이번 턴에 공격한 횟수
 }
 
 export type Target = 'foe' | number;
@@ -45,6 +47,10 @@ export function moveKey(c: Content, b: Battle): string {
 export const currentMove = (c: Content, b: Battle): Move => monsterOf(c, b).moves[moveKey(c, b)];
 /** 수풀: 둘 이상이면 맨 뒤 동료가 숨는다 */
 export const isHidden = (b: Battle, i: number): boolean => b.line.length >= 2 && i === b.line.length - 1;
+/** 가진 유물이 주는 규칙의 수치. 없으면 0 */
+export const relic = (c: Content, b: Battle, key: keyof RelicRule): number =>
+  (b.relics ?? []).reduce((n, id) => n + (c.relics[id].rule[key] ?? 0), 0);
+export const lineLimit = (c: Content, b: Battle): number => relic(c, b, 'lineMax') || c.rules.lineSize;
 export const rageOf = (c: Content, b: Battle): number => Math.max(0, b.turn - c.rules.rageTurn + 1);
 
 /** 자리와 특성을 모두 셈한 지금 공격력 */
@@ -54,6 +60,7 @@ export function attackOf(c: Content, b: Battle, i: number): number {
   let n = p?.hpAttack ? u.hp : u.atk;
   if (p?.solo && b.line.length === 1) n += p.solo;
   if (i > 0) n += c.cards[b.line[0].id].passive?.leadAura ?? 0;
+  n += relic(c, b, 'lineAtk');
   return n;
 }
 
@@ -67,12 +74,12 @@ function draw(c: Content, b: Battle, n: number, on: OnEvent): void {
   }
 }
 
-export function startBattle(c: Content, foe: string, deck: readonly string[], hp: number, maxHp: number, seed: number): Battle {
+export function startBattle(c: Content, foe: string, deck: readonly string[], hp: number, maxHp: number, seed: number, relics: string[] = []): Battle {
   const m = c.monsters[foe];
   const b: Battle = {
     rng: seed | 0, nextUid: 1, turn: 0, mana: 0, manaMax: 0, hp, maxHp, ward: 0, deck: [], hand: [], line: [],
     foe: { id: foe, hp: m.hp, maxHp: m.hp, step: 0, phase: 1, dizzy: false },
-    minions: [], embers: 0, attacked: false, seen: [], result: null, killer: null,
+    minions: [], embers: 0, attacked: false, seen: [], result: null, killer: null, relics, strikes: 0,
   };
   b.deck = shuffle(b, deck.map((id) => ({ uid: b.nextUid++, id, discount: 0 })));
   // 첫 손패에 비용 2 이하 동료가 한 장은 들어오게 한다(첫 턴부터 막히는 극단을 없앤다)
@@ -92,6 +99,7 @@ function beginTurn(c: Content, b: Battle, on: OnEvent): void {
   b.mana = b.manaMax;
   b.ward = 0;
   b.attacked = false;
+  b.strikes = 0;
   for (const u of b.line) {
     u.attacks = u.bound ? 0 : 1;
     u.bound = false;
@@ -164,8 +172,15 @@ function hurtUnit(c: Content, b: Battle, u: Unit, n: number, on: OnEvent): numbe
 function bury(c: Content, b: Battle, on: OnEvent): void {
   const dead = b.line.filter((u) => u.hp <= 0);
   if (!dead.length) return;
-  for (const u of dead) on({ t: 'die', uid: u.uid }, b);
+  for (const u of dead) {
+    on({ t: 'die', uid: u.uid }, b);
+    const gained = u.atk - c.cards[u.id].atk!;
+    const heir = b.line.slice(b.line.indexOf(u) + 1).find((x) => x.hp > 0);
+    if (gained > 0 && relic(c, b, 'heir')) buff(b, heir, gained, 0, on);
+  }
   setLine(c, b, b.line.filter((u) => u.hp > 0), on);
+  const ash = relic(c, b, 'fallEmber') * dead.length;
+  if (ash) addEmbers(b, ash, on);
 }
 
 function recall(c: Content, b: Battle, u: Unit, on: OnEvent): void {
@@ -195,7 +210,7 @@ function apply(c: Content, b: Battle, e: CardEffect, self: Unit | undefined, tar
     case 'emberHit': return hurtFoe(b, b.embers * e.n, on);
     case 'burst': {
       const n = b.embers * e.n;
-      b.embers = 0;
+      b.embers = Math.min(b.embers, relic(c, b, 'emberKeep'));
       on({ t: 'burst', n }, b);
       return hurtFoe(b, n, on);
     }
@@ -228,7 +243,7 @@ export function canPlay(c: Content, b: Battle, uid: number): string | null {
   if (!i || b.result) return '지금은 낼 수 없어요';
   const k = c.cards[i.id];
   if (costOf(c, i) > b.mana) return `마나가 ${costOf(c, i) - b.mana} 모자라요`;
-  if (k.type !== 'spell' && b.line.length >= c.rules.lineSize) return '대열이 가득 찼어요';
+  if (k.type !== 'spell' && b.line.length >= lineLimit(c, b)) return '대열이 가득 찼어요';
   if (k.target && !b.line.length) return '고를 동료가 없어요';
   return null;
 }
@@ -245,7 +260,8 @@ export function play(c: Content, b: Battle, uid: number, at: number, on: OnEvent
   let self: Unit | undefined;
   if (k.type !== 'spell') {
     at = Math.max(0, Math.min(at, b.line.length));
-    const quick = (k.vanguard && at === 0) || has(c, b, 'allVanguard') || !!k.passive?.allVanguard;
+    const spot = at === 0 || (at === b.line.length && relic(c, b, 'backVanguard') > 0);
+    const quick = (k.vanguard && spot) || has(c, b, 'allVanguard') || !!k.passive?.allVanguard || (i.discount > 0 && relic(c, b, 'backQuick') > 0);
     self = { ...i, atk: k.atk!, hp: k.hp!, maxHp: k.hp!, attacks: quick ? 1 : 0, struck: false, bound: false };
     setLine(c, b, [...b.line.slice(0, at), self, ...b.line.slice(at)], NONE);
   }
@@ -270,6 +286,7 @@ export function attack(c: Content, b: Battle, uid: number, target: Target, on: O
   u.attacks--;
   u.struck = true;
   b.attacked = true;
+  b.strikes = (b.strikes ?? 0) + 1;
   on({ t: 'attack', uid, target }, b);
   if (minion) hurtMinion(b, minion, n, on); else hurtFoe(b, n, on);
   if (b.result) return true;
@@ -285,6 +302,7 @@ export function attack(c: Content, b: Battle, uid: number, target: Target, on: O
   }
   if (u.hp > 0) for (const e of k.hit ?? []) apply(c, b, e, u, undefined, on);
   bury(c, b, on);
+  if (b.strikes === 3) draw(c, b, relic(c, b, 'thirdDraw'), on);
   return true;
 }
 
@@ -305,6 +323,7 @@ export function endTurn(c: Content, b: Battle, on: OnEvent = NONE): boolean {
     const k = c.cards[u.id];
     if (k.grow && (!u.struck || anyway)) buff(b, u, k.grow, k.grow, on, 'grow');
   }
+  if (!b.attacked && b.line.some((u) => u.attacks > 0)) b.ward += relic(c, b, 'calmWard');
   b.foe.dizzy = false;
   foeTurn(c, b, on);
   if (!b.result) beginTurn(c, b, on);
