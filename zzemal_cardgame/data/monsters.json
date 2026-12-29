@@ -1,0 +1,89 @@
+{
+  "chapter": {
+    "id": "forest", "name": "우거진 숲",
+    "rule": "수풀: 동료가 둘 이상이면 맨 뒤 동료는 수풀에 숨어요. 대열 전체를 휩쓰는 공격에 맞지 않아요."
+  },
+  "monsters": [
+    {
+      "id": "wolf", "name": "잿빛 이빨", "hp": 18, "kind": "wolf",
+      "pattern": ["claw", "claw", "sniff"],
+      "moves": {
+        "claw": { "sign": "발톱으로 땅을 긁는다", "pose": "ready", "name": "할퀴기", "note": "맨 앞을 3만큼 할퀸다", "act": [{ "do": "strike", "n": 3 }] },
+        "sniff": { "sign": "코를 킁킁거리며 대열 뒤쪽을 본다", "pose": "low", "name": "뒤 물기", "note": "맨 뒤 동료를 5만큼 문다. 수풀도 소용없다", "act": [{ "do": "snipe", "n": 5 }] }
+      }
+    },
+    {
+      "id": "hog", "name": "가시등 멧돼지", "hp": 26, "kind": "hog",
+      "pattern": ["butt", "bristle", "charge"],
+      "moves": {
+        "butt": { "sign": "고개를 낮춘다", "pose": "ready", "name": "들이받기", "note": "맨 앞을 4만큼 들이받는다", "act": [{ "do": "strike", "n": 4 }] },
+        "bristle": { "sign": "등의 가시가 곤두선다", "pose": "swell", "name": "가시 세우기", "note": "이 낌새가 보이는 턴에 공격한 동료는 3의 피해를 입는다. 차례에는 맨 앞을 2만큼 민다", "stance": { "thorns": 3 }, "act": [{ "do": "strike", "n": 2 }] },
+        "charge": { "sign": "뒷발로 흙을 찬다", "pose": "low", "name": "내달리기", "note": "맨 앞을 13만큼 들이받는다", "act": [{ "do": "strike", "n": 13 }] }
+      }
+    },
+    {
+      "id": "shroom", "name": "꾸벅버섯", "hp": 28, "kind": "shroom",
+      "pattern": ["nod", "swell", "nod", "drip"],
+      "moves": {
+        "nod": { "sign": "꾸벅꾸벅 존다", "pose": "ready", "name": "박치기", "note": "맨 앞을 4만큼 박는다", "act": [{ "do": "strike", "n": 4 }] },
+        "swell": { "sign": "갓이 천천히 부푼다", "pose": "swell", "name": "포자 뿜기", "note": "대열 전체에 4, 동료가 셋 이상이면 나에게도 8", "act": [{ "do": "ifCrowd", "min": 3, "then": [{ "do": "direct", "n": 8 }] }, { "do": "sweep", "n": 4 }] },
+        "drip": { "sign": "갓 끝에 물방울이 맺힌다", "pose": "low", "name": "젖은 털기", "note": "불씨를 절반 꺼뜨리고 체력을 4 회복한다", "act": [{ "do": "douse" }, { "do": "mend", "n": 4 }] }
+      }
+    },
+    {
+      "id": "spider", "name": "그물 어미", "hp": 32, "kind": "spider",
+      "pattern": ["bite", "thread", "belly", "bite"],
+      "moves": {
+        "bite": { "sign": "앞다리를 치켜든다", "pose": "ready", "name": "물기", "note": "맨 앞을 7만큼 문다", "act": [{ "do": "strike", "n": 7 }] },
+        "thread": { "sign": "가느다란 실이 반짝인다", "pose": "low", "name": "거미줄", "note": "맨 앞 동료는 다음 턴에 공격할 수 없다. 나에게 3", "act": [{ "do": "bind" }, { "do": "direct", "n": 3 }] },
+        "belly": { "sign": "배가 꿈틀거린다", "pose": "swell", "name": "알 까기", "note": "새끼 거미 둘이 나온다. 새끼는 괴물 차례마다 나를 문다", "act": [{ "do": "summon", "id": "spiderling", "count": 2 }] }
+      }
+    },
+    {
+      "id": "owl", "name": "붉은눈 올빼미", "hp": 38, "kind": "owl",
+      "pattern": ["peck", "stare", "wing", "stare"],
+      "moves": {
+        "peck": { "sign": "부리를 딱딱거린다", "pose": "ready", "name": "쪼기", "note": "맨 앞을 6만큼 쫀다", "act": [{ "do": "strike", "n": 6 }] },
+        "stare": { "sign": "눈이 붉어진다", "pose": "glow", "name": "노려보기", "note": "이 낌새가 보이는 턴에 공격하면 나에게 10. 참으면 지쳐서 다음 턴에 받는 피해가 1.5배가 된다", "act": [{ "do": "ifAttacked", "then": [{ "do": "direct", "n": 10 }], "else": [{ "do": "dizzy" }] }] },
+        "wing": { "sign": "날개를 활짝 편다", "pose": "swell", "name": "회오리", "note": "대열 전체에 5", "act": [{ "do": "sweep", "n": 5 }] }
+      }
+    },
+    {
+      "id": "elder", "name": "숲을 삼킨 고목", "hp": 80, "kind": "tree", "boss": true,
+      "pattern": ["branch", "tremble", "inhale", "roar", "branch", "leaf"],
+      "below": 0.5, "pattern2": ["seed", "inhale", "roar", "tremble", "branch"],
+      "moves": {
+        "branch": { "sign": "가지가 삐걱거린다", "pose": "ready", "name": "가지 내려치기", "note": "맨 앞을 8만큼 내려친다", "act": [{ "do": "strike", "n": 8 }] },
+        "tremble": { "sign": "땅이 살짝 떨린다", "pose": "low", "name": "뿌리 창", "note": "맨 뒤 동료를 10만큼 찌른다. 수풀도 소용없다", "act": [{ "do": "snipe", "n": 10 }] },
+        "inhale": { "sign": "숨을 크게 들이쉰다", "pose": "swell", "name": "들숨", "note": "이번 차례에는 아무 일도 없다. 다음 차례에 큰 숨결이 온다", "act": [] },
+        "roar": { "sign": "옹이 속이 붉게 빛난다", "pose": "glow", "name": "삼키는 숨결", "note": "대열 전체와 나에게 11", "act": [{ "do": "sweep", "n": 11 }, { "do": "direct", "n": 11 }] },
+        "leaf": { "sign": "마른 잎이 우수수 진다", "pose": "ready", "name": "허물 벗기", "note": "불씨를 절반 꺼뜨리고 체력을 6 회복한다", "act": [{ "do": "douse" }, { "do": "mend", "n": 6 }] },
+        "seed": { "sign": "가지 끝에 꼬투리가 맺힌다", "pose": "swell", "name": "꼬투리 터뜨리기", "note": "어린 나무 하나가 돋는다. 맨 앞을 4만큼 친다", "act": [{ "do": "summon", "id": "sapling", "count": 1 }, { "do": "strike", "n": 4 }] }
+      }
+    }
+  ],
+  "minions": [
+    { "id": "spiderling", "name": "새끼 거미", "atk": 2, "hp": 2 },
+    { "id": "sapling", "name": "어린 나무", "atk": 3, "hp": 5 }
+  ],
+  "map": {
+    "start": ["a1"],
+    "nodes": [
+      { "id": "a1", "col": 0, "row": 1, "type": "fight", "foe": "wolf", "next": ["b1", "b2"] },
+      { "id": "b1", "col": 1, "row": 0, "type": "fight", "foe": "hog", "next": ["c1", "c2", "c3"] },
+      { "id": "b2", "col": 1, "row": 2, "type": "fight", "foe": "shroom", "next": ["c3", "c4", "c5"] },
+      { "id": "c1", "col": 2, "row": -0.5, "type": "legendPath", "legend": "ember", "name": "가시덤불", "next": ["d1"] },
+      { "id": "c2", "col": 2, "row": 0.25, "type": "chest", "next": ["d1"] },
+      { "id": "c3", "col": 2, "row": 1, "type": "legendPath", "legend": "shade", "name": "그늘길", "next": ["d1", "d2"] },
+      { "id": "c4", "col": 2, "row": 1.75, "type": "camp", "next": ["d2"] },
+      { "id": "c5", "col": 2, "row": 2.5, "type": "legendPath", "legend": "stump", "name": "쓰러진 거목", "next": ["d2"] },
+      { "id": "d1", "col": 3, "row": 0.4, "type": "fight", "foe": "spider", "next": ["e1", "e2"] },
+      { "id": "d2", "col": 3, "row": 1.6, "type": "fight", "foe": "spider", "next": ["e1", "e2"] },
+      { "id": "e1", "col": 4, "row": 0.4, "type": "footprint", "next": ["f1"] },
+      { "id": "e2", "col": 4, "row": 1.6, "type": "camp", "next": ["f1"] },
+      { "id": "f1", "col": 5, "row": 1, "type": "fight", "foe": "owl", "next": ["g1"] },
+      { "id": "g1", "col": 6, "row": 1, "type": "camp", "next": ["h1"] },
+      { "id": "h1", "col": 7, "row": 1, "type": "fight", "foe": "elder", "next": [] }
+    ]
+  }
+}

@@ -1,0 +1,244 @@
+import { describe, expect, it } from 'vitest';
+import { attack, attackOf, canAttack, canPlay, costOf, currentMove, endTurn, play, startBattle } from '../src/logic/battle.ts';
+import { about, c, ids, setup } from './helpers.ts';
+
+const num = (foe: string, move: string, i = 0) => (c.monsters[foe].moves[move].act[i] as { n: number }).n;
+const k = (id: string) => c.cards[id];
+
+describe('기본 룰', () => {
+  it('마나는 턴마다 1씩 늘고 7에서 멈춘다', () => {
+    const b = startBattle(c, 'shroom', Array(20).fill('duck'), 30, 30, 3);
+    const seen: number[] = [];
+    b.maxHp = b.hp = 999;
+    for (let i = 0; i < 9; i++) { seen.push(b.mana); endTurn(c, b); }
+    expect(seen).toEqual([1, 2, 3, 4, 5, 6, 7, 7, 7]);
+  });
+  it('손패 4장으로 시작해 매 턴 1장을 뽑고, 덱이 비면 뽑지 않는다', () => {
+    const b = startBattle(c, 'wolf', Array(5).fill('duck'), 30, 30, 3);
+    expect(b.hand.length).toBe(5); // 4장 + 첫 턴 1장
+    endTurn(c, b);
+    expect(b.hand.length).toBe(5);
+  });
+  it('첫 손패에는 비용 2 이하 동료가 꼭 있다', () => {
+    const deck = [...Array(19).fill('blaze'), 'mouse'];
+    for (let s = 0; s < 40; s++) expect(startBattle(c, 'wolf', deck, 30, 30, s).hand.some((i) => i.id === 'mouse')).toBe(true);
+  });
+  it('마나가 모자라거나 대열이 가득 차면 낼 수 없다', () => {
+    expect(canPlay(c, setup('wolf', [], ['blaze'], 4), 21)).toMatch('마나');
+    const b = setup('wolf', Array(5).fill('newt'), ['newt']);
+    expect(canPlay(c, b, b.hand[0].uid)).toMatch('가득');
+  });
+  it('같은 시드와 같은 입력이면 결과가 같다', () => {
+    const go = () => { const b = startBattle(c, 'hog', c.recipes.flatMap((r) => Object.keys(r.deck)).slice(0, 20), 30, 30, 77); play(c, b, b.hand[0].uid, 0); endTurn(c, b); endTurn(c, b); return JSON.stringify(b); };
+    expect(go()).toBe(go());
+  });
+});
+
+describe('대열', () => {
+  it('맨 앞이 막고, 막지 못한 피해는 내가 받는다', () => {
+    const b = about(setup('hog', ['newt', 'duck']), 'charge');
+    endTurn(c, b);
+    expect(ids(b)).toEqual(['duck']);
+    expect(b.hp).toBe(30 - (num('hog', 'charge') - k('newt').hp!));
+  });
+  it('나무 방패는 넘친 피해를 두 번 줄이지 않는다', () => {
+    const b = about(setup('hog', ['newt'], ['shield']), 'charge');
+    play(c, b, b.hand[0].uid, 0);
+    endTurn(c, b);
+    expect(b.hp).toBe(30 - (num('hog', 'charge') - 3 - k('newt').hp!));
+  });
+  it('선봉은 맨 앞에 놓았을 때만 바로 공격한다', () => {
+    const b = setup('wolf', ['duck'], ['weasel', 'weasel']);
+    const [x, y] = b.hand.map((i) => i.uid);
+    play(c, b, x, 1);
+    expect(canAttack(b, x)).toBe(false);
+    play(c, b, y, 0);
+    expect(canAttack(b, y)).toBe(true);
+  });
+  it('휩쓸기는 수풀에 숨은 맨 뒤를 놓치고, 뒤를 노리는 기술은 맞힌다', () => {
+    const b = about(setup('owl', ['duck', 'swallow', 'cat']), 'wing');
+    endTurn(c, b);
+    expect(b.line.at(-1)!.hp).toBe(k('cat').hp);
+    const w = about(setup('wolf', ['duck', 'swallow', 'turtle']), 'sniff');
+    endTurn(c, w);
+    expect(w.line.at(-1)!.hp).toBeLessThan(w.line.at(-1)!.maxHp);
+  });
+  it('혼자면 수풀에 숨을 수 없다', () => {
+    const b = about(setup('owl', ['swallow']), 'wing');
+    endTurn(c, b);
+    expect(ids(b)).toEqual([]);
+  });
+});
+
+describe('카드', () => {
+  it('불씨는 쌓기만 하면 피해가 없고, 터뜨리면 배수만큼 피해를 주고 사라진다', () => {
+    const b = setup('elder', [], ['spark', 'spread', 'puff']);
+    const [a, s, p] = b.hand.map((i) => i.uid);
+    play(c, b, a, 0); play(c, b, s, 0);
+    expect([b.embers, b.foe.hp]).toEqual([6, 80]);
+    play(c, b, p, 0);
+    expect([b.embers, b.foe.hp]).toEqual([0, 68]);
+  });
+  it('화로지기 오소리는 옆 동료가 공격할 때만 불씨를 쌓는다', () => {
+    const b = setup('elder', ['duck', 'badger', 'duck', 'duck']);
+    for (const u of [...b.line]) attack(c, b, u.uid, 'foe');
+    expect(b.embers).toBe(4);
+  });
+  it('들쥐는 공격한 뒤 맨 뒤로 가고, 담비는 자리가 바뀌면 세진다', () => {
+    const b = setup('elder', ['mouse', 'marten']);
+    attack(c, b, b.line[0].uid, 'foe');
+    expect(ids(b)).toEqual(['marten', 'mouse']);
+    expect(b.line[0].atk).toBe(k('marten').atk! + 1);
+  });
+  it('밤손님 늑대는 돌아올 때마다 1씩 싸지고, 1보다 싸지지 않는다', () => {
+    const b = setup('elder', [], ['nightwolf']);
+    const uid = b.hand[0].uid;
+    const costs = [];
+    for (let i = 0; i < 5; i++) { b.mana = 7; costs.push(costOf(c, b.hand[0])); play(c, b, uid, 0); attack(c, b, uid, 'foe'); }
+    expect(costs).toEqual([4, 3, 2, 1, 1]);
+  });
+  it('까마귀는 바로 앞 동료를 되돌린다', () => {
+    const b = setup('elder', ['duck', 'newt'], ['crow']);
+    play(c, b, b.hand[0].uid, 2);
+    expect(ids(b)).toEqual(['duck', 'crow']);
+    expect(b.hand.some((i) => i.id === 'newt' && i.discount === 1)).toBe(true);
+  });
+  it('앞으로 한 발, 뒤로 돌아는 한 번 더 공격하게 한다', () => {
+    const b = setup('elder', ['duck', 'swallow'], ['step', 'parade']);
+    const [s, p] = b.hand.map((i) => i.uid);
+    play(c, b, s, 1);
+    expect(ids(b)).toEqual(['swallow', 'duck']);
+    expect(b.line[0].attacks).toBe(2);
+    play(c, b, p, 0);
+    expect(b.line.map((u) => [u.id, u.attacks])).toEqual([['duck', 2], ['swallow', 3]]);
+  });
+  it('제비는 맨 앞에 있을 때만 다른 동료를 돕는다', () => {
+    expect(attackOf(c, setup('elder', ['swallow', 'duck']), 1)).toBe(2);
+    expect(attackOf(c, setup('elder', ['duck', 'swallow']), 0)).toBe(1);
+  });
+  it('자람은 공격을 참아야 일어나고, 그루가 있으면 공격해도 자란다', () => {
+    const b = about(setup('elder', ['turtle', 'turtle', 'turtle']), 'inhale');
+    attack(c, b, b.line[0].uid, 'foe');
+    endTurn(c, b);
+    expect(b.line.map((u) => u.atk)).toEqual([1, 3, 3]);
+    const g = about(setup('elder', ['turtle', 'stump']), 'inhale');
+    attack(c, g, g.line[0].uid, 'foe');
+    endTurn(c, g);
+    expect(g.line[0].atk).toBe(3);
+  });
+  it('토끼가 자라면 바로 앞 동료도 자란다', () => {
+    const b = about(setup('elder', ['duck', 'rabbit']), 'inhale');
+    endTurn(c, b);
+    expect([b.line[0].atk, b.line[0].hp]).toEqual([k('duck').atk! + 1, k('duck').hp! + 1]);
+  });
+  it('들소는 체력이 곧 공격력이고, 멧돌이는 혼자일 때 세다', () => {
+    const b = setup('elder', ['bison']);
+    b.line[0].hp = 9;
+    expect(attackOf(c, b, 0)).toBe(9);
+    expect(attackOf(c, setup('elder', ['boar']), 0)).toBe(8);
+    expect(attackOf(c, setup('elder', ['boar', 'newt']), 0)).toBe(4);
+  });
+  it('오리는 바로 뒤 동료의 피해를 대신 받고, 고슴도치는 맨 앞에서 맞으면 되갚는다', () => {
+    const b = about(setup('wolf', ['duck', 'cat']), 'sniff');
+    endTurn(c, b);
+    expect(b.line.map((u) => u.id)).toEqual(['cat']);
+    const h = about(setup('wolf', ['hedgehog']), 'claw');
+    endTurn(c, h);
+    expect(h.foe.hp).toBe(18 - 2);
+  });
+  it('강아지, 뿌리 내리기, 거둬들이기, 고양이, 지도', () => {
+    const b = setup('elder', ['duck', 'duck', 'duck'], ['pup', 'roots', 'harvest', 'cat', 'map'], 30);
+    b.hp = 20;
+    const [p, r, h, cat, map] = b.hand.map((i) => i.uid);
+    play(c, b, p, 1);
+    expect(b.line.map((u) => u.atk)).toEqual([2, 1, 2, 1]);
+    play(c, b, r, 0);
+    expect(b.line.map((u) => u.hp)).toEqual([7, 4, 7, 7]);
+    play(c, b, h, 0);
+    expect(b.foe.hp).toBe(80 - 3);
+    play(c, b, cat, 0); play(c, b, map, 0);
+    expect(b.hand.length).toBe(4);
+    expect(b.hp).toBe(22);
+  });
+  it('불티는 불씨를 남긴 채 태우고, 그늘은 어느 자리든 바로 공격하게 한다', () => {
+    const b = about(setup('elder', [], ['ember']), 'inhale');
+    play(c, b, b.hand[0].uid, 0);
+    endTurn(c, b);
+    expect([b.embers, b.foe.hp]).toEqual([5, 75]);
+    const s = setup('elder', ['duck'], ['shade', 'cat'], 9);
+    const [x, y] = s.hand.map((i) => i.uid);
+    play(c, s, x, 1); play(c, s, y, 2);
+    expect([canAttack(s, x), canAttack(s, y)]).toEqual([true, true]);
+  });
+});
+
+describe('괴물 기술', () => {
+  it('가시를 세운 턴에 공격하면 찔린다', () => {
+    const b = about(setup('hog', ['duck']), 'bristle');
+    attack(c, b, b.line[0].uid, 'foe');
+    expect(b.line[0].hp).toBe(2);
+    expect(b.seen).toContain('hog.bristle');
+  });
+  it('올빼미가 노려볼 때 공격하면 맞고, 참으면 다음 턴에 약해진다', () => {
+    const hit = about(setup('owl', ['duck']), 'stare');
+    attack(c, hit, hit.line[0].uid, 'foe');
+    endTurn(c, hit);
+    expect(hit.hp).toBe(20);
+    const wait = about(setup('owl', ['weasel']), 'stare');
+    endTurn(c, wait);
+    expect(wait.hp).toBe(30);
+    attack(c, wait, wait.line[0].uid, 'foe');
+    expect(wait.foe.hp).toBe(38 - 5);
+    endTurn(c, wait);
+    expect(wait.foe.dizzy).toBe(false);
+  });
+  it('버섯은 동료가 셋 이상일 때만 나까지 덮친다', () => {
+    const few = about(setup('shroom', ['duck', 'duck']), 'swell');
+    endTurn(c, few);
+    expect(few.hp).toBe(30);
+    const many = about(setup('shroom', ['duck', 'duck', 'duck']), 'swell');
+    endTurn(c, many);
+    expect(many.hp).toBe(22);
+  });
+  it('거미줄은 다음 턴 공격만 막고, 새끼 거미는 나온 다음 차례부터 문다', () => {
+    const b = about(setup('spider', ['duck']), 'thread');
+    endTurn(c, b);
+    expect(canAttack(b, b.line[0].uid)).toBe(false);
+    expect(currentMove(c, b).name).toBe('알 까기');
+    const before = b.hp;
+    endTurn(c, b);
+    expect([b.minions.length, b.hp]).toEqual([2, before]);
+    expect(canAttack(b, b.line[0].uid)).toBe(true);
+    attack(c, b, b.line[0].uid, b.minions[0].uid);
+    expect(b.minions[0].hp).toBe(1);
+  });
+  it('허물 벗기는 불씨를 절반 끄고 회복한다', () => {
+    const b = about(setup('elder'), 'leaf');
+    b.embers = 9; b.foe.hp = 70;
+    endTurn(c, b);
+    expect([b.embers, b.foe.hp]).toEqual([4, 76]);
+  });
+  it('보스는 절반 아래로 내려가도 이미 보여 준 낌새를 지키고, 그 뒤에 새 순서로 바뀐다', () => {
+    const b = setup('elder', ['duck']);
+    const shown = currentMove(c, b).sign;
+    b.foe.hp = 41;
+    attack(c, b, b.line[0].uid, 'foe');
+    expect(currentMove(c, b).sign).toBe(shown);
+    endTurn(c, b);
+    expect(b.foe.phase).toBe(2);
+    expect(currentMove(c, b)).toBe(c.monsters.elder.moves.seed);
+  });
+  it('오래 끌면 매 차례 피해가 늘어 싸움이 끝난다', () => {
+    const b = setup('shroom');
+    while (!b.result && b.turn < 60) endTurn(c, b);
+    expect(b.result).toBe('lost');
+    expect(b.killer).toBeTruthy();
+  });
+  it('괴물 체력이 0이면 괴물 차례 없이 바로 이긴다', () => {
+    const b = setup('wolf', ['duck']);
+    b.foe.hp = 1;
+    attack(c, b, b.line[0].uid, 'foe');
+    expect(b.result).toBe('won');
+    expect(endTurn(c, b)).toBe(false);
+  });
+});
