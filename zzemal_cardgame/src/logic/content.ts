@@ -4,18 +4,19 @@ export type LegendId = 'ember' | 'shade' | 'stump';
 
 export type CardEffect =
   | { do: 'ember' | 'emberDouble' | 'emberHit' | 'burst' | 'draw' | 'heal' | 'ward'; n: number }
-  | { do: 'buff' | 'buffAll' | 'buffAdjacent' | 'buffOthers'; atk: number; hp: number }
+  | { do: 'buff' | 'buffAll' | 'buffAdjacent' | 'buffAhead' | 'buffOthers'; atk: number; hp: number }
   | { do: 'recall' | 'recallAhead' | 'returnSelf' | 'rushFront' | 'toBack' | 'reverse' | 'harvest' };
 
 export interface Passive {
-  sparkAdjacent?: number; leadAura?: number; moveBuff?: number; spikes?: number; growAhead?: number;
+  sparkAdjacent?: number; leadAura?: number; moveBuff?: number; spikes?: number;
   hpAttack?: number; coverBehind?: number; solo?: number; allVanguard?: number; growAnyway?: number;
 }
 
 export interface Card {
   id: string; name: string; clan: Clan; type: 'ally' | 'spell' | 'legend'; tier: 'start' | 'find' | 'legend';
   cost: number; atk?: number; hp?: number; target?: boolean; vanguard?: boolean; grow?: number;
-  play?: CardEffect[]; end?: CardEffect[]; hit?: CardEffect[]; passive?: Passive;
+  // play 낼 때, end 내 턴이 끝날 때마다, hit 공격한 뒤, rest 공격하지 않고 턴을 끝냈을 때
+  play?: CardEffect[]; end?: CardEffect[]; hit?: CardEffect[]; rest?: CardEffect[]; passive?: Passive;
   text: string; entrance?: string; trail?: string;
 }
 
@@ -49,9 +50,9 @@ export interface Content {
   start: string[]; nodes: Record<string, MapNode>;
 }
 
-const CARD_DO = new Set(['ember', 'emberDouble', 'emberHit', 'burst', 'draw', 'heal', 'ward', 'buff', 'buffAll', 'buffAdjacent', 'buffOthers', 'recall', 'recallAhead', 'returnSelf', 'rushFront', 'toBack', 'reverse', 'harvest']);
+const CARD_DO = new Set(['ember', 'emberDouble', 'emberHit', 'burst', 'draw', 'heal', 'ward', 'buff', 'buffAll', 'buffAdjacent', 'buffAhead', 'buffOthers', 'recall', 'recallAhead', 'returnSelf', 'rushFront', 'toBack', 'reverse', 'harvest']);
 const FOE_DO = new Set(['strike', 'direct', 'sweep', 'snipe', 'mend', 'bind', 'douse', 'dizzy', 'summon', 'ifCrowd', 'ifAttacked']);
-const PASSIVES = new Set(['sparkAdjacent', 'leadAura', 'moveBuff', 'spikes', 'growAhead', 'hpAttack', 'coverBehind', 'solo', 'allVanguard', 'growAnyway']);
+const PASSIVES = new Set(['sparkAdjacent', 'leadAura', 'moveBuff', 'spikes', 'hpAttack', 'coverBehind', 'solo', 'allVanguard', 'growAnyway']);
 
 function byId<T extends { id: string }>(what: string, list: T[], errors: string[]): Record<string, T> {
   const out: Record<string, T> = {};
@@ -74,7 +75,7 @@ export function parseContent(cardsJson: any, monstersJson: any): Content {
     if (!cardsJson.clans[c.clan]) errors.push(`${c.id}: 없는 무리 ${c.clan}`);
     if (c.cost < 1 || c.cost > rules.maxMana) errors.push(`${c.id}: 비용 ${c.cost}은 낼 수 없음`);
     if (c.type !== 'spell' && (c.hp === undefined || c.atk === undefined)) errors.push(`${c.id}: 능력치 없음`);
-    for (const e of [...(c.play ?? []), ...(c.end ?? []), ...(c.hit ?? [])]) if (!CARD_DO.has(e.do)) errors.push(`${c.id}: 모르는 효과 ${e.do}`);
+    for (const e of [...(c.play ?? []), ...(c.end ?? []), ...(c.hit ?? []), ...(c.rest ?? [])]) if (!CARD_DO.has(e.do)) errors.push(`${c.id}: 모르는 효과 ${e.do}`);
     for (const p of Object.keys(c.passive ?? {})) if (!PASSIVES.has(p)) errors.push(`${c.id}: 모르는 특성 ${p}`);
   }
   for (const r of cardsJson.recipes) {

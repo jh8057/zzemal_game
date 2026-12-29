@@ -18,13 +18,13 @@
   },
   "cards": [
     { "id": "newt", "name": "부싯돌 도마뱀", "clan": "fire", "type": "ally", "tier": "start", "cost": 1, "atk": 1, "hp": 2, "play": [{ "do": "ember", "n": 2 }], "text": "낼 때: 불씨 2개를 쌓아요." },
-    { "id": "spark", "name": "불티 던지기", "clan": "fire", "type": "spell", "tier": "start", "cost": 1, "play": [{ "do": "ember", "n": 3 }], "text": "불씨 3개를 쌓아요." },
+    { "id": "spark", "name": "불티 던지기", "clan": "fire", "type": "spell", "tier": "start", "cost": 1, "play": [{ "do": "ember", "n": 4 }], "text": "불씨 4개를 쌓아요." },
     { "id": "mole", "name": "등불지기 두더지", "clan": "fire", "type": "ally", "tier": "start", "cost": 2, "atk": 1, "hp": 3, "end": [{ "do": "ember", "n": 2 }], "text": "내 턴이 끝날 때마다 불씨 2개를 쌓아요." },
     { "id": "puff", "name": "후 불기", "clan": "fire", "type": "spell", "tier": "start", "cost": 2, "play": [{ "do": "burst", "n": 2 }], "text": "터뜨리기: 불씨 하나당 피해 2." },
     { "id": "badger", "name": "화로지기 오소리", "clan": "fire", "type": "ally", "tier": "start", "cost": 3, "atk": 2, "hp": 4, "passive": { "sparkAdjacent": 2 }, "text": "양옆 동료가 공격할 때마다 불씨 2개를 쌓아요." },
     { "id": "raccoon", "name": "숯검댕 너구리", "clan": "fire", "type": "ally", "tier": "find", "cost": 2, "atk": 2, "hp": 2, "hit": [{ "do": "ember", "n": 2 }], "text": "공격한 뒤 불씨 2개를 쌓아요." },
     { "id": "spread", "name": "번지는 불", "clan": "fire", "type": "spell", "tier": "find", "cost": 3, "play": [{ "do": "emberDouble", "n": 10 }], "text": "쌓인 불씨를 두 배로 늘려요. 한 번에 10개까지만 늘어요." },
-    { "id": "lynx", "name": "불꼬리 살쾡이", "clan": "fire", "type": "ally", "tier": "find", "cost": 4, "atk": 3, "hp": 3, "play": [{ "do": "emberHit", "n": 1 }], "text": "낼 때: 불씨 하나당 피해 1. 불씨는 그대로 남아요." },
+    { "id": "lynx", "name": "불꼬리 살쾡이", "clan": "fire", "type": "ally", "tier": "find", "cost": 4, "atk": 3, "hp": 5, "play": [{ "do": "emberHit", "n": 1 }], "text": "낼 때: 불씨 하나당 피해 1. 불씨는 그대로 남아요." },
     { "id": "blaze", "name": "큰불", "clan": "fire", "type": "spell", "tier": "find", "cost": 5, "play": [{ "do": "burst", "n": 3 }], "text": "터뜨리기: 불씨 하나당 피해 3." },
 
     { "id": "mouse", "name": "치고 빠지는 들쥐", "clan": "wind", "type": "ally", "tier": "start", "cost": 1, "atk": 2, "hp": 2, "vanguard": true, "hit": [{ "do": "toBack" }], "text": "선봉. 공격한 뒤 대열 맨 뒤로 가요." },
@@ -38,12 +38,12 @@
     { "id": "parade", "name": "뒤로 돌아", "clan": "wind", "type": "spell", "tier": "find", "cost": 4, "play": [{ "do": "reverse" }], "text": "대열의 순서를 뒤집어요. 모든 동료가 한 번 더 공격할 수 있어요." },
 
     { "id": "squirrel", "name": "도토리 다람쥐", "clan": "root", "type": "ally", "tier": "start", "cost": 1, "atk": 0, "hp": 1, "grow": 1, "text": "자람 1." },
-    { "id": "rain", "name": "단비", "clan": "root", "type": "spell", "tier": "start", "cost": 1, "target": true, "play": [{ "do": "buff", "atk": 1, "hp": 3 }], "text": "동료 하나의 공격력 +1, 체력 +3." },
+    { "id": "rain", "name": "단비", "clan": "root", "type": "spell", "tier": "start", "cost": 1, "target": true, "play": [{ "do": "buff", "atk": 1, "hp": 2 }], "text": "동료 하나의 공격력 +1, 체력 +2." },
     { "id": "hedgehog", "name": "밤송이 고슴도치", "clan": "root", "type": "ally", "tier": "start", "cost": 2, "atk": 1, "hp": 3, "passive": { "spikes": 2 }, "text": "맨 앞에서 맞을 때마다 괴물에게 피해 2." },
-    { "id": "rabbit", "name": "새싹 토끼", "clan": "root", "type": "ally", "tier": "start", "cost": 2, "atk": 0, "hp": 2, "grow": 1, "passive": { "growAhead": 1 }, "text": "자람 1. 자랄 때 바로 앞 동료도 공격력과 체력 +1." },
-    { "id": "toad", "name": "이끼 두꺼비", "clan": "root", "type": "ally", "tier": "start", "cost": 3, "atk": 1, "hp": 3, "grow": 1, "end": [{ "do": "heal", "n": 1 }], "text": "자람 1. 내 턴이 끝날 때마다 내 체력 1 회복." },
-    { "id": "turtle", "name": "느림보 거북", "clan": "root", "type": "ally", "tier": "find", "cost": 4, "atk": 1, "hp": 6, "grow": 2, "text": "자람 2." },
-    { "id": "bison", "name": "힘겨루기 들소", "clan": "root", "type": "ally", "tier": "find", "cost": 4, "atk": 0, "hp": 6, "passive": { "hpAttack": 1 }, "text": "공격력이 언제나 지금 체력과 같아요." },
+    { "id": "rabbit", "name": "새싹 토끼", "clan": "root", "type": "ally", "tier": "start", "cost": 2, "atk": 0, "hp": 2, "rest": [{ "do": "buffAhead", "atk": 1, "hp": 1 }], "text": "공격하지 않고 턴을 끝내면 바로 앞 동료의 공격력과 체력 +1." },
+    { "id": "toad", "name": "이끼 두꺼비", "clan": "root", "type": "ally", "tier": "start", "cost": 3, "atk": 1, "hp": 3, "rest": [{ "do": "heal", "n": 2 }], "text": "공격하지 않고 턴을 끝내면 내 체력 2 회복." },
+    { "id": "turtle", "name": "느림보 거북", "clan": "root", "type": "ally", "tier": "find", "cost": 4, "atk": 1, "hp": 5, "grow": 2, "text": "자람 2." },
+    { "id": "bison", "name": "힘겨루기 들소", "clan": "root", "type": "ally", "tier": "find", "cost": 4, "atk": 0, "hp": 5, "passive": { "hpAttack": 1 }, "text": "공격력이 언제나 지금 체력과 같아요." },
     { "id": "roots", "name": "뿌리 내리기", "clan": "root", "type": "spell", "tier": "find", "cost": 3, "play": [{ "do": "buffAll", "atk": 1, "hp": 2 }], "text": "모든 동료의 공격력 +1, 체력 +2." },
     { "id": "harvest", "name": "거둬들이기", "clan": "root", "type": "spell", "tier": "find", "cost": 3, "play": [{ "do": "harvest" }], "text": "가장 센 동료의 공격력만큼 괴물에게 피해를 줘요." },
 
@@ -54,8 +54,8 @@
     { "id": "boar", "name": "외톨이 멧돌이", "clan": "road", "type": "ally", "tier": "find", "cost": 5, "atk": 4, "hp": 7, "passive": { "solo": 4 }, "text": "대열에 혼자 있으면 공격력 +4." },
     { "id": "map", "name": "낡은 지도", "clan": "road", "type": "spell", "tier": "find", "cost": 2, "play": [{ "do": "draw", "n": 2 }, { "do": "heal", "n": 2 }], "text": "카드 2장을 뽑고 내 체력 2 회복." },
 
-    { "id": "ember", "name": "새끼용 불티", "clan": "fire", "type": "legend", "tier": "legend", "cost": 6, "atk": 4, "hp": 5, "play": [{ "do": "ember", "n": 5 }], "end": [{ "do": "emberHit", "n": 1 }], "text": "낼 때: 불씨 5개를 쌓아요. 내 턴이 끝날 때마다 불씨 하나당 피해 1. 불씨는 그대로 남아요.", "entrance": "숲이 한순간 환해집니다", "trail": "가시덤불을 태워 길을 열어요." },
-    { "id": "shade", "name": "그림자 여우 그늘", "clan": "wind", "type": "legend", "tier": "legend", "cost": 5, "atk": 4, "hp": 4, "vanguard": true, "passive": { "allVanguard": 1 }, "text": "선봉. 그늘이 대열에 있는 동안, 어디에 놓든 모든 동료가 그 턴에 바로 공격할 수 있어요.", "entrance": "그림자가 먼저 도착합니다", "trail": "아무도 모르는 그늘길을 찾아내요." },
+    { "id": "ember", "name": "새끼용 불티", "clan": "fire", "type": "legend", "tier": "legend", "cost": 6, "atk": 4, "hp": 7, "play": [{ "do": "ember", "n": 5 }], "end": [{ "do": "emberHit", "n": 1 }], "text": "낼 때: 불씨 5개를 쌓아요. 내 턴이 끝날 때마다 불씨 하나당 피해 1. 불씨는 그대로 남아요.", "entrance": "숲이 한순간 환해집니다", "trail": "가시덤불을 태워 길을 열어요." },
+    { "id": "shade", "name": "그림자 여우 그늘", "clan": "wind", "type": "legend", "tier": "legend", "cost": 5, "atk": 4, "hp": 6, "vanguard": true, "passive": { "allVanguard": 1 }, "text": "선봉. 그늘이 대열에 있는 동안, 어디에 놓든 모든 동료가 그 턴에 바로 공격할 수 있어요.", "entrance": "그림자가 먼저 도착합니다", "trail": "아무도 모르는 그늘길을 찾아내요." },
     { "id": "stump", "name": "바위곰 그루", "clan": "root", "type": "legend", "tier": "legend", "cost": 6, "atk": 3, "hp": 6, "grow": 1, "passive": { "growAnyway": 1 }, "play": [{ "do": "buffOthers", "atk": 1, "hp": 2 }], "text": "자람 1. 낼 때: 다른 모든 동료의 공격력 +1, 체력 +2. 그루가 있는 동안에는 공격한 동료도 자라요.", "entrance": "땅이 한 번 크게 울립니다", "trail": "쓰러진 거목을 밀어내요. 야영지에서 체력을 6 더 회복해요." }
   ],
   "recipes": [

@@ -75,9 +75,9 @@ describe('카드', () => {
     const b = setup('elder', [], ['spark', 'spread', 'puff']);
     const [a, s, p] = b.hand.map((i) => i.uid);
     play(c, b, a, 0); play(c, b, s, 0);
-    expect([b.embers, b.foe.hp]).toEqual([6, 80]);
+    expect([b.embers, b.foe.hp]).toEqual([8, 80]);
     play(c, b, p, 0);
-    expect([b.embers, b.foe.hp]).toEqual([0, 68]);
+    expect([b.embers, b.foe.hp]).toEqual([0, 64]);
   });
   it('화로지기 오소리는 옆 동료가 공격할 때만 불씨를 쌓는다', () => {
     const b = setup('elder', ['duck', 'badger', 'duck', 'duck']);
@@ -126,10 +126,16 @@ describe('카드', () => {
     endTurn(c, g);
     expect(g.line[0].atk).toBe(3);
   });
-  it('토끼가 자라면 바로 앞 동료도 자란다', () => {
-    const b = about(setup('elder', ['duck', 'rabbit']), 'inhale');
+  it('토끼와 두꺼비는 공격을 참은 턴에만 돕는다', () => {
+    const b = about(setup('elder', ['duck', 'rabbit', 'toad']), 'inhale');
+    b.hp = 20;
     endTurn(c, b);
-    expect([b.line[0].atk, b.line[0].hp]).toEqual([k('duck').atk! + 1, k('duck').hp! + 1]);
+    expect([b.line[0].atk, b.line[0].hp, b.hp]).toEqual([k('duck').atk! + 1, k('duck').hp! + 1, 22]);
+    const s = about(setup('elder', ['duck', 'rabbit', 'toad']), 'inhale');
+    s.hp = 20;
+    for (const u of [...s.line].slice(1)) attack(c, s, u.uid, 'foe');
+    endTurn(c, s);
+    expect([s.line[0].atk, s.line[0].hp, s.hp]).toEqual([k('duck').atk!, k('duck').hp!, 20]);
   });
   it('들소는 체력이 곧 공격력이고, 멧돌이는 혼자일 때 세다', () => {
     const b = setup('elder', ['bison']);
@@ -211,6 +217,9 @@ describe('괴물 기술', () => {
     expect(canAttack(b, b.line[0].uid)).toBe(true);
     attack(c, b, b.line[0].uid, b.minions[0].uid);
     expect(b.minions[0].hp).toBe(1);
+    b.line = [{ ...b.line[0], hp: 99, maxHp: 99 }];
+    endTurn(c, b);
+    expect(b.hp).toBe(before - 2 * c.minions.spiderling.atk);
   });
   it('허물 벗기는 불씨를 절반 끄고 회복한다', () => {
     const b = about(setup('elder'), 'leaf');

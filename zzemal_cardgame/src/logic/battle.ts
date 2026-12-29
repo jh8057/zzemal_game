@@ -206,6 +206,7 @@ function apply(c: Content, b: Battle, e: CardEffect, self: Unit | undefined, tar
     case 'buffAll': return b.line.forEach((u) => buff(b, u, e.atk, e.hp, on));
     case 'buffOthers': return b.line.forEach((u) => u !== self && buff(b, u, e.atk, e.hp, on));
     case 'buffAdjacent': return [b.line[at - 1], b.line[at + 1]].forEach((u) => buff(b, u, e.atk, e.hp, on));
+    case 'buffAhead': if (at > 0) buff(b, b.line[at - 1], e.atk, e.hp, on); return;
     case 'recall': if (target) recall(c, b, target, on); return;
     case 'recallAhead': if (at > 0) recall(c, b, b.line[at - 1], on); return;
     case 'returnSelf': if (self && self.hp > 0) recall(c, b, self, on); return;
@@ -294,15 +295,16 @@ function remember(b: Battle, key: string): void {
 
 export function endTurn(c: Content, b: Battle, on: OnEvent = NONE): boolean {
   if (b.result) return false;
-  for (const u of [...b.line]) for (const e of c.cards[u.id].end ?? []) apply(c, b, e, u, undefined, on);
+  for (const u of [...b.line]) {
+    const k = c.cards[u.id];
+    for (const e of [...(k.end ?? []), ...(u.struck ? [] : k.rest ?? [])]) apply(c, b, e, u, undefined, on);
+  }
   if (b.result) return true;
   const anyway = has(c, b, 'growAnyway');
-  b.line.forEach((u, i) => {
+  for (const u of b.line) {
     const k = c.cards[u.id];
-    if (!k.grow || (u.struck && !anyway)) return;
-    buff(b, u, k.grow, k.grow, on, 'grow');
-    if (k.passive?.growAhead && i > 0) buff(b, b.line[i - 1], k.passive.growAhead, k.passive.growAhead, on, 'grow');
-  });
+    if (k.grow && (!u.struck || anyway)) buff(b, u, k.grow, k.grow, on, 'grow');
+  }
   b.foe.dizzy = false;
   foeTurn(c, b, on);
   if (!b.result) beginTurn(c, b, on);
@@ -312,13 +314,14 @@ export function endTurn(c: Content, b: Battle, on: OnEvent = NONE): boolean {
 // ── 괴물 차례 ──
 function foeTurn(c: Content, b: Battle, on: OnEvent): void {
   const key = moveKey(c, b);
+  const settled = new Set(b.minions.map((m) => m.uid)); // 이번 차례에 막 나온 졸개는 물지 않는다
   on({ t: 'move', key }, b);
   const name = c.monsters[b.foe.id].moves[key].name;
   for (const e of currentMove(c, b).act) foeAct(c, b, e, name, on);
   remember(b, key);
   bury(c, b, on);
   for (const m of [...b.minions]) {
-    if (b.result || !b.minions.includes(m) || summonedNow.has(m)) continue;
+    if (b.result || !b.minions.includes(m) || !settled.has(m.uid)) continue;
     on({ t: 'attack', uid: m.uid, target: 'me' }, b);
     hurtMe(b, c.minions[m.id].atk, c.minions[m.id].name, on);
   }
@@ -328,8 +331,6 @@ function foeTurn(c: Content, b: Battle, on: OnEvent): void {
   if (b.foe.phase === 1 && m.pattern2 && b.foe.hp <= m.hp * (m.below ?? 0)) { b.foe.phase = 2; b.foe.step = 0; }
   else b.foe.step++;
 }
-
-const summonedNow = new WeakSet<FoeMinion>(); // 막 나온 졸개는 그 차례에 물지 않는다
 
 function foeAct(c: Content, b: Battle, e: FoeEffect, name: string, on: OnEvent): void {
   if (b.result) return;
@@ -359,9 +360,7 @@ function foeAct(c: Content, b: Battle, e: FoeEffect, name: string, on: OnEvent):
     case 'summon': {
       const k = c.minions[e.id];
       for (let i = 0; i < e.count && b.minions.length < 3; i++) {
-        const m = { uid: b.nextUid++, id: e.id, hp: k.hp, maxHp: k.hp };
-        summonedNow.add(m);
-        b.minions.push(m);
+        b.minions.push({ uid: b.nextUid++, id: e.id, hp: k.hp, maxHp: k.hp });
       }
       return on({ t: 'summon' }, b);
     }
