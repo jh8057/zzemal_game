@@ -1,10 +1,10 @@
-// 그림 텍스처 모음. 병사는 등불지기(inkHero.ts, 28차), 전령은 잉크 고딕(inkSoldier.ts), 적은 그림자 군단(shadowArmy.ts), 여기는 아이콘과 텍스처 목록.
+// 그림 텍스처 모음. 병사는 둥근 등불수호자(soldierParts.ts), 전령은 잉크 고딕(inkSoldier.ts), 적은 그림자 군단(shadowArmy.ts), 여기는 아이콘과 텍스처 목록.
 // 외부 에셋 없이 Canvas2D 벡터로 그린다(2026-12-13 그림 방향 8차: 치비 카툰 → 잉크 고딕).
 // 화면 한 칸(48px)의 두 배 해상도(96px)로 그리고 장면에서 0.5배로 줄여 또렷하게 보인다.
 import { ENEMY_FRAMES, drawShadowEnemy } from './shadowArmy';
-import { drawHeroSoldier } from './inkHero';
+import { drawSoldier } from './soldierParts';
 import { drawInkHerald } from './inkSoldier';
-import { CHAPTERS, ENEMIES, SOLDIERS, type EnemyKind, type Soldier } from '../config';
+import { CHAPTERS, ENEMIES, SOLDIERS, type EnemyKind } from '../config';
 
 export const TOON_PREFIX = 'tn';
 /** 한 칸의 그림 픽셀(화면 48px의 두 배) */
@@ -106,13 +106,6 @@ function soft(pts: [number, number][], r = 6): Path2D {
 
 
 
-// ---------- 병사 ----------
-
-/** 병사 그림: 등불지기 영웅(컨셉 방향 28차, inkHero.ts) */
-export function drawSoldier(sd: Soldier, lv: number): HTMLCanvasElement {
-  return drawHeroSoldier(sd, lv);
-}
-
 // ---------- 전령 ----------
 
 /** 챕터 전령: 잉크 고딕(inkSoldier.ts), 달리기 4프레임 */
@@ -210,7 +203,7 @@ export function buildToonSprites(): [string, HTMLCanvasElement][] {
   for (const sd of SOLDIERS) {
     for (const lv of [1, 2, 3, 4]) {
       const key = `${P}-s-${sd.id}-${lv}`;
-      out.push([key, drawSoldier(sd, lv)], [`${key}-blink`, drawHeroSoldier(sd, lv, true)]);
+      out.push([key, drawSoldier(sd, lv)], [`${key}-blink`, drawSoldier(sd, lv, true)]);
     }
   }
   const classes = [...new Set(SOLDIERS.map((s) => s.cls))];
