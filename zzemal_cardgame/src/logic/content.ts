@@ -56,6 +56,7 @@ export interface Content {
   clans: Record<Clan, { name: string; plan: string }>;
   cards: Record<string, Card>; relics: Record<string, Relic>; recipes: { clan: Clan; name: string; deck: Record<string, number> }[];
   chapter: { id: string; name: string; rule: string };
+  practice: Monster & { turns: number };
   monsters: Record<string, Monster>; minions: Record<string, Minion>;
   field: FieldMap; nodes: Record<string, MapNode>;
 }
@@ -124,6 +125,6 @@ export function parseContent(cardsJson: any, monstersJson: any, fieldJson: any):
   return {
     relics,
     rules, keywords: cardsJson.keywords, clans: cardsJson.clans, cards, recipes: cardsJson.recipes,
-    chapter: monstersJson.chapter, monsters, minions, field: { start: fieldJson.start, rows }, nodes,
+    practice: monstersJson.practice, chapter: monstersJson.chapter, monsters, minions, field: { start: fieldJson.start, rows }, nodes,
   };
 }

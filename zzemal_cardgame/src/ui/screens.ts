@@ -31,7 +31,7 @@ export function deck(a: Adventure, tab: string): string {
       <ul data-keep="list">${kinds.map((id) => `<li class="${c.cards[id].clan} ${c.cards[id].type}" data-act="remove" data-id="${id}" data-card="${id}" role="button" tabindex="0"><i>${c.cards[id].cost}</i><span>${c.cards[id].name}</span><b>${count(id) > 1 ? '×2' : ''}</b></li>`).join('')}</ul>
       ${legends.length > 1 ? `<div class="lead"><span>함께 걸을 전설</span>${legends.map((id) => `<button data-act="lead" data-id="${id}" class="${a.lead === id ? 'on' : ''}" title="${c.cards[id].name}">${legendArt(id)}</button>`).join('')}</div>` : ''}
       <div class="recipes"><span>막막하면 추천 덱에서 시작하세요</span>${c.recipes.map((r) => `<button data-act="recipe" data-id="${r.clan}" class="${r.clan}">${r.name}</button>`).join('')}</div>
-      <div class="go"><button data-act="clear-deck">비우기</button><button class="primary" data-act="walk" ${deckReady(c, a) ? '' : 'disabled'}>${left > 0 ? `${left}장 더 넣으세요` : a.done.length ? '숲으로 돌아가기' : '숲으로 떠나기'}</button></div>
+      <button data-act="practice" ${deckReady(c, a) ? '' : 'disabled'}>연습 허수아비와 싸우기</button><div class="go"><button data-act="clear-deck">비우기</button><button class="primary" data-act="walk" ${deckReady(c, a) ? '' : 'disabled'}>${left > 0 ? `${left}장 더 넣으세요` : a.done.length ? '숲으로 돌아가기' : '숲으로 떠나기'}</button></div>
     </aside><div class="peek"></div></section>`;
 }
 
@@ -77,3 +77,5 @@ export const codexModal = (a: Adventure): string => `<div class="sheet codex"><h
   <div class="foot"><button class="primary" data-act="close">닫기</button></div></div>`;
 export const resetModal = (): string => `<div class="sheet small"><h1>처음부터 시작할까요?</h1><p>얻은 카드, 전설, 도감이 모두 사라져요.</p><div class="foot"><button data-act="close">그만두기</button><button data-act="reset-yes">모두 지우고 시작</button></div></div>`;
 export { detailHtml };
+
+export const practiceResult = (damage: number[]): string => `<div class="sheet small"><h1>연습 완료</h1><p>5턴 동안 준 피해: ${damage.reduce((a,b) => a+b,0)}</p><ol>${damage.map((d,i) => `<li>${i+1}턴 · 피해 ${d}</li>`).join('')}</ol><p>모험의 체력, 보상, 도감에는 영향이 없어요.</p><div class="foot"><button class="primary" data-act="close">덱 짜기로 돌아가기</button></div></div>`;

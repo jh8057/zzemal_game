@@ -19,6 +19,7 @@ export interface Battle {
   seen: string[];    // 이 싸움에서 실제로 겪은 기술 "괴물.기술"
   result: null | 'won' | 'lost'; killer: string | null;
   relics?: string[]; // 이번 모험에서 가진 유물
+  practiceDamage?: number[]; // 연습 전용 턴별 피해
   strikes?: number;  // 이번 턴에 공격한 횟수
 }
 
@@ -38,7 +39,7 @@ const NONE: OnEvent = () => {};
 
 export const card = (c: Content, id: string): Card => c.cards[id];
 export const costOf = (c: Content, i: Inst): number => Math.max(1, c.cards[i.id].cost - i.discount);
-export const monsterOf = (c: Content, b: Battle): Monster => c.monsters[b.foe.id];
+export const monsterOf = (c: Content, b: Battle): Monster => b.foe.id === c.practice.id ? c.practice : c.monsters[b.foe.id];
 export function moveKey(c: Content, b: Battle): string {
   const m = monsterOf(c, b);
   const p = b.foe.phase === 2 && m.pattern2 ? m.pattern2 : m.pattern;
@@ -51,7 +52,7 @@ export const isHidden = (b: Battle, i: number): boolean => b.line.length >= 2 &&
 export const relic = (c: Content, b: Battle, key: keyof RelicRule): number =>
   (b.relics ?? []).reduce((n, id) => n + (c.relics[id].rule[key] ?? 0), 0);
 export const lineLimit = (c: Content, b: Battle): number => relic(c, b, 'lineMax') || c.rules.lineSize;
-export const rageOf = (c: Content, b: Battle): number => Math.max(0, b.turn - c.rules.rageTurn + 1);
+export const rageOf = (c: Content, b: Battle): number => b.practiceDamage ? 0 : Math.max(0, b.turn - c.rules.rageTurn + 1);
 
 /** 자리와 특성을 모두 셈한 지금 공격력 */
 export function attackOf(c: Content, b: Battle, i: number): number {
@@ -75,12 +76,13 @@ function draw(c: Content, b: Battle, n: number, on: OnEvent): void {
 }
 
 export function startBattle(c: Content, foe: string, deck: readonly string[], hp: number, maxHp: number, seed: number, relics: string[] = []): Battle {
-  const m = c.monsters[foe];
+  const m = foe === c.practice.id ? c.practice : c.monsters[foe];
   const b: Battle = {
     rng: seed | 0, nextUid: 1, turn: 0, mana: 0, manaMax: 0, hp, maxHp, ward: 0, deck: [], hand: [], line: [],
     foe: { id: foe, hp: m.hp, maxHp: m.hp, step: 0, phase: 1, dizzy: false },
     minions: [], embers: 0, attacked: false, seen: [], result: null, killer: null, relics, strikes: 0,
   };
+  if (foe === c.practice.id) b.practiceDamage = [];
   b.deck = shuffle(b, deck.map((id) => ({ uid: b.nextUid++, id, discount: 0 })));
   // 첫 손패에 비용 2 이하 동료가 한 장은 들어오게 한다(첫 턴부터 막히는 극단을 없앤다)
   const cheap = (i: Inst) => c.cards[i.id].type === 'ally' && c.cards[i.id].cost <= 2;
@@ -113,7 +115,8 @@ function beginTurn(c: Content, b: Battle, on: OnEvent): void {
 function hurtFoe(b: Battle, n: number, on: OnEvent): void {
   if (n <= 0 || b.result) return;
   const real = b.foe.dizzy ? Math.ceil(n * 1.5) : n;
-  b.foe.hp = Math.max(0, b.foe.hp - real);
+  if (b.practiceDamage) b.practiceDamage[b.turn - 1] = (b.practiceDamage[b.turn - 1] ?? 0) + real;
+  else b.foe.hp = Math.max(0, b.foe.hp - real);
   on({ t: 'hit', who: 'foe', n: real }, b);
   if (b.foe.hp === 0) b.result = 'won';
 }
@@ -325,7 +328,10 @@ export function endTurn(c: Content, b: Battle, on: OnEvent = NONE): boolean {
   }
   if (!b.attacked && b.line.some((u) => u.attacks > 0)) b.ward += relic(c, b, 'calmWard');
   b.foe.dizzy = false;
-  foeTurn(c, b, on);
+  if (b.practiceDamage) {
+    b.practiceDamage[b.turn - 1] ??= 0;
+    if (b.turn >= c.practice.turns) b.result = 'won';
+  } else foeTurn(c, b, on);
   if (!b.result) beginTurn(c, b, on);
   return true;
 }

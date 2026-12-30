@@ -3,6 +3,10 @@
     "id": "forest", "name": "우거진 숲",
     "rule": "수풀: 동료가 둘 이상이면 맨 뒤 동료는 수풀에 숨어요. 대열 전체를 휩쓰는 공격에 맞지 않아요."
   },
+  "practice": {
+    "id": "practice", "name": "연습 허수아비", "hp": 999999, "kind": "practice", "turns": 5,
+    "pattern": ["wait"], "moves": { "wait": { "sign": "가만히 서 있다", "pose": "ready", "name": "연습", "note": "공격하지 않는다", "act": [] } }
+  },
   "monsters": [
     {
       "id": "wolf", "name": "잿빛 이빨", "hp": 18, "kind": "wolf",

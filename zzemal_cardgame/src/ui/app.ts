@@ -18,6 +18,7 @@ export function startApp(): void {
   let tab: string = 'all';
   let live: BattleView | FieldView | null = null; // 스스로 그리는 화면(싸움, 맵)
   let timer = 0;
+  let practice: import('../logic/battle.ts').Battle | null = null;
 
   const fit = () => stage.style.setProperty('--scale', String(Math.min(document.documentElement.clientWidth / 1280, document.documentElement.clientHeight / 720)));
   addEventListener('resize', fit);
@@ -30,6 +31,14 @@ export function startApp(): void {
     live?.destroy();
     live = null;
     stage.classList.toggle('fast', settings.fast);
+    if (practice) {
+      live = new BattleView(screen, practice, {
+        known: () => [], learn: () => {}, save: () => {}, fast: () => settings.fast, toast,
+        hud: () => `<header class="hud"><b>덱 연습 · 5턴</b><button data-act="quit-practice">연습 나가기</button><button data-act="fast">빠르게</button></header>`,
+        done: () => { const damage = [...practice!.practiceDamage!]; practice = null; render(); modal.innerHTML = view.practiceResult(damage); },
+      });
+      return;
+    }
     if (a.phase === 'battle') {
       if (a.battle!.result) { adv.settle(c, a); return render(); }
       live = new BattleView(screen, a.battle!, {
@@ -57,6 +66,8 @@ export function startApp(): void {
     add: (id) => { const no = adv.whyNotAdd(c, a, id); if (no) toast(no); else adv.addCard(c, a, id); },
     remove: (id) => { adv.removeCard(a, id); },
     recipe: (id) => adv.useRecipe(c, a, id),
+    practice: () => { practice = adv.startPractice(c, a); },
+    'quit-practice': () => { practice = null; },
     'clear-deck': () => adv.clearDeck(a),
     'switch-deck': (id) => { adv.switchDeck(a, Number(id)); },
     'new-deck': () => { adv.newDeck(a); },

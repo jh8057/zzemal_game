@@ -187,3 +187,19 @@ describe('덱 여러 벌 저장', () => {
     expect(a.activeDeck).toBe(0);
   });
 });
+
+it('연습은 5턴 동안 피해를 기록하고 모험 상태와 도감을 바꾸지 않는다', async () => {
+  const { endTurn, attack } = await import('../src/logic/battle.ts');
+  const { setup } = await import('./helpers.ts');
+  const a = ready(); const before = encodeSave(a);
+  const practice = adv.startPractice(c, a)!;
+  expect(practice.foe.id).toBe(c.practice.id);
+  practice.line = setup('wolf', ['mouse']).line;
+  for (let i = 0; i < 5; i++) {
+    expect(attack(c, practice, practice.line[0].uid, 'foe')).toBe(true);
+    endTurn(c, practice);
+  }
+  expect(practice.practiceDamage).toEqual(Array(5).fill(c.cards.mouse.atk));
+  expect(practice.result).toBe('won'); expect(practice.hp).toBe(a.maxHp); expect(practice.seen).toEqual([]);
+  expect(encodeSave(a)).toBe(before);
+});

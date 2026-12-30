@@ -108,6 +108,10 @@ export function closeDeck(c: Content, a: Adventure): boolean {
   a.phase = 'map';
   return true;
 }
+export function startPractice(c: Content, a: Adventure): Battle | null {
+  if (a.phase !== 'deck' || !deckReady(c, a)) return null;
+  return startBattle(c, c.practice.id, a.deck, a.maxHp, a.maxHp, a.rng);
+}
 export function openDeck(a: Adventure): void { if (a.phase === 'map') a.phase = 'deck'; }
 
 // ── 맵에서 만나는 일 ──

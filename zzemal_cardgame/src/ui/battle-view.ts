@@ -48,10 +48,10 @@ export class BattleView {
     const total = mine ? this.volley(b) : 0;
     scene.innerHTML = `${this.h.hud()}
       <aside class="info">${this.hint(b)}</aside>
-      <div class="foe pose-${mv.pose} ${b.foe.dizzy ? 'dizzy' : ''} ${this.striker !== null ? 'aim' : ''}" data-foe="foe">${monsterArt(m.kind, mv.pose)}</div>
-      <div class="foebar"><b>${m.name}</b><div class="bar"><i style="width:${(b.foe.hp / b.foe.maxHp) * 100}%"></i><span>${b.foe.hp} / ${b.foe.maxHp}</span></div>
+      <div class="foe pose-${mv.pose} ${b.foe.dizzy ? 'dizzy' : ''} ${this.striker !== null ? 'aim' : ''}" data-foe="foe">${b.practiceDamage ? '<div class="practice-dummy"><i></i><b></b><span></span></div>' : monsterArt(m.kind, mv.pose)}</div>
+      <div class="foebar"><b>${m.name}</b><div class="bar"><i style="width:${(b.foe.hp / b.foe.maxHp) * 100}%"></i><span>${b.practiceDamage ? `피해 ${b.practiceDamage.reduce((a,n) => a+n,0)}` : `${b.foe.hp} / ${b.foe.maxHp}`}</span></div>
         ${b.embers ? `<span class="embers" title="쌓인 불씨">${emberIcon}${b.embers}</span>` : ''}</div>
-      <div class="sign ${known ? 'known' : ''}"><b>${mv.sign}</b><span>${known ? `${mv.name}: ${mv.note}` : '처음 보는 낌새예요'}</span>${b.foe.dizzy ? '<em>지쳐서 받는 피해 1.5배</em>' : ''}${rage ? `<em>사나워짐: 매 차례 나에게 ${rage}</em>` : ''}</div>
+      <div class="sign ${known ? 'known' : ''}"><b>${mv.sign}</b><span>${b.practiceDamage ? '공격하지 않아요' : known ? `${mv.name}: ${mv.note}` : '처음 보는 낌새예요'}</span>${b.foe.dizzy ? '<em>지쳐서 받는 피해 1.5배</em>' : ''}${rage ? `<em>사나워짐: 매 차례 나에게 ${rage}</em>` : ''}</div>
       ${b.line.map((u, i) => `<div class="unit ${c.cards[u.id].type} ${c.cards[u.id].clan} ${mine && u.attacks > 0 ? 'ready' : ''} ${u.uid === this.striker ? 'chosen' : ''}" data-uid="${u.uid}" data-card="${u.id}" style="left:${slotX(i) - 62}px">
           <div class="pic">${c.cards[u.id].type === 'legend' ? legendArt(u.id) : smallArt(u.id)}</div>${isHidden(b, i) ? `<div class="bush">${bushArt()}</div>` : ''}
           <span class="atk ${attackOf(c, b, i) > c.cards[u.id].atk! ? 'up' : ''}">${attackOf(c, b, i)}</span><span class="hp ${u.hp < u.maxHp ? 'hurt' : u.hp > c.cards[u.id].hp! ? 'up' : ''}">${Math.max(0, u.hp)}</span>
@@ -67,7 +67,7 @@ export class BattleView {
         const off = at - (n - 1) / 2;
         return cardHtml(i.id, { cost: costOf(c, i), cls: `${mine && !no ? 'can' : ''} ${this.held?.uid === i.uid ? 'held' : ''}`, attrs: `data-uid="${i.uid}" style="left:${395 + off * gap}px;rotate:${off * 1.6}deg;top:${Math.abs(off) * Math.abs(off) * 1.5}px"` });
       }).join('')}</div>
-      <div class="acts"><small>${b.turn}턴 · 남은 덱 ${b.deck.length}장</small>
+      <div class="acts"><small>${b.turn}턴 · 남은 덱 ${b.deck.length}장</small>${b.practiceDamage ? `<small>턴별 피해: ${Array.from({length:b.turn},(_,i) => b.practiceDamage![i] ?? 0).join(' / ')}</small>` : ''}
         <button data-do="all" ${mine && b.line.some((u) => u.attacks > 0) ? '' : 'disabled'}>모두 공격${total ? ` <b>${total}</b>` : ''}</button>
         <button data-do="end" class="primary" ${mine ? '' : 'disabled'}>턴 끝내기</button></div>`;
     if (!this.h.fast()) scene.querySelectorAll<HTMLElement>('[data-uid]').forEach((el) => {
@@ -85,7 +85,7 @@ export class BattleView {
   private volley(b: Battle): number {
     const x = structuredClone(b);
     for (const uid of x.line.map((u) => u.uid)) while (canAttack(x, uid) && attack(c, x, uid, 'foe'));
-    return b.foe.hp - x.foe.hp;
+    return x.practiceDamage ? (x.practiceDamage[x.turn - 1] ?? 0) - (b.practiceDamage![b.turn - 1] ?? 0) : b.foe.hp - x.foe.hp;
   }
   private hint(b: Battle): string {
     if (b.result) return '';

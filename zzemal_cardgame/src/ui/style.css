@@ -146,3 +146,8 @@ button.primary { border-image-source: var(--plate-gold); color: #fff3cf; font-si
 .slot-buttons button.on { border-color:#ffcf81; background:#453422; color:#fff1c7; }
 .deck-slots label { display:flex; gap:8px; align-items:center; font-size:12px; }
 .deck-slots input { width:100%; min-width:0; color:inherit; background:#191522; border:1px solid #80613d; padding:5px; font:inherit; }
+.practice-dummy { position:relative; width:170px; height:215px; margin:auto; filter:drop-shadow(4px 7px 0 #130d22); }
+.practice-dummy i,.practice-dummy b,.practice-dummy span { position:absolute; display:block; background:#ad7c44; border:5px solid #2e1b26; box-shadow:inset -10px -8px #795043; }
+.practice-dummy i { width:70px; height:65px; top:8px; left:50px; border-radius:45%; }
+.practice-dummy b { width:155px; height:78px; top:66px; left:8px; clip-path:polygon(0 20%,100% 20%,100% 62%,70% 77%,60% 100%,40% 100%,30% 77%,0 62%); }
+.practice-dummy span { width:24px; height:90px; top:125px; left:73px; }
