@@ -26,6 +26,7 @@ var combo := 0                # 이번 차례에 친 평타 수
 var cost_mult := 1.0          # 이번 차례가 끝날 때 다음 차례까지의 간격 배율(질풍 걸음·사신의 낫)
 var perfect_chain := 0        # 이번 전투에서 이어 온 아군 완벽 판정 수(장인의 박자)
 var last_stand_used := false  # 이번 전투에서 꺼지지 않는 불씨를 이미 썼는지
+var crown_used := {}          # 이번 전투에서 텅 빈 왕관으로 쿨다운을 아낀 아군 {unit: true}
 
 
 func _init(ally_units: Array, enemy_units: Array, skill_table: Dictionary, cfg: Dictionary, relic_mods: Dictionary = {}) -> void:
@@ -191,7 +192,8 @@ func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}, ti
 	var prep := Combo.prepare(self, actor, skill(skill_id), timing)
 	var s: Dictionary = prep["skill"]
 	var results: Array = []
-	if int(s.get("cooldown", 0)) > 0:
+	var crowned := _crown_free(actor, s)
+	if int(s.get("cooldown", 0)) > 0 and not crowned:
 		actor.cooldowns[skill_id] = int(s["cooldown"])
 	match s.get("effect", "damage"):
 		"damage":
@@ -202,6 +204,8 @@ func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}, ti
 			var mult := TimingRing.power_mult(timing, config, mods) if actor.is_ally else 1.0
 			var chain := _chain_mult(actor, timing)
 			mult *= chain
+			if crowned:
+				mult *= 1.0 + float(mods.get("first_skill_power", 0))
 			for t in targets:
 				if t.is_alive():
 					results.append_array(FX.hit(self, actor, t, s, crits.get(t, false), mult))
@@ -215,9 +219,7 @@ func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}, ti
 			results = FX.add_status_all(self, targets, String(s.get("status", "")), true)
 			# 망자의 기도문(guard_heal): 방어를 고른 아군이 HP를 회복한다
 			if s.get("status", "") == "guard" and actor.is_ally and float(mods.get("guard_heal", 0)) > 0:
-				var prayed: int = actor.heal(int(mods["guard_heal"]))
-				if prayed > 0:
-					unit_healed.emit(actor, prayed)
+				results.append_array(FX.heal(self, actor, int(mods["guard_heal"])))
 		"taunt":
 			results = FX.add_status_all(self, [actor], "taunt", true)
 		"haste":
@@ -225,7 +227,18 @@ func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}, ti
 			results.append({"unit": actor, "amount": 0, "kind": "haste", "crit": false})
 		"summon":
 			results.append({"unit": actor, "amount": 0, "kind": "summon", "id": s.get("summon", "ghoul"), "crit": false})
+	if crowned:
+		results.append({"unit": actor, "amount": 0, "kind": "crown", "crit": false})
 	return results
+
+
+## 텅 빈 왕관(first_skill_free): 전투마다 아군 각자가 처음 쓰는 쿨다운 스킬은 쿨다운이 돌지 않고, 피해가 first_skill_power만큼 세다.
+## 평타·방어처럼 쿨다운이 없는 행동은 세지 않는다.
+func _crown_free(actor, s: Dictionary) -> bool:
+	if not actor.is_ally or int(s.get("cooldown", 0)) <= 0 or float(mods.get("first_skill_free", 0)) <= 0 or crown_used.has(actor):
+		return false
+	crown_used[actor] = true
+	return true
 
 
 ## 장인의 박자(perfect_chain): 아군 타격의 완벽 판정을 이어 갈수록 피해 배율이 오른다.

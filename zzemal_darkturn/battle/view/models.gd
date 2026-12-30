@@ -33,6 +33,21 @@ static func build(model_id: String, color: Color) -> Node3D:
 	return root
 
 
+## 보스 유물을 몸에 단다(주인공): 텅 빈 왕관 = 투구 위 이가 빠진 금관, 왕비의 눈물 = 어깨 위에 떠 있는 푸른 눈물.
+static func adorn(b: Node3D, trophies: Array) -> void:
+	if "hollow_crown" in trophies:
+		var gold := Color(0.85, 0.66, 0.2)
+		var shine := Color(0.35, 0.22, 0.04)
+		L.part(b, L.cyl(0.25, 0.23, 0.1, 8), gold, Vector3(0, 1.87, 0), Vector3(0, 0, 4), 0.8, shine)
+		for i in 5:   # 여섯 뿔 중 하나는 부러졌다
+			var a := TAU * i / 6.0
+			L.part(b, L.prism(0.1, 0.22, 0.05), gold, Vector3(cos(a) * 0.22, 2.02, sin(a) * 0.22), Vector3(0, -rad_to_deg(a) + 90, 0), 0.8, shine)
+	if "queens_tear" in trophies:
+		var tear := Color(0.45, 0.75, 1.0)
+		L.part(b, L.ball(0.11, 6, 4), tear, Vector3(-0.55, 1.78, 0.1), Vector3.ZERO, 0.0, tear)
+		L.part(b, L.cyl(0.0, 0.095, 0.22, 6), tear, Vector3(-0.55, 1.93, 0.1), Vector3.ZERO, 0.0, tear)
+
+
 ## 공통 인체: 다리·몸통·팔·머리. 손 위치(오른손 +X)를 돌려준다.
 static func _humanoid(b: Node3D, torso: Color, legs: Color, head: Color, bulk: float = 1.0) -> Dictionary:
 	L.part(b, L.box(0.18 * bulk, 0.75, 0.2), legs, Vector3(-0.14, 0.38, 0))

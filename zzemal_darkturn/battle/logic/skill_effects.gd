@@ -38,13 +38,31 @@ static func hit(st, actor, target, s: Dictionary, crit: bool, timing_mult: float
 		if drained > 0:
 			st.unit_healed.emit(actor, drained)
 	if actor.is_ally and crit and float(mods.get("crit_heal", 0)) > 0:
-		var healed: int = actor.heal(int(mods["crit_heal"]))
-		st.unit_healed.emit(actor, healed)
+		out.append_array(heal(st, actor, int(mods["crit_heal"])))
 	# 거두는 잔(kill_heal): 이 타격으로 적을 쓰러뜨린 아군이 HP를 회복한다(폭발 연쇄로 쓰러진 적은 세지 않음)
 	if actor.is_ally and not target.is_alive() and float(mods.get("kill_heal", 0)) > 0:
-		var reaped: int = actor.heal(int(mods["kill_heal"]))
-		if reaped > 0:
-			st.unit_healed.emit(actor, reaped)
+		out.append_array(heal(st, actor, int(mods["kill_heal"])))
+	return out
+
+
+## 아군 회복. 왕비의 눈물(heal_spite): 실제로 회복한 양의 일부만큼 HP가 가장 낮은 적에게 고정 피해(kind = "tear").
+## 방어력·배율을 받지 않는다. 눈물로 쓰러진 적도 죽음 폭발을 일으킨다. 회복한 양이 0이면 아무 일도 없다.
+static func heal(st, u, amount: int) -> Array:
+	var healed: int = u.heal(amount)
+	if healed <= 0:
+		return []
+	st.unit_healed.emit(u, healed)
+	var spite := float(st.mods.get("heal_spite", 0))
+	var foes: Array = st.alive(st.enemies)
+	if spite <= 0.0 or foes.is_empty():
+		return []
+	var weakest = foes[0]
+	for e in foes:
+		if e.hp < weakest.hp:
+			weakest = e
+	var out: Array = [{"unit": weakest, "amount": st.apply_damage(weakest, maxi(1, roundi(healed * spite)), false), "kind": "tear", "crit": false}]
+	if not weakest.is_alive():
+		out.append_array(burst(st, weakest))
 	return out
 
 

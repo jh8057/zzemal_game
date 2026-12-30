@@ -763,6 +763,7 @@ func test_run() -> void:
 	check(Rewards.encounter_key("battle", 5) == "normal_2", "깊은 층 일반전")
 	var choices := Rewards.roll_relic_choices("elite", ["whetstone"], D["relics"], D["config"]["rewards"], _rng())
 	check(choices.size() == 3 and not "whetstone" in choices, "유물 후보 3개, 보유분 제외")
+	test_boss_relics()
 	test_relic_pity()
 	test_assign_encounters()
 
@@ -879,3 +880,62 @@ func test_data_refs() -> void:
 		for group in D["encounters"][key]:
 			for e in group:
 				check(D["enemies"].has(e), "encounters.%s 적 %s 존재" % [key, e])
+
+
+## 보스 전용 유물: 보통 보상에는 안 나오고, 왕관은 첫 스킬 쿨다운을, 눈물은 회복을 피해로 바꾼다.
+func test_boss_relics() -> void:
+	var table: Dictionary = D["relics"]
+	var cfg: Dictionary = D["config"]["rewards"]
+	for group in D["encounters"]["boss"]:
+		var rid := Rewards.boss_relic(group[0], table)
+		check(rid != "", "보스마다 전용 유물이 있음: %s" % group[0])
+		check(not rid in Rewards.relic_pool([], table), "보통 후보에 없음: %s" % rid)
+	for sd in 40:
+		check(Rewards.roll_relic_choices("elite", [], table, cfg, _rng(sd)).all(func(r): return not table[r].has("boss")), "정예 보상에 보스 유물 없음")
+	check(Rewards.with_boss_relic(["hawk_eye"], "weeping_queen", [], table, cfg) == ["queens_tear", "hawk_eye"], "첫 칸이 보스 유물")
+
+	# 텅 빈 왕관: 아군마다 전투의 첫 쿨다운 스킬만 공짜
+	var a = _unit("hero", "units", true)
+	var b = _unit("shieldbearer", "units", true)
+	var e = _unit("bone_knight", "enemies", false)
+	var st = BattleState.new([a, b], [e], D["skills"], D["config"], RelicEffects.compute(["hollow_crown"], table))
+	e.max_hp = 9999
+	e.hp = 9999
+	st.resolve(a, a.skills[0], [e], {}, "good")
+	st.resolve(a, "guard", [a])
+	var plan: Dictionary = AttackPreview.run(st, a, "heavy_strike", e, "good")
+	var res: Array = st.resolve(a, "heavy_strike", [e], {}, "good")
+	var first_hit: int = res[0]["amount"]
+	check(first_hit == plan["amount"], "왕관: 예상 피해 = 실제 피해 (%s / %d)" % [plan, first_hit])
+	check(st.can_use(a, "heavy_strike") and res.any(func(r): return r["kind"] == "crown"), "왕관: 첫 스킬은 쿨다운 없음(평타·방어는 세지 않음)")
+	plan = AttackPreview.run(st, a, "heavy_strike", e, "good")
+	res = st.resolve(a, "heavy_strike", [e], {}, "good")
+	check(res[0]["amount"] == plan["amount"] and first_hit > int(res[0]["amount"]) * 1.35, "왕관: 첫 스킬만 피해가 크다 (%d / %d)" % [first_hit, res[0]["amount"]])
+	check(not st.can_use(a, "heavy_strike") and not res.any(func(r): return r["kind"] == "crown"), "왕관: 두 번째 스킬부터 쿨다운")
+	st.resolve(b, "taunt", [b])
+	check(st.can_use(b, "taunt"), "왕관: 다른 아군도 저마다 한 번")
+	st.resolve(e, "crush", [a])
+	check(not st.can_use(e, "crush"), "왕관: 적에게는 걸리지 않음")
+
+	# 왕비의 눈물: 실제로 회복한 양의 절반, HP가 가장 낮은 적
+	var h = _unit("hero", "units", true)
+	var tough = _unit("bone_knight", "enemies", false)
+	var weak = _unit("ghoul", "enemies", false)
+	st = BattleState.new([h], [tough, weak], D["skills"], D["config"], RelicEffects.compute(["queens_tear", "grave_prayer"], table))
+	weak.hp = 20
+	h.hp = h.max_hp - 50
+	res = st.resolve(h, "guard", [h])
+	check(h.hp == h.max_hp - 40 and weak.hp == 15 and tough.hp == tough.max_hp, "눈물: 회복 10 → 가장 약한 적 피해 5 (HP %d)" % weak.hp)
+	check(res.filter(func(r): return r["kind"] == "tear").size() == 1, "눈물 결과가 행동 결과에 담김")
+	h.hp = h.max_hp
+	st.resolve(h, "guard", [h])
+	check(weak.hp == 15, "눈물: 회복한 양이 없으면 피해도 없음")
+	h.hp = 10
+	weak.hp = 2
+	st.resolve(h, "guard", [h])
+	check(not weak.is_alive(), "눈물로 쓰러뜨릴 수 있음")
+	tough.hp = 50
+	h.hp = 10
+	var tough_hp: int = tough.hp
+	st.resolve(tough, "blood_bite", [h])
+	check(tough.hp >= tough_hp, "눈물: 적의 흡혈에는 반응하지 않음")

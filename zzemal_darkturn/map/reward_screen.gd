@@ -19,7 +19,9 @@ func _ready() -> void:
 	var relics: Dictionary = DataDB.table("relics")
 	var items: Array = []
 	for rid in _params.get("relics", []):
-		items.append({"id": rid, "label": relics[rid]["name"], "desc": relics[rid]["desc"], "tag": "유물"})
+		var boss: String = relics[rid].get("boss", "")
+		items.append({"id": rid, "label": relics[rid]["name"], "desc": relics[rid]["desc"], "rare": boss != "",
+			"tag": "유물" if boss == "" else "%s의 유물 · 이 보스에게서만" % DataDB.table("enemies")[boss]["name"]})
 	if items.is_empty():
 		if _params.get("hint", "") != "":
 			add_text(_params["hint"], 15, Color(0.7, 0.66, 0.6))

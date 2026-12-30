@@ -102,7 +102,17 @@ func depart() -> void:
 
 ## 이번 출정 보스의 적 데이터(이름·쓰러질 때 문장). 보스 방 묶음의 첫 번째가 보스다.
 func boss_data() -> Dictionary:
-	return DataDB.table("enemies")[run.node(run.map["boss"])["group"][0]]
+	return DataDB.table("enemies")[boss_id()]
+
+
+func boss_id() -> String:
+	return run.node(run.map["boss"])["group"][0]
+
+
+## 이번 보스의 전용 유물 id. 없거나 이미 가졌으면 "".
+func boss_spoil() -> String:
+	var rid := Rewards.boss_relic(boss_id(), DataDB.table("relics"))
+	return "" if rid in meta.relics else rid
 
 
 ## 방 이동. 처음 들어간 방만 내용이 일어나고, 들렀던 방은 지나가기만 한다.
@@ -160,6 +170,8 @@ func build_battle(kind: String) -> Dictionary:
 	var enemies: Array = []
 	for i in group.size():
 		enemies.append(UnitFactory.build_enemy(group[i], DataDB.table("enemies"), i + 1, mods))
+	# 주인공은 보스에게서 얻은 유물을 몸에 지닌다(모습만)
+	allies[0].trophies = meta.relics.filter(func(k): return DataDB.table("relics")[k].has("boss"))
 	_battle_allies = allies
 	var ambush := Ambush.roll(kind, depth, DataDB.config(), DataDB.table("encounters"), rng)
 	return {"allies": allies, "enemies": enemies, "mods": mods, "ambush": ambush}
@@ -172,14 +184,14 @@ func _on_battle_ended(victory: bool) -> void:
 		hp_after[u.uid] = u.hp
 	meta.add_service(hp_after.keys(), "battles")
 	if not victory:
-		_finish_run(false)
+		_wipe()
 		return
 	run.apply_battle(hp_after, MetaState.HERO_UID)
 	run.change_hp_all(int(relic_mods().get("post_battle_heal", 0)))
 	var farewell := _bury_fallen()
 	if _battle_kind == "boss":
-		meta.add_service(run.party, "clears")
-		_finish_run(true, farewell)
+		_conquer()
+		_offer_reward("boss", boss_data()["name"] + " 격파", "\n\n".join([boss_data().get("spoils", ""), farewell].filter(func(t): return t != "")))
 	else:
 		_offer_reward(_battle_kind, "승리", farewell)
 
@@ -190,22 +202,31 @@ func _offer_reward(kind: String, title: String, body: String) -> void:
 	run.gold_earned += gold
 	var rcfg: Dictionary = cfg("rewards")
 	var choices := Rewards.roll_relic_choices(kind, meta.relics, DataDB.table("relics"), rcfg, rng, run.relic_dry)
+	if kind == "boss":
+		choices = Rewards.with_boss_relic(choices, boss_id(), meta.relics, DataDB.table("relics"), rcfg)
 	var hint := ""
 	if not choices.is_empty():
 		run.relic_dry = 0
-	elif Rewards.relic_is_chancy(kind, rcfg) and DataDB.table("relics").keys().any(func(k): return not k in meta.relics):
+	elif Rewards.relic_is_chancy(kind, rcfg) and not Rewards.relic_pool(meta.relics, DataDB.table("relics")).is_empty():
 		# 유물을 모두 가졌으면 후보가 없어 빈 것이므로 실패로 세지 않는다(확정 안내도 하지 않음).
 		run.relic_dry += 1
 		if Rewards.relic_chance("battle", rcfg, run.relic_dry) >= 1.0:
 			hint = "이번엔 유물이 없다. 다음 전투 보상에는 유물이 반드시 있다."
+	if kind == "boss":
+		save_game()
 	goto("reward", {"title": title, "body": body, "gold": gold, "relics": choices, "hint": hint})
 
 
 func take_relic(relic_id: String) -> void:
+	if run == null:
+		return   # 정복 보상을 이미 골랐다(연달아 눌림)
 	if relic_id != "" and not relic_id in meta.relics:
 		meta.relics.append(relic_id)
 		run.relics_gained.append(relic_id)
-	goto("map")
+	if run.conquest != "":
+		_end_run("던전 정복", run.conquest % [run.gold_earned, meta.relics.size()])
+	else:
+		goto("map")
 
 
 ## 이벤트 선택 결과 적용. 결과 설명 문장을 돌려준다.
@@ -218,7 +239,7 @@ func apply_event(effects: Dictionary) -> String:
 		run.change_hp_all(int(effects["hp"]))
 		lines.append("파티 HP %+d" % int(effects["hp"]))
 	if int(effects.get("relic", 0)) > 0:
-		var pool: Array = DataDB.table("relics").keys().filter(func(k): return not k in meta.relics)
+		var pool := Rewards.relic_pool(meta.relics, DataDB.table("relics"))
 		if not pool.is_empty():
 			var rid: String = pool[rng.randi() % pool.size()]
 			meta.relics.append(rid)
@@ -266,31 +287,40 @@ func _bury_fallen() -> String:
 	return "\n".join(lines)
 
 
-func _finish_run(cleared: bool, farewell: String = "") -> void:
-	var body := ""
-	if cleared:
-		var table: Dictionary = DataDB.table("oaths")
-		var before: Array = Oaths.unlocked(table, meta.clears)
-		meta.clears += 1
-		var opened: Array = Oaths.unlocked(table, meta.clears).filter(func(id): return not id in before)
-		var next_boss: String = Rewards.boss_group(DataDB.table("encounters"), meta.clears)[0]
-		body = "%s\n획득 골드 %d · 유물 %d개는 다음 출정에도 함께한다.\n다음 출정의 보스: %s" % [boss_data()["defeat"], run.gold_earned, meta.relics.size(), DataDB.table("enemies")[next_boss]["name"]]
-		if not run.oaths.is_empty():
-			var reward := Oaths.gold(run.oaths, table)
-			meta.fulfil_oaths(run.oaths, reward)
-			body += "\n맹세를 지켰다: %s · 골드 +%d" % [Oaths.names(run.oaths, table), reward]
-		if not opened.is_empty():
-			body += "\n거점에 새 맹세가 열렸다: %s" % Oaths.names(opened, table)
-	else:
-		for uid in run.party:
-			if uid != MetaState.HERO_UID and not uid in run.fallen:
-				run.fallen.append(uid)
-		farewell = _bury_fallen()
-		var lost: int = meta.relics.size()
-		meta.relics = []
-		body = "파티가 전멸했다. 방랑기사는 거점에서 다시 눈을 뜬다.\n쓰러진 동료는 돌아오지 않는다. 유물 %d개를 잃었다. (장비·골드는 유지)" % lost
+## 보스를 이긴 순간 정복을 센다: 정복 수, 맹세 보상, 동료 기록. 보상 화면에서 게임을 꺼도 정복이 남도록 여기서 끝낸다.
+## 보여 줄 글은 run.conquest에 두었다가 보상을 고른 뒤(take_relic) 띄운다. 골드와 유물 수(%d 두 개)는 그때 채운다.
+func _conquer() -> void:
+	meta.add_service(run.party, "clears")
+	var table: Dictionary = DataDB.table("oaths")
+	var before: Array = Oaths.unlocked(table, meta.clears)
+	meta.clears += 1
+	var opened: Array = Oaths.unlocked(table, meta.clears).filter(func(id): return not id in before)
+	var next_boss: String = Rewards.boss_group(DataDB.table("encounters"), meta.clears)[0]
+	var body: String = boss_data()["defeat"] + "\n획득 골드 %d · 유물 %d개는 다음 출정에도 함께한다."
+	body += "\n다음 출정의 보스: " + DataDB.table("enemies")[next_boss]["name"]
+	if not run.oaths.is_empty():
+		var reward := Oaths.gold(run.oaths, table)
+		meta.fulfil_oaths(run.oaths, reward)
+		body += "\n맹세를 지켰다: %s · 골드 +%d" % [Oaths.names(run.oaths, table), reward]
+	if not opened.is_empty():
+		body += "\n거점에 새 맹세가 열렸다: %s" % Oaths.names(opened, table)
+	run.conquest = body
+
+
+func _wipe() -> void:
+	for uid in run.party:
+		if uid != MetaState.HERO_UID and not uid in run.fallen:
+			run.fallen.append(uid)
+	var farewell := _bury_fallen()
+	var lost: int = meta.relics.size()
+	meta.relics = []
+	var body := "파티가 전멸했다. 방랑기사는 거점에서 다시 눈을 뜬다.\n쓰러진 동료는 돌아오지 않는다. 유물 %d개를 잃었다. (장비·골드는 유지)" % lost
 	if farewell != "":
 		body += "\n\n" + farewell
+	_end_run("전멸", body)
+
+
+func _end_run(title: String, body: String) -> void:
 	run = null
 	save_game()
-	goto("message", {"title": "던전 정복" if cleared else "전멸", "body": body, "next": "hub"})
+	goto("message", {"title": title, "body": body, "next": "hub"})
