@@ -6,10 +6,12 @@ import { near } from './field.ts';
 import { random, shuffle } from './rng.ts';
 
 export type Phase = 'partner' | 'deck' | 'map' | 'battle' | 'reward' | 'legend' | 'camp' | 'defeat' | 'clear';
+export interface DeckSlot { name: string; cards: string[] }
 export interface Adventure {
   rng: number; phase: Phase;
   owned: string[];              // 가진 카드 종류. 일반 카드는 종류마다 덱에 두 장까지 넣는다
-  deck: string[];               // 짜 둔 덱
+  deck: string[];               // 현재 편집 중인 덱
+  deckSlots: DeckSlot[]; activeDeck: number;
   lead: string | null;          // 맵에서 뒤따르는 대표 전설
   known: string[];              // 도감: 겪어 본 기술 "괴물.기술"
   met: string[];                // 만나 본 괴물
@@ -26,7 +28,7 @@ export function newAdventure(c: Content, seed: number): Adventure {
   return {
     rng: seed | 0, phase: 'partner',
     owned: Object.values(c.cards).filter((k) => k.tier === 'start').map((k) => k.id),
-    deck: [], lead: null, known: [], met: [], bag: [], offer: [], picks: 0,
+    deck: [], deckSlots: [{ name: '덱 1', cards: [] }], activeDeck: 0, lead: null, known: [], met: [], bag: [], offer: [], picks: 0,
     hp: c.rules.heroHp, maxHp: c.rules.heroHp, pos: { x: c.field.start.x + 0.5, y: c.field.start.y + 0.5 }, at: null, done: [],
     battle: null, lastFoe: null, killer: null, walks: 0, clears: 0,
   };
@@ -41,11 +43,34 @@ export function choosePartner(c: Content, a: Adventure, id: string): void {
   if (a.phase !== 'partner' || !isLegend(c, id)) return;
   a.owned.push(id);
   a.lead = id;
-  a.deck = [id];
+  a.deck = [id]; saveDeck(a);
   a.phase = 'deck';
 }
 
 // ── 덱 짜기 ──
+export const MAX_DECKS = 5;
+export function saveDeck(a: Adventure): void { a.deckSlots[a.activeDeck].cards = [...a.deck]; }
+export function switchDeck(a: Adventure, index: number): boolean {
+  if (a.phase !== 'deck' || !a.deckSlots[index]) return false;
+  saveDeck(a);
+  a.activeDeck = index;
+  a.deck = [...a.deckSlots[index].cards];
+  return true;
+}
+export function newDeck(a: Adventure): boolean {
+  if (a.phase !== 'deck' || a.deckSlots.length >= MAX_DECKS) return false;
+  saveDeck(a);
+  a.deckSlots.push({ name: `덱 ${a.deckSlots.length + 1}`, cards: [] });
+  return switchDeck(a, a.deckSlots.length - 1);
+}
+export function renameDeck(a: Adventure, name: string): boolean {
+  const value = name.trim().slice(0, 24);
+  if (a.phase !== 'deck' || !value) return false;
+  a.deckSlots[a.activeDeck].name = value;
+  return true;
+}
+export function clearDeck(a: Adventure): void { a.deck = []; saveDeck(a); }
+
 export function whyNotAdd(c: Content, a: Adventure, id: string): string | null {
   const k = c.cards[id];
   if (!a.owned.includes(id)) return '아직 얻지 못한 카드예요';
@@ -59,19 +84,19 @@ export function whyNotAdd(c: Content, a: Adventure, id: string): string | null {
 }
 export function addCard(c: Content, a: Adventure, id: string): boolean {
   if (whyNotAdd(c, a, id)) return false;
-  a.deck.push(id);
+  a.deck.push(id); saveDeck(a);
   return true;
 }
 export function removeCard(a: Adventure, id: string): boolean {
   const at = a.deck.lastIndexOf(id);
   if (at < 0) return false;
-  a.deck.splice(at, 1);
+  a.deck.splice(at, 1); saveDeck(a);
   return true;
 }
 export function useRecipe(c: Content, a: Adventure, clan: string): void {
   const r = c.recipes.find((x) => x.clan === clan);
   if (!r) return;
-  a.deck = a.lead ? [a.lead] : [];
+  a.deck = a.lead ? [a.lead] : []; saveDeck(a);
   for (const [id, n] of Object.entries(r.deck)) for (let i = 0; i < n; i++) addCard(c, a, id);
 }
 export function setLead(c: Content, a: Adventure, id: string): void {

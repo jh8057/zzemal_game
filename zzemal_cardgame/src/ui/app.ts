@@ -57,7 +57,9 @@ export function startApp(): void {
     add: (id) => { const no = adv.whyNotAdd(c, a, id); if (no) toast(no); else adv.addCard(c, a, id); },
     remove: (id) => { adv.removeCard(a, id); },
     recipe: (id) => adv.useRecipe(c, a, id),
-    'clear-deck': () => { a.deck = []; },
+    'clear-deck': () => adv.clearDeck(a),
+    'switch-deck': (id) => { adv.switchDeck(a, Number(id)); },
+    'new-deck': () => { adv.newDeck(a); },
     lead: (id) => adv.setLead(c, a, id),
     walk: () => { adv.closeDeck(c, a); },
     'open-deck': () => adv.openDeck(a),
@@ -87,6 +89,16 @@ export function startApp(): void {
     else { acts[act]?.(el.dataset.id ?? ''); if (act !== 'fast') render(); }
   };
   const target = (e: Event) => { const el = (e.target as HTMLElement).closest<HTMLElement>('[data-act]'); return el && !(el as HTMLButtonElement).disabled ? el : null; };
+  screen.addEventListener('change', (e) => {
+    const el = e.target as HTMLInputElement;
+    if (el.matches('[data-deck-name]')) {
+      adv.renameDeck(a, el.value);
+      el.value = a.deckSlots[a.activeDeck].name;
+      saveAdventure(a);
+      const btn = screen.querySelector<HTMLButtonElement>('[data-act=switch-deck].on');
+      if (btn) btn.title = el.value;
+    }
+  });
   stage.addEventListener('click', (e) => {
     const el = target(e);
     if (el) press(el); else if (e.target === modal) modal.innerHTML = '';

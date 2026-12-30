@@ -164,3 +164,26 @@ describe('저장', () => {
     expect(decodeSave(c, encodeSave({ ...a, hp: NaN }))).toBeNull();
   });
 });
+
+describe('덱 여러 벌 저장', () => {
+  it('다른 덱의 카드와 이름을 건드리지 않고 다섯 벌까지 만든다', () => {
+    const a = ready(); const original = [...a.deck];
+    expect(adv.renameDeck(a, '불씨 계획')).toBe(true);
+    expect(adv.newDeck(a)).toBe(true); expect(a.deck).toEqual([]);
+    adv.addCard(c, a, 'mouse');
+    adv.renameDeck(a, '쥐');
+    expect(adv.switchDeck(a, 0)).toBe(true); expect(a.deck).toEqual(original);
+    adv.clearDeck(a);
+    expect(adv.switchDeck(a, 1)).toBe(true); expect(a.deck).toEqual(['mouse']);
+    expect(a.deckSlots[0].name).toBe('불씨 계획');
+    for (let i = 0; i < 3; i++) expect(adv.newDeck(a)).toBe(true);
+    expect(adv.newDeck(a)).toBe(false);
+    expect(decodeSave(c, encodeSave(a))).toEqual(a);
+  });
+  it('버전 2 저장의 덱이 첫 칸에 들어간다', () => {
+    const { deckSlots, activeDeck, ...old } = ready();
+    const a = decodeSave(c, JSON.stringify({version: 2, adventure: old}))!;
+    expect(a.deckSlots).toEqual([{name: '덱 1', cards: old.deck}]);
+    expect(a.activeDeck).toBe(0);
+  });
+});

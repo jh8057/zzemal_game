@@ -3,7 +3,7 @@ import type { Adventure } from './adventure.ts';
 import { newAdventure } from './adventure.ts';
 import type { Content } from './content.ts';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const encodeSave = (a: Adventure): string => JSON.stringify({ version: SAVE_VERSION, adventure: a });
 
 const PHASES = ['partner', 'deck', 'map', 'battle', 'reward', 'legend', 'camp', 'defeat', 'clear'];
@@ -22,6 +22,7 @@ export function decodeSave(c: Content, text: string): Adventure | null {
   try {
     const d = JSON.parse(text);
     const a = d.version === 1 ? fromFirst(c, d.adventure) : d.adventure;
+    if (d.version === 1 || d.version === 2) { a.deckSlots = [{ name: '덱 1', cards: [...a.deck] }]; a.activeDeck = 0; }
     const known = (table: object) => (id: unknown) => typeof id === 'string' && Object.hasOwn(table, id);
     const card = known(c.cards), node = known(c.nodes), foe = known(c.monsters);
     const inField = (p: any) => Number.isFinite(p?.x) && Number.isFinite(p?.y) && '.,:='.includes(c.field.rows[Math.floor(p.y)]?.[Math.floor(p.x)] ?? '#');
@@ -31,8 +32,8 @@ export function decodeSave(c: Content, text: string): Adventure | null {
       [1, 2].includes(b.foe.phase) && list(b.deck, inst) && list(b.hand, inst) &&
       list(b.line, (u) => inst(u) && [u.atk, u.hp, u.maxHp, u.attacks].every(int)) &&
       list(b.minions, (m) => known(c.minions)(m?.id) && int(m.hp)) && Array.isArray(b.seen);
-    const ok = [1, SAVE_VERSION].includes(d.version) && PHASES.includes(a.phase) && [a.rng, a.hp, a.maxHp, a.picks].every(int) &&
-      list(a.owned, card) && list(a.deck, card) && list(a.bag, card) && list(a.offer, card) && list(a.done, node) && inField(a.pos) &&
+    const ok = [1, 2, SAVE_VERSION].includes(d.version) && PHASES.includes(a.phase) && [a.rng, a.hp, a.maxHp, a.picks].every(int) &&
+      list(a.owned, card) && list(a.deck, card) && list(a.deckSlots, (s) => typeof s?.name === 'string' && s.name.trim().length > 0 && s.name.length <= 24 && list(s.cards, card)) && a.deckSlots.length > 0 && a.deckSlots.length <= 5 && int(a.activeDeck) && a.activeDeck >= 0 && a.activeDeck < a.deckSlots.length && list(a.bag, card) && list(a.offer, card) && list(a.done, node) && inField(a.pos) &&
       list(a.known, (k) => typeof k === 'string') && list(a.met, foe) &&
       (a.lead === null ? a.phase === 'partner' : card(a.lead)) && (a.at === null || node(a.at)) &&
       (a.phase === 'battle' ? battle(a.battle) : a.battle === null) && (a.phase !== 'defeat' || foe(a.lastFoe));

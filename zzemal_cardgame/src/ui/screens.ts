@@ -1,9 +1,10 @@
 // 싸움이 아닌 화면. 모두 문자열을 돌려주고, 누르는 일은 data-act로 app.ts에 넘긴다.
 import { forestBack, legendArt, monsterArt, travelerArt } from '../art/gallery.ts';
 import { content as c } from '../data.ts';
-import { campHeal, deckReady, legendsOwned, whyNotAdd, type Adventure } from '../logic/adventure.ts';
+import { campHeal, deckReady, legendsOwned, whyNotAdd, MAX_DECKS, type Adventure } from '../logic/adventure.ts';
 import { cardHtml, detailHtml, rich } from './card-view.ts';
 
+const escape = (s: string) => s.replace(/[&<>"']/g, (ch) => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[ch]!));
 const FINDS = Object.values(c.cards).filter((k) => k.tier === 'find');
 export const hud = (a: Adventure): string => `<header class="hud"><b>${c.chapter.name}</b><span class="rule" title="${c.chapter.rule}">${c.chapter.rule}</span>
   <button data-act="codex">괴물 도감 ${a.known.length}</button><button data-act="rules">규칙</button><button data-act="fast">빠르게</button></header>`;
@@ -25,7 +26,7 @@ export function deck(a: Adventure, tab: string): string {
     <p class="plan">${tab === 'all' ? '카드를 누르면 덱에 들어가요. 같은 카드는 2장, 전설은 종류마다 1장씩 3장까지예요.' : c.clans[tab as 'fire'].plan}</p>
     <div class="grid" data-keep="shelf">${mine.map((k) => cardHtml(k.id, { cls: whyNotAdd(c, a, k.id) ? 'full' : '', badge: count(k.id) ? `${count(k.id)}장` : '', attrs: `data-act="add" data-id="${k.id}" role="button" tabindex="0"` })).join('')}
     ${rest.map((k) => cardHtml(k.id, { cls: 'locked', badge: k.type === 'legend' ? '발자국·보스' : '숲에서' })).join('')}</div></div>
-    <aside><h2>내 덱 <b class="${left ? '' : 'ok'}">${a.deck.length} / ${c.rules.deckSize}</b></h2>
+    <aside><div class="deck-slots"><div class="slot-buttons">${a.deckSlots.map((s,i) => `<button data-act="switch-deck" data-id="${i}" class="${i === a.activeDeck ? 'on' : ''}" title="${escape(s.name)}">${i+1}</button>`).join('')}<button data-act="new-deck" ${a.deckSlots.length >= MAX_DECKS ? 'disabled' : ''} title="새 빈 덱">+</button></div><label>덱 이름 <input data-deck-name maxlength="24" value="${escape(a.deckSlots[a.activeDeck].name)}" aria-label="덱 이름"></label></div><h2>내 덱 <b class="${left ? '' : 'ok'}">${a.deck.length} / ${c.rules.deckSize}</b></h2>
       <div class="curve" title="비용별 장수">${curve.map((n, i) => `<div><span>${n || ''}</span><i style="height:${n * 6}px"></i><small>${i + 1}</small></div>`).join('')}</div>
       <ul data-keep="list">${kinds.map((id) => `<li class="${c.cards[id].clan} ${c.cards[id].type}" data-act="remove" data-id="${id}" data-card="${id}" role="button" tabindex="0"><i>${c.cards[id].cost}</i><span>${c.cards[id].name}</span><b>${count(id) > 1 ? '×2' : ''}</b></li>`).join('')}</ul>
       ${legends.length > 1 ? `<div class="lead"><span>함께 걸을 전설</span>${legends.map((id) => `<button data-act="lead" data-id="${id}" class="${a.lead === id ? 'on' : ''}" title="${c.cards[id].name}">${legendArt(id)}</button>`).join('')}</div>` : ''}
