@@ -83,6 +83,10 @@ function drawChapterAmbience(g: Phaser.GameObjects.Graphics, w: World, t: number
         g.fillCircle(x, y, 1.3 + pulse * 1.6);
         break;
       }
+      case 'cloud': {
+        if (w.map.terrain[Math.floor(y/TILE)]?.[Math.floor(x/TILE)] === 'void') g.fillEllipse(x,y,20 + pulse*12,5);
+        break;
+      }
       case 'leaf':
         g.fillEllipse(x + Math.sin(t + i) * 5, y, 7, 3.5);
         break;

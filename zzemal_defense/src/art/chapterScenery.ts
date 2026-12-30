@@ -25,6 +25,7 @@ export const CHAPTER_SCENERY: Partial<Record<number, Scenery>> = {
   7: { name: '불 꺼진 등대', x: 8, y: 6, width: 4, height: 1, color: 0xb0e1da, effect: 'wave', count: 18 },
   8: { name: '무너진 성문', x: 10, y: 6, width: 4, height: 1, color: 0xe6dbbd, effect: 'dust', count: 20 },
   9: { name: '식은 대장간 화로', x: 5, y: 5, width: 4, height: 1, color: 0xf5a65b, effect: 'ember', count: 20 },
+  10: { name: '멈춘 대종', x: 9, y: 2, width: 2, height: 2, color: 0xfff0c7, effect: 'cloud', count: 14 },
 };
 
 export function sceneryFits(w: World, s: Scenery): boolean {
@@ -213,6 +214,20 @@ function forge(c: Ctx): void {
   for(const x of [36,130,235]) poly(c,'#a16c53',x-6,79,x,67,x+8,79);
 }
 
+
+function greatBell(c: Ctx): void {
+  oval(c,128,83,102,10,'#d4c6b8',true);
+  poly(c,'#c4b9b0',45,81,61,13,78,13,73,80);
+  poly(c,'#c4b9b0',183,80,178,13,195,13,211,81);
+  poly(c,'#f0d7a0',46,13,128,2,211,13,208,21,128,13,49,21);
+  rect(c,116,13,24,12,'#927959');
+  c.save();c.translate(128,52);c.scale(3.15,2.3);
+  bell(c,0,0,1);c.restore();
+  line(c,'#e5c485',2,88,62,168,62);
+  oval(c,128,78,9,3,'#93744b');
+  for(const x of [29,226]) { oval(c,x,87,24,5,'#f5e6ce'); oval(c,x+10,84,18,7,'#fff1db'); }
+}
+
 /** Keep all paint, including shadow and stroke, inside the reserved footprint. */
 export function drawChapterLandmark(c: Ctx, w: World): void {
   const s = CHAPTER_SCENERY[w.chapter.id];
@@ -231,6 +246,7 @@ export function drawChapterLandmark(c: Ctx, w: World): void {
     case 7: lighthouse(c); break;
     case 8: castleGate(c); break;
     case 9: forge(c); break;
+    case 10: greatBell(c); break;
   }
   c.restore();
 }
