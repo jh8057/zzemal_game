@@ -57,7 +57,8 @@ describe('병사와 덱', () => {
     w.placeSoldier('dodam', { x: 17, y: 5 }); // 둘 다 풀밭
     const [rina, dodam] = w.towers;
     expect(w.towerRange(rina) - w.towerRange(dodam)).toBeCloseTo(0.3);
-    expect(w.cooldownOf(dodam)).toBeCloseTo(TOWERS.arrow.levels[0].cooldown * 0.88);
+    const daon = { id: 99, soldier: 'daon', kind: 'oven' as const, x: 17, y: 6, level: 1, cooldown: 0, invested: 0, hp: 1, maxHp: 1, memo: {} };
+    expect(w.cooldownOf(daon)).toBeCloseTo(TOWERS.oven.levels[0].cooldown * 0.88);
     expect(w.unitName(rina)).toBe('궁수 리나');
   });
 });

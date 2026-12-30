@@ -529,7 +529,7 @@ describe('강(2026-11-29 컨셉 방향 17차)', () => {
     // 서리 타워를 적 바로 옆 땅(넓은 길이면 다리 옆 길 위)에 짓는다
     w.gold = 999;
     const spot = [[0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dy]) => ({ x: Math.floor(e.x) + dx, y: Math.floor(e.y) + dy })).find((p) => w.inBounds(p) && w.terrainAt(p) !== 'water');
-    w.towers.push({ id: 999, soldier: '', kind: 'frost', x: spot!.x, y: spot!.y, level: 1, cooldown: 0, invested: 70, hp: 110, maxHp: 110 });
+    w.towers.push({ id: 999, soldier: '', kind: 'frost', x: spot!.x, y: spot!.y, level: 1, cooldown: 0, invested: 70, hp: 110, maxHp: 110, memo: {} });
     w.step(1 / 30);
     expect(e.slowFactor).toBeCloseTo(TOWERS.frost.levels[0].slow! * WET_FROST_MUL, 5);
   });
@@ -763,7 +763,7 @@ describe('노림(2026-12-09)', () => {
   it('범위 안 적을 모두 맞히는 타워는 노림을 바꿀 수 없다', () => {
     const w = W(CH1);
     w.gold = 5000;
-    w.towers.push({ id: 999, soldier: '', kind: 'frost', x: 16, y: 4, level: 1, cooldown: 0, invested: 70, hp: 110, maxHp: 110 });
+    w.towers.push({ id: 999, soldier: '', kind: 'frost', x: 16, y: 4, level: 1, cooldown: 0, invested: 70, hp: 110, maxHp: 110, memo: {} });
     expect(w.cycleAim(999).ok).toBe(false);
   });
 });
