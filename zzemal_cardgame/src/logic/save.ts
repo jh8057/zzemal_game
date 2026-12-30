@@ -3,7 +3,7 @@ import type { Adventure } from './adventure.ts';
 import { newAdventure } from './adventure.ts';
 import type { Content } from './content.ts';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 export const encodeSave = (a: Adventure): string => JSON.stringify({ version: SAVE_VERSION, adventure: a });
 
 const PHASES = ['partner', 'deck', 'map', 'battle', 'reward', 'legend', 'camp', 'defeat', 'clear', 'event'];
@@ -25,6 +25,7 @@ export function decodeSave(c: Content, text: string): Adventure | null {
     if (d.version === 1 || d.version === 2) { a.deckSlots = [{ name: '덱 1', cards: [...a.deck] }]; a.activeDeck = 0; }
     if (d.version <= 3) { a.eventBag = []; a.trailEvent = null; a.discounts = {}; }
     if (d.version <= 4) { a.relics = []; a.relicBag = []; a.relicOffer = []; }
+    if (d.version <= 5) a.lastRecap = null;
     const known = (table: object) => (id: unknown) => typeof id === 'string' && Object.hasOwn(table, id);
     const card = known(c.cards), node = known(c.nodes), foe = known(c.monsters);
     const inField = (p: any) => Number.isFinite(p?.x) && Number.isFinite(p?.y) && '.,:='.includes(c.field.rows[Math.floor(p.y)]?.[Math.floor(p.x)] ?? '#');
@@ -34,7 +35,9 @@ export function decodeSave(c: Content, text: string): Adventure | null {
       [1, 2].includes(b.foe.phase) && list(b.deck, inst) && list(b.hand, inst) &&
       list(b.line, (u) => inst(u) && [u.atk, u.hp, u.maxHp, u.attacks].every(int)) &&
       list(b.minions, (m) => known(c.minions)(m?.id) && int(m.hp)) && Array.isArray(b.seen) && (b.relics === undefined || list(b.relics, known(c.relics)));
-    const ok = [1, 2, 3, 4, SAVE_VERSION].includes(d.version) && PHASES.includes(a.phase) && [a.rng, a.hp, a.maxHp, a.picks].every(int) &&
+    const record = (r:any, check:(id:unknown)=>boolean) => r===null || (r && check(r.id) && int(r.n) && r.n>=0);
+    const recap = (r:any) => r===null || (r && ['won','lost'].includes(r.result) && int(r.maxBurst) && r.maxBurst>=0 && record(r.damage,card) && record(r.growth,card) && record(r.received,k=>typeof k==='string'));
+    const ok = [1, 2, 3, 4, 5, SAVE_VERSION].includes(d.version) && PHASES.includes(a.phase) && recap(a.lastRecap) && [a.rng, a.hp, a.maxHp, a.picks].every(int) &&
       list(a.owned, card) && list(a.deck, card) && list(a.deckSlots, (s) => typeof s?.name === 'string' && s.name.trim().length > 0 && s.name.length <= 24 && list(s.cards, card)) && a.deckSlots.length > 0 && a.deckSlots.length <= 5 && int(a.activeDeck) && a.activeDeck >= 0 && a.activeDeck < a.deckSlots.length && list(a.bag, card) && list(a.offer, card) && list(a.done, node) && inField(a.pos) &&
       list(a.relics, known(c.relics)) && new Set(a.relics).size === a.relics.length && list(a.relicBag, known(c.relics)) && list(a.relicOffer, known(c.relics)) && a.relicOffer.every((id:string)=>!a.relics.includes(id)) &&
       list(a.eventBag, known(c.events)) && (a.phase === 'event' ? known(c.events)(a.trailEvent) : a.trailEvent === null) &&

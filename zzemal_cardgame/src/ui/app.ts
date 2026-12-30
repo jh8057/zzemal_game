@@ -40,10 +40,10 @@ export function startApp(): void {
       return;
     }
     if (a.phase === 'battle') {
-      if (a.battle!.result) { adv.settle(c, a); return render(); }
+      if (a.battle!.result) { adv.settle(c, a); render(); if (a.lastRecap) modal.innerHTML = view.recapModal(a); return; }
       live = new BattleView(screen, a.battle!, {
         known: () => a.known, learn, save: () => saveAdventure(a), fast: () => settings.fast, toast, hud: () => view.hud(a),
-        done: () => { adv.settle(c, a); render(); },
+        done: () => { adv.settle(c, a); render(); if (a.lastRecap) modal.innerHTML = view.recapModal(a); },
       });
       if (!settings.sawRules) { settings.sawRules = true; saveSettings(settings); modal.innerHTML = view.rulesModal(); }
       return;
@@ -96,6 +96,7 @@ export function startApp(): void {
   const press = (el: HTMLElement): void => {
     const act = el.dataset.act!;
     if (act === 'close') modal.innerHTML = '';
+    else if (act === 'recap' && a.lastRecap) modal.innerHTML = view.recapModal(a);
     else if (act === 'rules') modal.innerHTML = view.rulesModal();
     else if (act === 'codex') modal.innerHTML = view.codexModal(a);
     else if (act === 'reset') modal.innerHTML = view.resetModal();

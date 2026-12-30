@@ -173,3 +173,5 @@ button.primary { border-image-source: var(--plate-gold); color: #fff3cf; font-si
 .battle-relics .relic-art { width:100%; height:100%; }
 .battle-relics span { display:none; position:absolute; top:43px; left:0; z-index:12; width:230px; padding:8px; background:#1d142b; border:1px solid #bc995b; text-align:left; font-size:13px; }
 .battle-relics button:hover span,.battle-relics button:focus span { display:block; }
+.recap { display:grid; grid-template-columns:1fr; gap:5px; }
+.recap dd { margin:0 0 10px; color:#f6eccb; font-size:18px; }

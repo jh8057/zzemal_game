@@ -8,7 +8,7 @@ import { cardHtml, detailHtml, rich } from './card-view.ts';
 const escape = (s: string) => s.replace(/[&<>"']/g, (ch) => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[ch]!));
 const FINDS = Object.values(c.cards).filter((k) => k.tier === 'find');
 export const hud = (a: Adventure): string => `<header class="hud"><b>${c.chapter.name}</b><span class="rule" title="${c.chapter.rule}">${c.chapter.rule}</span>
-  <button data-act="codex">괴물 도감 ${a.known.length}</button><button data-act="rules">규칙</button><button data-act="fast">빠르게</button></header>`;
+  ${a.lastRecap ? '<button data-act="recap">지난 싸움</button>' : ''}<button data-act="codex">괴물 도감 ${a.known.length}</button><button data-act="rules">규칙</button><button data-act="fast">빠르게</button></header>`;
 
 export const partner = (): string => `<section class="partner"><div class="back">${forestBack()}</div>
   <h1>전설과 함께 걷는 모험</h1><p>숲 어귀에서 전설 하나가 따라나서려 해요. 누구와 함께 걸을까요?</p>
@@ -88,4 +88,12 @@ export const trailEvent = (a: Adventure): string => {
   <div class="event-options">${event.choices.map((q,i) => !q.lead || a.lead === q.lead ? `<article><h2>${q.label}</h2><p>${[q.costHp ? `체력 -${q.costHp}` : '', q.heal ? `체력 +${Math.min(q.heal,a.maxHp-a.hp+(q.costHp ?? 0))}` : '', q.discount ? `고른 카드 한 장 비용 -${q.discount} (이번 모험)` : '', q.reward ? `카드 하나 선택: ${a.offer.map(id=>c.cards[id].name).join(', ') || '후보 없음'}` : ''].filter(Boolean).join(' · ')}</p>
   ${q.discount ? `<select data-event-card="${i}" aria-label="비용을 낮출 카드">${cards.map(id=>`<option value="${id}">${c.cards[id].name} (${c.cards[id].cost-(a.discounts[id]??0)} → ${c.cards[id].cost-(a.discounts[id]??0)-q.discount!})</option>`).join('')}</select>` : ''}
   <button data-act="trail-choice" data-id="${i}" ${a.hp <= (q.costHp??0) || (q.discount && !cards.length) || (q.reward && !a.offer.length) ? 'disabled' : ''}>선택</button></article>` : '').join('')}</div><button data-act="trail-leave">지나가기 (변화 없음)</button></section>`;
+};
+
+export const recapModal = (a: Adventure): string => {
+  const r=a.lastRecap!;
+  return `<div class="sheet small"><h1>싸움 돌아보기 · ${r.result==='won'?'승리':'패배'}</h1><dl class="recap">
+  <dt>가장 큰 피해를 준 카드</dt><dd>${r.damage ? `${c.cards[r.damage.id].name} · 실제 피해 ${r.damage.n}` : '없음'}</dd>
+  <dt>한 번에 터뜨린 최대 불씨</dt><dd>${r.maxBurst}개</dd><dt>가장 크게 자란 동료</dt><dd>${r.growth ? `${c.cards[r.growth.id].name} · 자람으로 공격력 +${r.growth.n}, 체력 +${r.growth.n}` : '없음'}</dd>
+  ${r.result==='lost'?`<dt>체력을 가장 많이 깎은 기술</dt><dd>${r.received ? `${escape(r.received.id)} · 피해 ${r.received.n}` : '없음'}</dd>`:''}</dl><div class="foot"><button class="primary" data-act="close">계속하기</button></div></div>`;
 };

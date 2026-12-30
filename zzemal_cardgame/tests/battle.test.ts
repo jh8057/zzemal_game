@@ -293,3 +293,37 @@ describe('카드 공개 값 미리보기', () => {
     }
   });
 });
+
+describe('전투 돌아보기', () => {
+  it('실제 피해만 합산하고 최대 불씨와 자람을 기록한다', async () => {
+    const {recap, attack, play, endTurn}=await import('../src/logic/battle.ts');
+    const b=setup('wolf',['mouse','bison'],['blaze']);
+    b.embers=4;
+    const before=b.foe.hp;
+    attack(c,b,b.line[0].uid,'foe');
+    expect(b.stats!.damage.mouse).toBe(before-b.foe.hp);
+    const afterAttack=b.foe.hp;
+    play(c,b,b.hand[0].uid,0);
+    expect(b.stats!.maxBurst).toBe(4);
+    expect(b.stats!.damage.blaze).toBe(afterAttack-b.foe.hp);
+    if (!b.result) endTurn(c,b);
+    b.result='won';
+    const r=recap(b)!;
+    expect(r.damage!.n).toBe(Math.max(...Object.values(b.stats!.damage)));
+    expect(r.maxBurst).toBe(4);
+  });
+  it('패배 시 마지막 피해의 초과분을 빼고 기술별 실제 피해를 합산한다',async()=>{
+    const {recap,endTurn}=await import('../src/logic/battle.ts');
+    const b=setup('wolf'); b.hp=5;
+    endTurn(c,b); endTurn(c,b);
+    const r=recap(b)!;
+    expect(r.result).toBe('lost'); expect(r.received).toEqual({id:c.monsters.wolf.moves.claw.name,n:5});
+  });
+  it('자람을 실제 규칙이 올린 수치와 비교한다',async()=>{
+    const {recap,endTurn}=await import('../src/logic/battle.ts');
+    const id=Object.values(c.cards).find(k=>k.grow&&k.hp!>2)!.id;
+    const b=setup('wolf',['mouse',id]); const u=b.line[1]; const atk=u.atk;
+    endTurn(c,b); b.result='won';
+    expect(recap(b)!.growth).toEqual({id,n:u.atk-atk});
+  });
+});

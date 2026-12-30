@@ -1,6 +1,6 @@
 // 모험 진행: 전설 고르기, 덱 짜기, 맵에서 만나는 일, 보상. 카드 모음과 도감은 져도 남는다.
-import type { Battle } from './battle.ts';
-import { startBattle } from './battle.ts';
+import type { Battle, BattleRecap } from './battle.ts';
+import { startBattle, recap } from './battle.ts';
 import type { Content, MapNode } from './content.ts';
 import { near } from './field.ts';
 import { random, shuffle } from './rng.ts';
@@ -23,6 +23,7 @@ export interface Adventure {
   pos: { x: number; y: number };     // 맵에서 서 있는 곳(칸 단위)
   at: string | null; done: string[]; // 지금 겪는 자리와 끝난 자리
   battle: Battle | null; lastFoe: string | null; killer: string | null;
+  lastRecap: BattleRecap | null;
   walks: number; clears: number;
 }
 
@@ -34,7 +35,7 @@ export function newAdventure(c: Content, seed: number): Adventure {
     relics: [], relicBag: [], relicOffer: [],
     eventBag: [], trailEvent: null, discounts: {},
     hp: c.rules.heroHp, maxHp: c.rules.heroHp, pos: { x: c.field.start.x + 0.5, y: c.field.start.y + 0.5 }, at: null, done: [],
-    battle: null, lastFoe: null, killer: null, walks: 0, clears: 0,
+    battle: null, lastFoe: null, killer: null, lastRecap: null, walks: 0, clears: 0,
   };
 }
 
@@ -233,6 +234,7 @@ export function settle(c: Content, a: Adventure): void {
   const b = a.battle;
   if (a.phase !== 'battle' || !b?.result) return;
   for (const k of b.seen) if (!a.known.includes(k)) a.known.push(k);
+  a.lastRecap = recap(b);
   a.battle = null;
   a.lastFoe = b.foe.id;
   a.walks++;
