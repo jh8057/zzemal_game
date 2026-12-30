@@ -53,6 +53,11 @@ function drawChapterAmbience(g: Phaser.GameObjects.Graphics, w: World, t: number
         g.lineStyle(1.5, s.color, alpha).lineBetween(x - 5, y - 1, x + 5, y + 2);
         break;
       }
+      case 'maple': {
+        g.fillTriangle(x, y - 5, x - 4, y + 3, x + 4, y + 3);
+        g.fillEllipse(x, y + 1, 8, 4);
+        break;
+      }
       case 'leaf':
         g.fillEllipse(x + Math.sin(t + i) * 5, y, 7, 3.5);
         break;
