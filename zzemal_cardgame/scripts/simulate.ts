@@ -79,7 +79,7 @@ for (const { clan } of recipes) for (const kind of kinds) {
         const id = a.deck.find(id=>c.cards[id].cost-(a.discounts[id]??0)>1);
         if (!(healing && chooseTrail(c,a,healing.i,id)) && !(discount && chooseTrail(c,a,discount.i,id))) chooseTrail(c,a,null);
       }
-      else { const id = a.offer.find((x) => c.cards[x].clan === clan) ?? a.offer[0]; take(c, a, id); adopt(a, id, clan); }
+      else { const id = a.relicOffer.find((x) => c.relics[x].clan === clan) ?? a.relicOffer[0] ?? a.offer.find((x) => c.cards[x].clan === clan) ?? a.offer[0]; take(c, a, id ?? null); if (id && c.cards[id]) adopt(a, id, clan); }
     }
     if (a.phase === 'clear') clear++; else dead[a.lastFoe!] = (dead[a.lastFoe!] ?? 0) + 1;
   }

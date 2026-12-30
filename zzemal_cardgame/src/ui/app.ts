@@ -74,7 +74,7 @@ export function startApp(): void {
     lead: (id) => adv.setLead(c, a, id),
     walk: () => { adv.closeDeck(c, a); },
     'open-deck': () => adv.openDeck(a),
-    take: (id) => { adv.take(c, a, id); toast(`${withObject(c.cards[id].name)} 얻었어요. ‘덱 고치기’에서 넣어 보세요`); },
+    take: (id) => { adv.take(c, a, id); toast(c.relics[id] ? `${c.relics[id].name} · 이번 모험에 적용돼요` : `${withObject(c.cards[id].name)} 얻었어요. ‘덱 고치기’에서 넣어 보세요`); },
     skip: () => { adv.take(c, a, null); },
     'trail-choice': (id) => adv.chooseTrail(c, a, Number(id), screen.querySelector<HTMLSelectElement>(`[data-event-card="${id}"]`)?.value),
     'trail-leave': () => adv.chooseTrail(c, a, null),

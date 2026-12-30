@@ -164,3 +164,12 @@ button.primary { border-image-source: var(--plate-gold); color: #fff3cf; font-si
 .event-options { display:flex; gap:14px; justify-content:center; align-items:stretch; max-width:1000px; }
 .event-options article { flex:1; max-width:320px; display:grid; gap:12px; align-content:space-between; background:#231733ee; border:2px solid #a47d4b; padding:20px; }
 .event-options select { color:#e9e0c5; background:#20172c; border:1px solid #aa8151; padding:8px; }
+.relic-choice { width:155px; min-height:260px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:12px; background:#211832; border:2px solid #bc995b; }
+.relic-choice .relic-art { width:90px; height:90px; }
+.relic-choice h2 { font-size:19px; }
+.relic-choice p { font-size:14px; line-height:1.4; }
+.battle-relics { position:absolute; top:60px; left:355px; display:flex; gap:6px; z-index:8; }
+.battle-relics button { position:relative; width:40px; height:40px; padding:3px; background:#20152b; border:1px solid #bc995b; }
+.battle-relics .relic-art { width:100%; height:100%; }
+.battle-relics span { display:none; position:absolute; top:43px; left:0; z-index:12; width:230px; padding:8px; background:#1d142b; border:1px solid #bc995b; text-align:left; font-size:13px; }
+.battle-relics button:hover span,.battle-relics button:focus span { display:block; }

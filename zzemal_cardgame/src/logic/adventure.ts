@@ -17,6 +17,7 @@ export interface Adventure {
   met: string[];                // 만나 본 괴물
   bag: string[];                // 보상 봉지
   offer: string[]; picks: number; // 지금 고를 보상과 남은 횟수
+  relics: string[]; relicBag: string[]; relicOffer: string[];
   eventBag: string[]; trailEvent: string | null; discounts: Record<string, number>;
   hp: number; maxHp: number;
   pos: { x: number; y: number };     // 맵에서 서 있는 곳(칸 단위)
@@ -30,6 +31,7 @@ export function newAdventure(c: Content, seed: number): Adventure {
     rng: seed | 0, phase: 'partner',
     owned: Object.values(c.cards).filter((k) => k.tier === 'start').map((k) => k.id),
     deck: [], deckSlots: [{ name: '덱 1', cards: [] }], activeDeck: 0, lead: null, known: [], met: [], bag: [], offer: [], picks: 0,
+    relics: [], relicBag: [], relicOffer: [],
     eventBag: [], trailEvent: null, discounts: {},
     hp: c.rules.heroHp, maxHp: c.rules.heroHp, pos: { x: c.field.start.x + 0.5, y: c.field.start.y + 0.5 }, at: null, done: [],
     battle: null, lastFoe: null, killer: null, walks: 0, clears: 0,
@@ -112,7 +114,7 @@ export function closeDeck(c: Content, a: Adventure): boolean {
 }
 export function startPractice(c: Content, a: Adventure): Battle | null {
   if (a.phase !== 'deck' || !deckReady(c, a)) return null;
-  return startBattle(c, c.practice.id, a.deck, a.maxHp, a.maxHp, a.rng);
+  return startBattle(c, c.practice.id, a.deck, a.maxHp, a.maxHp, a.rng, [...a.relics], a.discounts);
 }
 export function openDeck(a: Adventure): void { if (a.phase === 'map') a.phase = 'deck'; }
 
@@ -134,7 +136,7 @@ export function enter(c: Content, a: Adventure, id: string): boolean {
   switch (n.type) {
     case 'fight':
       if (!a.met.includes(n.foe!)) a.met.push(n.foe!);
-      a.battle = startBattle(c, n.foe!, a.deck, a.hp, a.maxHp, Math.floor(random(a) * 2 ** 31), [], a.discounts);
+      a.battle = startBattle(c, n.foe!, a.deck, a.hp, a.maxHp, Math.floor(random(a) * 2 ** 31), [...a.relics], a.discounts);
       a.phase = 'battle';
       break;
     case 'event': {
@@ -145,8 +147,8 @@ export function enter(c: Content, a: Adventure, id: string): boolean {
       a.phase = 'event';
       break;
     }
-    case 'chest': offer(c, a, 1); break;
-    case 'legendPath': offer(c, a, 2); break;
+    case 'chest': offer(c, a, 1, true); break;
+    case 'legendPath': offer(c, a, 2, true); break;
     case 'camp': a.phase = 'camp'; break;
     case 'footprint': offerLegend(c, a); break;
   }
@@ -180,7 +182,8 @@ export function rest(c: Content, a: Adventure): void {
 export function leaveCamp(a: Adventure): void { if (a.phase === 'camp') a.phase = 'map'; }
 
 /** 봉지 방식: 아직 없는 카드를 섞어 담고, 다 쓸 때까지 같은 카드는 다시 나오지 않는다 */
-function offer(c: Content, a: Adventure, picks: number): void {
+function offer(c: Content, a: Adventure, picks: number, withRelics = false): void {
+  a.relicOffer = [];
   a.offer = [];
   a.picks = picks;
   const missing = () => Object.values(c.cards).filter((k) => k.tier === 'find' && !a.owned.includes(k.id) && !a.offer.includes(k.id)).map((k) => k.id);
@@ -190,9 +193,19 @@ function offer(c: Content, a: Adventure, picks: number): void {
     if (!a.bag.length) break;
     a.offer.push(a.bag.shift()!);
   }
-  a.phase = a.offer.length ? 'reward' : 'map';
+  if (withRelics) {
+    const missingRelics = () => Object.keys(c.relics).filter(id=>!a.relics.includes(id)&&!a.relicOffer.includes(id));
+    while (a.relicOffer.length < 2) {
+      a.relicBag = a.relicBag.filter(id=>!a.relics.includes(id)&&!a.relicOffer.includes(id));
+      if (!a.relicBag.length) a.relicBag = shuffle(a, missingRelics());
+      if (!a.relicBag.length) break;
+      a.relicOffer.push(a.relicBag.shift()!);
+    }
+  }
+  a.phase = a.offer.length || a.relicOffer.length ? 'reward' : 'map';
 }
 function offerLegend(c: Content, a: Adventure): void {
+  a.relicOffer = [];
   a.offer = legendsLeft(c, a);
   a.picks = 1;
   if (a.offer.length) a.phase = 'legend'; else offer(c, a, 1);
@@ -203,12 +216,14 @@ const atBoss = (c: Content, a: Adventure): boolean => { const n = c.nodes[a.at ?
 /** 카드 고르기. null이면 받지 않고 지나간다 */
 export function take(c: Content, a: Adventure, id: string | null): boolean {
   if (a.phase !== 'reward' && a.phase !== 'legend') return false;
-  if (id !== null && !a.offer.includes(id)) return false;
+  const isRelic = id !== null && a.phase === 'reward' && a.relicOffer.includes(id);
+  if (id !== null && !a.offer.includes(id) && !isRelic) return false;
   const picks = id === null ? 0 : a.picks - 1;
-  if (id) a.owned.push(id);
+  if (id) { if (isRelic) a.relics.push(id); else a.owned.push(id); }
   const boss = atBoss(c, a);
-  a.offer = [];
-  if (picks > 0) offer(c, a, picks); else a.phase = boss ? 'clear' : 'map';
+  a.offer = []; a.relicOffer = [];
+  const kind = c.nodes[a.at ?? '']?.type;
+  if (picks > 0) offer(c, a, picks, kind === 'chest' || kind === 'legendPath'); else a.phase = boss ? 'clear' : 'map';
   a.picks = picks;
   return true;
 }
@@ -235,6 +250,7 @@ export function settle(c: Content, a: Adventure): void {
 export function restart(c: Content, a: Adventure): void {
   a.hp = a.maxHp = c.rules.heroHp;
   a.trailEvent = null; a.discounts = {};
+  a.relics = []; a.relicBag = []; a.relicOffer = [];
   a.at = null; a.done = []; a.pos = { x: c.field.start.x + 0.5, y: c.field.start.y + 0.5 }; a.battle = null; a.killer = null; a.offer = []; a.picks = 0;
   a.phase = 'deck';
 }

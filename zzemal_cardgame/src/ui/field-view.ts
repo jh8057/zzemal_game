@@ -180,8 +180,8 @@ export class FieldView {
     switch (n.type) {
       case 'fight': { const m = c.monsters[n.foe!]; return this.a.met.includes(m.id) ? line(m.name, m.boss ? '이 숲의 주인이에요.' : '전에 만난 적이 있어요. 낌새를 떠올려 보세요.', '맞서기') : line('???', m.boss ? '숲 전체가 숨을 죽였어요.' : '무언가 이쪽을 보고 있어요.', '맞서기'); }
       case 'event': return line('길가의 일', '숲의 작은 만남. 결과를 보고 고를 수 있어요.', '살펴보기');
-      case 'chest': return line('보물 상자', '카드 3종 가운데 하나를 골라요.', '열기');
-      case 'legendPath': return line(n.name!, '아무도 손대지 않은 상자예요. 카드를 두 번 골라요.', '열기');
+      case 'chest': return line('보물 상자', '카드 또는 유물 하나를 골라요.', '열기');
+      case 'legendPath': return line(n.name!, '아무도 손대지 않은 상자예요. 카드나 유물을 두 번 골라요.', '열기');
       case 'camp': return line('야영지', `체력을 ${campHeal(c, this.a)} 회복해요. 한 번만 쉴 수 있어요.`, '불가에 앉기');
       case 'footprint': return line('낯선 발자국', '새 전설을 만날 수 있어요.', '따라가기');
       case 'gate': return this.a.lead === n.legend ? line(n.name!, `${c.cards[n.legend!].name}가 앞으로 나서요.`, '맡기기') : line(n.name!, '지금은 지나갈 수 없어요. 다른 전설과 함께라면 열릴지도 몰라요.');

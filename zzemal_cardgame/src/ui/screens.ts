@@ -1,3 +1,4 @@
+import { relicArt } from '../art/relics.ts';
 // 싸움이 아닌 화면. 모두 문자열을 돌려주고, 누르는 일은 data-act로 app.ts에 넘긴다.
 import { forestBack, legendArt, monsterArt, travelerArt } from '../art/gallery.ts';
 import { content as c } from '../data.ts';
@@ -38,9 +39,9 @@ export function deck(a: Adventure, tab: string): string {
 const FIRE = '<svg viewBox="0 0 60 50"><path d="M10 44L50 34M10 34L50 44" stroke="#7a5432" stroke-width="7" stroke-linecap="round"/><path d="M30 36C14 34 16 20 24 12C25 20 31 16 30 4C46 14 46 32 30 36Z" fill="#f2762e"/><path d="M30 35C23 32 25 25 30 20C37 26 36 33 30 35Z" fill="#ffd866"/></svg>';
 
 export const reward = (a: Adventure): string => `<section class="pick"><div class="back">${forestBack()}</div>
-  <h1>${a.phase === 'legend' ? '전설이 따라나서려 해요' : '카드를 하나 고르세요'}</h1>
-  <p>${a.phase === 'legend' ? '전설은 덱에 한 장씩, 모두 3장까지 넣을 수 있어요.' : `고른 카드는 2장까지 덱에 넣을 수 있고, 져도 사라지지 않아요.${a.picks > 1 ? ` 이번에는 ${a.picks}번 골라요.` : ''}`}</p>
-  <div class="trio">${a.offer.map((id) => `<div class="choice"><div data-act="take" data-id="${id}" role="button" tabindex="0">${cardHtml(id, { cls: 'large' })}</div><small>${c.clans[c.cards[id].clan].name} · ${c.clans[c.cards[id].clan].plan}</small></div>`).join('')}</div>
+  <h1>${a.phase === 'legend' ? '전설이 따라나서려 해요' : a.relicOffer.length ? '카드 또는 유물 하나를 고르세요' : '카드를 하나 고르세요'}</h1>
+  <p>${a.phase === 'legend' ? '전설은 덱에 한 장씩, 모두 3장까지 넣을 수 있어요.' : `고른 카드는 2장까지 덱에 넣을 수 있고, 져도 사라지지 않아요.${a.picks > 1 ? ` 이번에는 ${a.picks}번 골라요.` : ''}${a.relicOffer.length ? ' 유물은 이번 모험 동안만 이어져요.' : ''}`}</p>
+  <div class="trio">${a.offer.map((id) => `<div class="choice"><div data-act="take" data-id="${id}" role="button" tabindex="0">${cardHtml(id, { cls: 'large' })}</div><small>${c.clans[c.cards[id].clan].name} · ${c.clans[c.cards[id].clan].plan}</small></div>`).join('')}${a.relicOffer.map(id=>`<button class="relic-choice" data-act="take" data-id="${id}">${relicArt(id)}<h2>${c.relics[id].name}</h2><p>${c.relics[id].text}</p><small>이번 모험의 유물</small></button>`).join('')}</div>
   <button data-act="skip">받지 않고 지나가기</button></section>`;
 
 export const camp = (a: Adventure): string => `<section class="pick camp"><div class="back">${forestBack()}</div><div class="bonfire">${FIRE}</div>

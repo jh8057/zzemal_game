@@ -144,7 +144,7 @@ describe('걸어 다니는 숲', () => {
         else if (a.phase === 'battle') { botTurn(c, a.battle!, 'random', () => random(r)); a.battle!.hp = Math.max(a.battle!.hp, a.battle!.result ? 0 : 1); adv.settle(c, a); }
         else if (a.phase === 'camp') adv.rest(c, a);
         else if (a.phase === 'event') adv.chooseTrail(c,a,null);
-        else adv.take(c, a, a.offer[0]);
+        else adv.take(c, a, a.offer[0] ?? a.relicOffer[0] ?? null);
       }
       expect(['clear', 'defeat']).toContain(a.phase);
     }
@@ -230,5 +230,23 @@ describe('길가의 일', () => {
     const b=startBattle(c,'wolf',a.deck,a.hp,a.maxHp,1,[],a.discounts);
     expect([...b.deck,...b.hand].filter(i=>i.id===id&&i.trailDiscount===1)).toHaveLength(1);
     adv.restart(c,a); expect(a.discounts).toEqual({});
+  });
+});
+
+describe('모험 유물', () => {
+  it('상자에서 카드 대신 유물을 고르고 이후 싸움·저장에 반영한 뒤 재시작 때 잃는다', () => {
+    const a=ready(); adv.closeDeck(c,a); beat(a,'wolf'); beat(a,'hog');
+    expect(go(a,'chest')).toBe(true); expect(a.relicOffer).toHaveLength(2);
+    const picked=a.relicOffer[0]; const owned=[...a.owned]; expect(adv.take(c,a,picked)).toBe(true);
+    expect(a.owned).toEqual(owned); expect(a.relics).toEqual([picked]);
+    expect(decodeSave(c,encodeSave(a))).toEqual(a);
+    expect(go(a,'spider')).toBe(true); expect(a.battle!.relics).toEqual([picked]);
+    expect(decodeSave(c,encodeSave(a))).toEqual(a); adv.restart(c,a); expect(a.relics).toEqual([]);
+  });
+  it('봉지 안에서는 후보가 겹치지 않고 잘못된 유물 저장은 거절한다', () => {
+    const a=ready(); const seen: string[]=[];
+    for (let i=0;i<4;i++) { a.phase='map'; a.done=[]; a.pos={x:42.5,y:11.5}; expect(adv.enter(c,a,'chest')).toBe(true); seen.push(...a.relicOffer); adv.take(c,a,null); }
+    expect(new Set(seen).size).toBe(8);
+    expect(decodeSave(c,encodeSave({...a,relics:['fake']}))).toBeNull();
   });
 });

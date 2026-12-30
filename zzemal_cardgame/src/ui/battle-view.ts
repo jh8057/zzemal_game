@@ -1,3 +1,4 @@
+import { relicArt } from '../art/relics.ts';
 // 싸움 화면. 규칙은 logic/battle.ts가 풀고, 여기서는 사건을 한 장면씩 보여 준다.
 import { bushArt, forestBack, legendArt, minionArt, monsterArt, smallArt } from '../art/gallery.ts';
 import { content as c } from '../data.ts';
@@ -48,7 +49,7 @@ export class BattleView {
     const n = b.hand.length, gap = Math.min(130, 660 / Math.max(1, n - 1));
     const total = mine ? this.volley(b) : 0;
     scene.innerHTML = `${this.h.hud()}
-      <aside class="info">${this.hint(b)}</aside>
+      <aside class="info">${this.hint(b)}</aside>${b.relics?.length ? `<div class="battle-relics" aria-label="이번 모험의 유물">${b.relics.map(id=>`<button title="${c.relics[id].name}: ${c.relics[id].text}" aria-label="${c.relics[id].name}: ${c.relics[id].text}">${relicArt(id)}<span>${c.relics[id].name}: ${c.relics[id].text}</span></button>`).join('')}</div>` : ''}
       <div class="foe pose-${mv.pose} ${b.foe.dizzy ? 'dizzy' : ''} ${this.striker !== null ? 'aim' : ''}" data-foe="foe">${b.practiceDamage ? '<div class="practice-dummy"><i></i><b></b><span></span></div>' : monsterArt(m.kind, mv.pose)}</div>
       <div class="foebar"><b>${m.name}</b><div class="bar"><i style="width:${(b.foe.hp / b.foe.maxHp) * 100}%"></i><span>${b.practiceDamage ? `피해 ${b.practiceDamage.reduce((a,n) => a+n,0)}` : `${b.foe.hp} / ${b.foe.maxHp}`}</span></div>
         ${b.embers ? `<span class="embers" title="쌓인 불씨">${emberIcon}${b.embers}</span>` : ''}</div>
