@@ -23,7 +23,7 @@
 | `data/cards.json` | 룰 수치, 낱말 풀이, 카드, 추천 덱 | Claude |
 | `data/monsters.json` | 챕터 규칙, 괴물, 졸개 | Claude |
 | `data/forest-field.json` | 걸어 다니는 숲의 글자 지도와 자리 | Claude |
-| `src/art/` | 동료(`animals.ts`), 전설·괴물·물건(`big.ts`), 숲(`scenery.ts`), 그림체(`paint.ts`), 화면이 꺼내 쓰는 곳(`gallery.ts`) | Claude |
+| `src/art/` | 새로 그린 동료(`friends.ts`), 나머지 동료와 주문(`animals.ts`), 전설·괴물·물건(`big.ts`), 숲(`scenery.ts`), 그림체(`paint.ts`), 화면이 꺼내 쓰는 곳(`gallery.ts`) | Claude |
 | `src/logic/` | 규칙. 화면을 모른다. `battle.ts` 싸움, `adventure.ts` 모험과 덱, `field.ts` 맵 걷기, `bot.ts` 봇 | Codex |
 | `src/ui/` | 화면, 입력, 연출 | Codex |
 | `tests/`, `scripts/` | 테스트, 시뮬레이션 | Codex |
@@ -36,7 +36,7 @@
 - **능력치만 다른 카드를 만들지 않는다.** 새 카드는 자리, 순서, 참기, 되돌리기 가운데 하나의 판단을 바꿔야 한다. 다른 카드게임의 이름, 그림, 카드 문구를 베끼지 않는다.
 - **맵에서 길이 끊기지 않게 한다.** 괴물과 막힌 길은 폭 3칸 길목을 막는다. 지도를 고치면 테스트로 보스까지 닿는지 확인한다. 흔적의 글은 느낌만 주고 기술의 뜻을 적지 않는다.
 - 수치와 문구는 `data/`에만 둔다. 수치를 바꾸면 카드 글과 도감 글도 함께 바꾼다(테스트가 확인한다).
-- 카드나 괴물 수치를 바꾸면 `npm run simulate -- 200`을 바꾸기 전과 후로 돌려 PR에 적는다. `fire`, `wind`, `root`를 뒤에 붙이면 나눠서 동시에 돌릴 수 있다.
+- 카드나 괴물 수치를 바꾸면 `npm run simulate -- 200`을 바꾸기 전과 후로 돌려 PR에 적는다. `fire`, `wind`, `root`를 뒤에 붙이면 나눠서 동시에 돌릴 수 있다. 그 뒤에 1~3을 더 붙이면 대표 전설의 유대 단계를 연 채로 돈다.
 - 무작위는 모두 `src/logic/rng.ts`의 시드 난수로 만든다.
 - 저장 모양을 바꾸면 `SAVE_VERSION`을 올린다. 얻은 카드를 잃지 않게 옛 저장을 옮기는 쪽을 먼저 생각한다.
 - 커밋 메시지는 `[카테고리] 카드게임: 변경 내용`.

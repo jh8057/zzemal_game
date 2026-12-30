@@ -5,18 +5,21 @@ export type LegendId = 'ember' | 'shade' | 'stump';
 export type CardEffect =
   | { do: 'ember' | 'emberDouble' | 'emberHit' | 'burst' | 'draw' | 'heal' | 'ward'; n: number }
   | { do: 'buff' | 'buffAll' | 'buffAdjacent' | 'buffAhead' | 'buffOthers'; atk: number; hp: number }
-  | { do: 'recall' | 'recallAhead' | 'returnSelf' | 'rushFront' | 'toBack' | 'reverse' | 'harvest' };
+  | { do: 'recall' | 'recallAhead' | 'returnSelf' | 'rushFront' | 'toBack' | 'reverse' | 'harvest' | 'againAhead' };
 
 export interface Passive {
   sparkAdjacent?: number; leadAura?: number; moveBuff?: number; spikes?: number;
   hpAttack?: number; coverBehind?: number; solo?: number; allVanguard?: number; growAnyway?: number;
+  frontEmber?: number; burstHalf?: number; recallCheaper?: number; hideTwo?: number; frontWall?: number; calmAgain?: number;
 }
+/** 전설의 유대 한 단계가 카드에 더하는 것 */
+export interface Bond { text: string; play?: CardEffect[]; rest?: CardEffect[]; passive?: Passive }
 
 export interface Card {
   id: string; name: string; clan: Clan; type: 'ally' | 'spell' | 'legend'; tier: 'start' | 'find' | 'legend';
   cost: number; atk?: number; hp?: number; target?: boolean; vanguard?: boolean; grow?: number;
   // play 낼 때, end 내 턴이 끝날 때마다, hit 공격한 뒤, rest 공격하지 않고 턴을 끝냈을 때
-  play?: CardEffect[]; end?: CardEffect[]; hit?: CardEffect[]; rest?: CardEffect[]; passive?: Passive;
+  play?: CardEffect[]; end?: CardEffect[]; hit?: CardEffect[]; rest?: CardEffect[]; passive?: Passive; bonds?: Bond[];
   text: string; entrance?: string; trail?: string;
 }
 
@@ -57,6 +60,7 @@ export interface Content {
   rules: Rules; keywords: Record<string, string>;
   clans: Record<Clan, { name: string; plan: string }>;
   cards: Record<string, Card>; relics: Record<string, Relic>; recipes: { clan: Clan; name: string; deck: Record<string, number> }[];
+  bondSteps: { wins: number; name: string }[];
   chapter: { id: string; name: string; rule: string };
   practice: Monster & { turns: number };
   monsters: Record<string, Monster>; minions: Record<string, Minion>;
@@ -64,9 +68,9 @@ export interface Content {
   field: FieldMap; nodes: Record<string, MapNode>;
 }
 
-const CARD_DO = new Set(['ember', 'emberDouble', 'emberHit', 'burst', 'draw', 'heal', 'ward', 'buff', 'buffAll', 'buffAdjacent', 'buffAhead', 'buffOthers', 'recall', 'recallAhead', 'returnSelf', 'rushFront', 'toBack', 'reverse', 'harvest']);
+const CARD_DO = new Set(['ember', 'emberDouble', 'emberHit', 'burst', 'draw', 'heal', 'ward', 'buff', 'buffAll', 'buffAdjacent', 'buffAhead', 'buffOthers', 'recall', 'recallAhead', 'returnSelf', 'rushFront', 'toBack', 'reverse', 'harvest', 'againAhead']);
 const FOE_DO = new Set(['strike', 'direct', 'sweep', 'snipe', 'mend', 'bind', 'douse', 'dizzy', 'summon', 'ifCrowd', 'ifAttacked']);
-const PASSIVES = new Set(['sparkAdjacent', 'leadAura', 'moveBuff', 'spikes', 'hpAttack', 'coverBehind', 'solo', 'allVanguard', 'growAnyway']);
+const PASSIVES = new Set(['sparkAdjacent', 'leadAura', 'moveBuff', 'spikes', 'hpAttack', 'coverBehind', 'solo', 'allVanguard', 'growAnyway', 'frontEmber', 'burstHalf', 'recallCheaper', 'hideTwo', 'frontWall', 'calmAgain']);
 const RELIC_RULES = new Set(['emberKeep', 'fallEmber', 'backQuick', 'thirdDraw', 'calmWard', 'heir', 'backVanguard', 'lineMax', 'lineAtk']);
 
 function byId<T extends { id: string }>(what: string, list: T[], errors: string[]): Record<string, T> {
@@ -93,8 +97,10 @@ export function parseContent(cardsJson: any, monstersJson: any, fieldJson: any):
     if (!cardsJson.clans[c.clan]) errors.push(`${c.id}: 없는 무리 ${c.clan}`);
     if (c.cost < 1 || c.cost > rules.maxMana) errors.push(`${c.id}: 비용 ${c.cost}은 낼 수 없음`);
     if (c.type !== 'spell' && (c.hp === undefined || c.atk === undefined)) errors.push(`${c.id}: 능력치 없음`);
-    for (const e of [...(c.play ?? []), ...(c.end ?? []), ...(c.hit ?? []), ...(c.rest ?? [])]) if (!CARD_DO.has(e.do)) errors.push(`${c.id}: 모르는 효과 ${e.do}`);
-    for (const p of Object.keys(c.passive ?? {})) if (!PASSIVES.has(p)) errors.push(`${c.id}: 모르는 특성 ${p}`);
+    if (c.type === 'legend' && c.bonds?.length !== cardsJson.bondSteps.length) errors.push(`${c.id}: 유대 단계 수가 맞지 않음`);
+    const bonds = c.bonds ?? [];
+    for (const e of [c, ...bonds].flatMap((x: Partial<Card>) => [...(x.play ?? []), ...(x.end ?? []), ...(x.hit ?? []), ...(x.rest ?? [])])) if (!CARD_DO.has(e.do)) errors.push(`${c.id}: 모르는 효과 ${e.do}`);
+    for (const p of [c, ...bonds].flatMap((x) => Object.keys(x.passive ?? {}))) if (!PASSIVES.has(p)) errors.push(`${c.id}: 모르는 특성 ${p}`);
   }
   for (const r of Object.values(relics)) {
     if (!cardsJson.clans[r.clan]) errors.push(`${r.id}: 없는 무리 ${r.clan}`);
@@ -127,7 +133,7 @@ export function parseContent(cardsJson: any, monstersJson: any, fieldJson: any):
   rows.forEach((r, y) => { if (r.length !== rows[0].length || /[^#.,:~=]/.test(r)) errors.push(`지도 ${y}줄: 길이가 다르거나 모르는 글자`); });
   if (errors.length) throw new Error(`데이터 오류\n${errors.join('\n')}`);
   return {
-    relics,
+    relics, bondSteps: cardsJson.bondSteps,
     rules, keywords: cardsJson.keywords, clans: cardsJson.clans, cards, recipes: cardsJson.recipes,
     practice: monstersJson.practice, chapter: monstersJson.chapter, monsters, minions, events, field: { start: fieldJson.start, rows }, nodes,
   };

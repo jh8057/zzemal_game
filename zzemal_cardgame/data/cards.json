@@ -16,6 +16,11 @@
     "root": { "name": "뿌리", "plan": "공격을 참고 키운 동료 하나로 끝내요." },
     "road": { "name": "길손", "plan": "어느 덱에나 어울리는 길동무예요." }
   },
+  "bondSteps": [
+    { "wins": 3, "name": "낯익은 사이" },
+    { "wins": 8, "name": "등을 맡긴 사이" },
+    { "wins": 15, "name": "한 몸 같은 사이" }
+  ],
   "cards": [
     { "id": "newt", "name": "부싯돌 도마뱀", "clan": "fire", "type": "ally", "tier": "start", "cost": 1, "atk": 1, "hp": 2, "play": [{ "do": "ember", "n": 2 }], "text": "낼 때: 불씨 2개를 쌓아요." },
     { "id": "spark", "name": "불티 던지기", "clan": "fire", "type": "spell", "tier": "start", "cost": 1, "play": [{ "do": "ember", "n": 4 }], "text": "불씨 4개를 쌓아요." },
@@ -54,9 +59,24 @@
     { "id": "boar", "name": "외톨이 멧돌이", "clan": "road", "type": "ally", "tier": "find", "cost": 5, "atk": 4, "hp": 7, "passive": { "solo": 4 }, "text": "대열에 혼자 있으면 공격력 +4." },
     { "id": "map", "name": "낡은 지도", "clan": "road", "type": "spell", "tier": "find", "cost": 2, "play": [{ "do": "draw", "n": 2 }, { "do": "heal", "n": 2 }], "text": "카드 2장을 뽑고 내 체력 2 회복." },
 
-    { "id": "ember", "name": "새끼용 불티", "clan": "fire", "type": "legend", "tier": "legend", "cost": 6, "atk": 4, "hp": 7, "play": [{ "do": "ember", "n": 5 }], "end": [{ "do": "emberHit", "n": 1 }], "text": "낼 때: 불씨 5개를 쌓아요. 내 턴이 끝날 때마다 불씨 하나당 피해 1. 불씨는 그대로 남아요.", "entrance": "숲이 한순간 환해집니다", "trail": "가시덤불을 태워 길을 열어요." },
-    { "id": "shade", "name": "그림자 여우 그늘", "clan": "wind", "type": "legend", "tier": "legend", "cost": 5, "atk": 4, "hp": 6, "vanguard": true, "passive": { "allVanguard": 1 }, "text": "선봉. 그늘이 대열에 있는 동안, 어디에 놓든 모든 동료가 그 턴에 바로 공격할 수 있어요.", "entrance": "그림자가 먼저 도착합니다", "trail": "아무도 모르는 그늘길을 찾아내요." },
-    { "id": "stump", "name": "바위곰 그루", "clan": "root", "type": "legend", "tier": "legend", "cost": 6, "atk": 3, "hp": 6, "grow": 1, "passive": { "growAnyway": 1 }, "play": [{ "do": "buffOthers", "atk": 1, "hp": 2 }], "text": "자람 1. 낼 때: 다른 모든 동료의 공격력 +1, 체력 +2. 그루가 있는 동안에는 공격한 동료도 자라요.", "entrance": "땅이 한 번 크게 울립니다", "trail": "쓰러진 거목을 밀어내요. 야영지에서 체력을 6 더 회복해요." }
+    { "id": "ember", "name": "새끼용 불티", "clan": "fire", "type": "legend", "tier": "legend", "cost": 6, "atk": 4, "hp": 7, "play": [{ "do": "ember", "n": 5 }], "end": [{ "do": "emberHit", "n": 1 }], "text": "낼 때: 불씨 5개를 쌓아요. 내 턴이 끝날 때마다 불씨 하나당 피해 1. 불씨는 그대로 남아요.", "entrance": "숲이 한순간 환해집니다", "trail": "가시덤불을 태워 길을 열어요.",
+      "bonds": [
+        { "text": "공격하지 않고 턴을 끝내면 불씨 2개를 쌓아요.", "rest": [{ "do": "ember", "n": 2 }] },
+        { "text": "맨 앞에서 맞을 때마다 불씨 3개를 쌓아요.", "passive": { "frontEmber": 3 } },
+        { "text": "불티가 대열에 있는 동안에는 터뜨려도 불씨가 절반 남아요.", "passive": { "burstHalf": 1 } }
+      ] },
+    { "id": "shade", "name": "그림자 여우 그늘", "clan": "wind", "type": "legend", "tier": "legend", "cost": 5, "atk": 4, "hp": 6, "vanguard": true, "passive": { "allVanguard": 1 }, "text": "선봉. 그늘이 대열에 있는 동안, 어디에 놓든 모든 동료가 그 턴에 바로 공격할 수 있어요.", "entrance": "그림자가 먼저 도착합니다", "trail": "아무도 모르는 그늘길을 찾아내요.",
+      "bonds": [
+        { "text": "낼 때: 바로 앞 동료가 한 번 더 공격할 수 있어요.", "play": [{ "do": "againAhead" }] },
+        { "text": "그늘이 대열에 있는 동안 되돌린 동료는 비용이 1 더 싸져요.", "passive": { "recallCheaper": 1 } },
+        { "text": "그늘이 대열에 있고 동료가 셋 이상이면, 맨 뒤 둘이 함께 수풀에 숨어요.", "passive": { "hideTwo": 1 } }
+      ] },
+    { "id": "stump", "name": "바위곰 그루", "clan": "root", "type": "legend", "tier": "legend", "cost": 6, "atk": 3, "hp": 6, "grow": 1, "passive": { "growAnyway": 1 }, "play": [{ "do": "buffOthers", "atk": 1, "hp": 2 }], "text": "자람 1. 낼 때: 다른 모든 동료의 공격력 +1, 체력 +2. 그루가 있는 동안에는 공격한 동료도 자라요.", "entrance": "땅이 한 번 크게 울립니다", "trail": "쓰러진 거목을 밀어내요. 야영지에서 체력을 6 더 회복해요.",
+      "bonds": [
+        { "text": "공격하지 않고 턴을 끝내면 양옆 동료의 공격력과 체력 +1.", "rest": [{ "do": "buffAdjacent", "atk": 1, "hp": 1 }] },
+        { "text": "맨 앞에서 맞으면, 막지 못한 피해가 나에게 넘어오지 않아요.", "passive": { "frontWall": 1 } },
+        { "text": "공격할 수 있는 동료가 있는데 아무도 공격하지 않고 턴을 끝내면, 다음 턴에 그루가 두 번 공격할 수 있어요.", "passive": { "calmAgain": 1 } }
+      ] }
   ],
   "relics": [
     { "id": "wick", "name": "꺼지지 않는 심지", "clan": "fire", "rule": { "emberKeep": 4 }, "text": "터뜨려도 불씨가 4개까지 남아요." },
