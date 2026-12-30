@@ -79,6 +79,10 @@ function drawChapterAmbience(g: Phaser.GameObjects.Graphics, w: World, t: number
         g.fillEllipse(x + Math.sin(t+i)*4,y,2.5,1.1);
         break;
       }
+      case 'ember': {
+        g.fillCircle(x, y, 1.3 + pulse * 1.6);
+        break;
+      }
       case 'leaf':
         g.fillEllipse(x + Math.sin(t + i) * 5, y, 7, 3.5);
         break;
