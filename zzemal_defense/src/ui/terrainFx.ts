@@ -63,6 +63,12 @@ function drawChapterAmbience(g: Phaser.GameObjects.Graphics, w: World, t: number
         if (pulse > 0.65) g.lineStyle(1, s.color, alpha).lineBetween(x-3,y,x+3,y).lineBetween(x,y-3,x,y+3);
         break;
       }
+      case 'spray': {
+        const sx = (s.x + s.width / 2) * TILE + Math.sin(i * 2.4) * (s.width * TILE * 0.38);
+        const sy = (s.y + 0.65) * TILE - pulse * 17;
+        g.fillCircle(sx,sy,1.4);
+        break;
+      }
       case 'leaf':
         g.fillEllipse(x + Math.sin(t + i) * 5, y, 7, 3.5);
         break;

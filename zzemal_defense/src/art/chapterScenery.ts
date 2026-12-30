@@ -21,6 +21,7 @@ export const CHAPTER_SCENERY: Partial<Record<number, Scenery>> = {
   3: { name: '얼어붙은 거인상', x: 6, y: 5, width: 4, height: 1, color: 0xe9f9ff, effect: 'snow', count: 22 },
   4: { name: '무너진 갱도 입구', x: 8, y: 6, width: 4, height: 1, color: 0xdc8b40, effect: 'maple', count: 19 },
   5: { name: '부서진 관측소 돔', x: 7, y: 6, width: 4, height: 1, color: 0xe9d8ff, effect: 'star', count: 16 },
+  6: { name: '세 갈래 돌 샘', x: 12, y: 5, width: 4, height: 1, color: 0xd5f3ed, effect: 'spray', count: 18 },
 };
 
 export function sceneryFits(w: World, s: Scenery): boolean {
@@ -148,6 +149,22 @@ function observatory(c: Ctx): void {
   for(const [x,y] of [[33,73],[214,73],[228,77]]) poly(c,'#c9b3e7',x-8,y,x-5,y-17,x+3,y-24,x+10,y-12,x+9,y);
 }
 
+
+function fountain(c: Ctx): void {
+  base(c, '#95ad94');
+  // three stone basins of the sanctuary, visibly joined by water channels
+  for(const [x,y] of [[55,69],[128,58],[201,69]]) {
+    oval(c,x,y+7,35,14,'#889d9a',true);
+    oval(c,x,y,35,14,'#cccbbb',true);
+    oval(c,x,y,27,9,'#72bfc4',true);
+    rect(c,x-5,y-29,10,23,'#a6b9b1');
+    oval(c,x,y-31,12,5,'#d5ddd2',true);
+    line(c,'#c7edf0',3,x-8,y-30,x-14,y-17,x-14,y-4);
+    line(c,'#c7edf0',3,x+8,y-30,x+14,y-17,x+14,y-4);
+  }
+  line(c,'#6faeb8',5,87,73,100,79,156,79,170,73);
+}
+
 /** Keep all paint, including shadow and stroke, inside the reserved footprint. */
 export function drawChapterLandmark(c: Ctx, w: World): void {
   const s = CHAPTER_SCENERY[w.chapter.id];
@@ -162,6 +179,7 @@ export function drawChapterLandmark(c: Ctx, w: World): void {
     case 3: giant(c); break;
     case 4: mine(c); break;
     case 5: observatory(c); break;
+    case 6: fountain(c); break;
   }
   c.restore();
 }
