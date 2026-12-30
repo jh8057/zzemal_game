@@ -2,7 +2,7 @@
 import type { Card, CardEffect, Content, FoeEffect, Monster, Move, RelicRule } from './content.ts';
 import { shuffle } from './rng.ts';
 
-export interface Inst { uid: number; id: string; discount: number }
+export interface Inst { uid: number; id: string; discount: number; trailDiscount?: number }
 export interface Unit extends Inst {
   atk: number; hp: number; maxHp: number;
   attacks: number;   // 이번 턴에 남은 공격 횟수
@@ -39,7 +39,7 @@ export type OnEvent = (e: Event, b: Battle) => void;
 const NONE: OnEvent = () => {};
 
 export const card = (c: Content, id: string): Card => c.cards[id];
-export const costOf = (c: Content, i: Inst): number => Math.max(1, c.cards[i.id].cost - i.discount);
+export const costOf = (c: Content, i: Inst): number => Math.max(1, c.cards[i.id].cost - i.discount - (i.trailDiscount ?? 0));
 export const monsterOf = (c: Content, b: Battle): Monster => b.foe.id === c.practice.id ? c.practice : c.monsters[b.foe.id];
 export function moveKey(c: Content, b: Battle): string {
   const m = monsterOf(c, b);
@@ -76,7 +76,7 @@ function draw(c: Content, b: Battle, n: number, on: OnEvent): void {
   }
 }
 
-export function startBattle(c: Content, foe: string, deck: readonly string[], hp: number, maxHp: number, seed: number, relics: string[] = []): Battle {
+export function startBattle(c: Content, foe: string, deck: readonly string[], hp: number, maxHp: number, seed: number, relics: string[] = [], discounts: Record<string, number> = {}): Battle {
   const m = foe === c.practice.id ? c.practice : c.monsters[foe];
   const b: Battle = {
     rng: seed | 0, nextUid: 1, turn: 0, mana: 0, manaMax: 0, hp, maxHp, ward: 0, deck: [], hand: [], line: [],
@@ -84,9 +84,14 @@ export function startBattle(c: Content, foe: string, deck: readonly string[], hp
     minions: [], embers: 0, attacked: false, seen: [], result: null, killer: null, relics, strikes: 0, mulliganOpen: true,
   };
   if (foe === c.practice.id) b.practiceDamage = [];
-  b.deck = shuffle(b, deck.map((id) => ({ uid: b.nextUid++, id, discount: 0 })));
+  const applied = new Set<string>();
+  b.deck = shuffle(b, deck.map((id) => {
+    const discount = applied.has(id) ? 0 : discounts[id] ?? 0;
+    applied.add(id);
+    return { uid: b.nextUid++, id, discount: 0, ...(discount ? {trailDiscount: discount} : {}) };
+  }));
   // 첫 손패에 비용 2 이하 동료가 한 장은 들어오게 한다(첫 턴부터 막히는 극단을 없앤다)
-  const cheap = (i: Inst) => c.cards[i.id].type === 'ally' && c.cards[i.id].cost <= 2;
+  const cheap = (i: Inst) => c.cards[i.id].type === 'ally' && costOf(c, i) <= 2;
   if (!b.deck.slice(0, c.rules.startHand).some(cheap)) {
     const at = b.deck.findIndex(cheap);
     if (at >= 0) [b.deck[0], b.deck[at]] = [b.deck[at], b.deck[0]];
@@ -107,7 +112,7 @@ export function mulligan(c: Content, b: Battle, uids: readonly number[]): boolea
   const kept = b.hand.filter((i) => !uids.includes(i.uid));
   const drawn = b.deck.splice(0, returned.length);
   while (drawn.length < returned.length) drawn.push(returned.shift()!);
-  const cheap = (i: Inst) => c.cards[i.id].type === 'ally' && c.cards[i.id].cost <= 2;
+  const cheap = (i: Inst) => c.cards[i.id].type === 'ally' && costOf(c, i) <= 2;
   const pool = [...b.deck, ...returned];
   if (![...kept, ...drawn].some(cheap)) {
     const at = pool.findIndex(cheap);
@@ -212,7 +217,7 @@ function bury(c: Content, b: Battle, on: OnEvent): void {
 function recall(c: Content, b: Battle, u: Unit, on: OnEvent): void {
   if (b.hand.length >= c.rules.maxHand) return; // 손이 가득하면 대열에 남는다
   on({ t: 'recall', uid: u.uid }, b);
-  b.hand.push({ uid: u.uid, id: u.id, discount: u.discount + 1 });
+  b.hand.push({ uid: u.uid, id: u.id, discount: u.discount + 1, ...(u.trailDiscount ? {trailDiscount: u.trailDiscount} : {}) });
   setLine(c, b, b.line.filter((x) => x !== u), on);
 }
 

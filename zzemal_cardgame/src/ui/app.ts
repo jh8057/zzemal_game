@@ -55,7 +55,7 @@ export function startApp(): void {
     const keep = new Map([...screen.querySelectorAll<HTMLElement>('[data-keep]')].map((x) => [x.dataset.keep, x.scrollTop]));
     screen.innerHTML = {
       partner: view.partner, deck: () => view.deck(a, tab), reward: () => view.reward(a), legend: () => view.reward(a),
-      camp: () => view.camp(a), defeat: () => view.defeat(a), clear: () => view.clear(a),
+      event: () => view.trailEvent(a), camp: () => view.camp(a), defeat: () => view.defeat(a), clear: () => view.clear(a),
     }[a.phase as Exclude<adv.Phase, 'battle' | 'map'>]();
     screen.querySelectorAll<HTMLElement>('[data-keep]').forEach((x) => { x.scrollTop = keep.get(x.dataset.keep) ?? 0; });
   }
@@ -76,6 +76,8 @@ export function startApp(): void {
     'open-deck': () => adv.openDeck(a),
     take: (id) => { adv.take(c, a, id); toast(`${withObject(c.cards[id].name)} 얻었어요. ‘덱 고치기’에서 넣어 보세요`); },
     skip: () => { adv.take(c, a, null); },
+    'trail-choice': (id) => adv.chooseTrail(c, a, Number(id), screen.querySelector<HTMLSelectElement>(`[data-event-card="${id}"]`)?.value),
+    'trail-leave': () => adv.chooseTrail(c, a, null),
     rest: () => adv.rest(c, a),
     'leave-camp': () => adv.leaveCamp(a),
     restart: () => adv.restart(c, a),

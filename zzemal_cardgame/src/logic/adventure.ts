@@ -5,7 +5,7 @@ import type { Content, MapNode } from './content.ts';
 import { near } from './field.ts';
 import { random, shuffle } from './rng.ts';
 
-export type Phase = 'partner' | 'deck' | 'map' | 'battle' | 'reward' | 'legend' | 'camp' | 'defeat' | 'clear';
+export type Phase = 'partner' | 'deck' | 'map' | 'battle' | 'reward' | 'legend' | 'camp' | 'defeat' | 'clear' | 'event';
 export interface DeckSlot { name: string; cards: string[] }
 export interface Adventure {
   rng: number; phase: Phase;
@@ -17,6 +17,7 @@ export interface Adventure {
   met: string[];                // 만나 본 괴물
   bag: string[];                // 보상 봉지
   offer: string[]; picks: number; // 지금 고를 보상과 남은 횟수
+  eventBag: string[]; trailEvent: string | null; discounts: Record<string, number>;
   hp: number; maxHp: number;
   pos: { x: number; y: number };     // 맵에서 서 있는 곳(칸 단위)
   at: string | null; done: string[]; // 지금 겪는 자리와 끝난 자리
@@ -29,6 +30,7 @@ export function newAdventure(c: Content, seed: number): Adventure {
     rng: seed | 0, phase: 'partner',
     owned: Object.values(c.cards).filter((k) => k.tier === 'start').map((k) => k.id),
     deck: [], deckSlots: [{ name: '덱 1', cards: [] }], activeDeck: 0, lead: null, known: [], met: [], bag: [], offer: [], picks: 0,
+    eventBag: [], trailEvent: null, discounts: {},
     hp: c.rules.heroHp, maxHp: c.rules.heroHp, pos: { x: c.field.start.x + 0.5, y: c.field.start.y + 0.5 }, at: null, done: [],
     battle: null, lastFoe: null, killer: null, walks: 0, clears: 0,
   };
@@ -132,14 +134,38 @@ export function enter(c: Content, a: Adventure, id: string): boolean {
   switch (n.type) {
     case 'fight':
       if (!a.met.includes(n.foe!)) a.met.push(n.foe!);
-      a.battle = startBattle(c, n.foe!, a.deck, a.hp, a.maxHp, Math.floor(random(a) * 2 ** 31));
+      a.battle = startBattle(c, n.foe!, a.deck, a.hp, a.maxHp, Math.floor(random(a) * 2 ** 31), [], a.discounts);
       a.phase = 'battle';
       break;
+    case 'event': {
+      if (!a.eventBag.length) a.eventBag = shuffle(a, Object.keys(c.events));
+      a.trailEvent = a.eventBag.shift()!;
+      if (c.events[a.trailEvent].choices.some((q) => q.reward)) offer(c, a, 1);
+      else { a.offer = []; a.picks = 0; }
+      a.phase = 'event';
+      break;
+    }
     case 'chest': offer(c, a, 1); break;
     case 'legendPath': offer(c, a, 2); break;
     case 'camp': a.phase = 'camp'; break;
     case 'footprint': offerLegend(c, a); break;
   }
+  return true;
+}
+
+export function chooseTrail(c: Content, a: Adventure, index: number | null, cardId?: string): boolean {
+  if (a.phase !== 'event' || !a.trailEvent) return false;
+  const q = index === null ? null : c.events[a.trailEvent].choices[index];
+  if (index !== null && (!q || (q.lead && q.lead !== a.lead) || a.hp <= (q.costHp ?? 0) ||
+    (q.discount && (!cardId || !a.deck.includes(cardId) || c.cards[cardId].cost - (a.discounts[cardId] ?? 0) < 2)) ||
+    (q.reward && !a.offer.length))) return false;
+  if (q) {
+    a.hp = Math.min(a.maxHp, a.hp - (q.costHp ?? 0) + (q.heal ?? 0));
+    if (q.discount && cardId) a.discounts[cardId] = (a.discounts[cardId] ?? 0) + q.discount;
+  }
+  a.trailEvent = null;
+  if (q?.reward && a.offer.length) a.phase = 'reward';
+  else { a.offer = []; a.picks = 0; a.phase = 'map'; }
   return true;
 }
 
@@ -208,6 +234,7 @@ export function settle(c: Content, a: Adventure): void {
 /** 챕터 처음으로. 카드, 덱, 도감은 그대로 남는다 */
 export function restart(c: Content, a: Adventure): void {
   a.hp = a.maxHp = c.rules.heroHp;
+  a.trailEvent = null; a.discounts = {};
   a.at = null; a.done = []; a.pos = { x: c.field.start.x + 0.5, y: c.field.start.y + 0.5 }; a.battle = null; a.killer = null; a.offer = []; a.picks = 0;
   a.phase = 'deck';
 }

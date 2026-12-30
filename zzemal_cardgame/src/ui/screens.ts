@@ -79,3 +79,12 @@ export const resetModal = (): string => `<div class="sheet small"><h1>처음부�
 export { detailHtml };
 
 export const practiceResult = (damage: number[]): string => `<div class="sheet small"><h1>연습 완료</h1><p>5턴 동안 준 피해: ${damage.reduce((a,b) => a+b,0)}</p><ol>${damage.map((d,i) => `<li>${i+1}턴 · 피해 ${d}</li>`).join('')}</ol><p>모험의 체력, 보상, 도감에는 영향이 없어요.</p><div class="foot"><button class="primary" data-act="close">덱 짜기로 돌아가기</button></div></div>`;
+
+export const trailEvent = (a: Adventure): string => {
+  const event = c.events[a.trailEvent!];
+  const cards = [...new Set(a.deck)].filter(id => c.cards[id].cost - (a.discounts[id] ?? 0) > 1);
+  return `<section class="pick trail-event"><div class="back">${forestBack()}</div><h1>${event.name}</h1><p>${event.text} · 현재 체력 ${a.hp} / ${a.maxHp}</p>
+  <div class="event-options">${event.choices.map((q,i) => !q.lead || a.lead === q.lead ? `<article><h2>${q.label}</h2><p>${[q.costHp ? `체력 -${q.costHp}` : '', q.heal ? `체력 +${Math.min(q.heal,a.maxHp-a.hp+(q.costHp ?? 0))}` : '', q.discount ? `고른 카드 한 장 비용 -${q.discount} (이번 모험)` : '', q.reward ? `카드 하나 선택: ${a.offer.map(id=>c.cards[id].name).join(', ') || '후보 없음'}` : ''].filter(Boolean).join(' · ')}</p>
+  ${q.discount ? `<select data-event-card="${i}" aria-label="비용을 낮출 카드">${cards.map(id=>`<option value="${id}">${c.cards[id].name} (${c.cards[id].cost-(a.discounts[id]??0)} → ${c.cards[id].cost-(a.discounts[id]??0)-q.discount!})</option>`).join('')}</select>` : ''}
+  <button data-act="trail-choice" data-id="${i}" ${a.hp <= (q.costHp??0) || (q.discount && !cards.length) || (q.reward && !a.offer.length) ? 'disabled' : ''}>선택</button></article>` : '').join('')}</div><button data-act="trail-leave">지나가기 (변화 없음)</button></section>`;
+};

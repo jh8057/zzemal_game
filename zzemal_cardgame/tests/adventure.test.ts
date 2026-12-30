@@ -45,10 +45,11 @@ describe('덱 짜기', () => {
 describe('걸어 다니는 숲', () => {
   it('괴물이 길목을 막고, 이기면 그 너머로 갈 수 있다', () => {
     const a = ready('ember'); adv.closeDeck(c, a);
-    expect(real(a)).toEqual(['wolf']);
+    expect(real(a)).toEqual(expect.arrayContaining(['wolf','event-1']));
+    expect(real(a).filter(id=>c.nodes[id].type==='fight')).toEqual(['wolf']);
     expect(adv.enter(c, a, 'wolf')).toBe(false); // 아직 멀다
     beat(a, 'wolf');
-    expect(real(a).sort()).toEqual(['hog', 'shade-way', 'shroom']);
+    expect(real(a).sort()).toEqual(['event-1','event-2','hog', 'shade-way', 'shroom']);
     beat(a, 'hog');
     expect(real(a)).toEqual(expect.arrayContaining(['chest', 'thorns', 'spider']));
     expect(real(a)).not.toContain('camp-river'); // 강 건너로 돌아서는 갈 수 없다
@@ -76,7 +77,7 @@ describe('걸어 다니는 숲', () => {
       const a = ready('ember'); adv.closeDeck(c, a);
       beat(a, 'wolf'); beat(a, first); beat(a, 'spider');
       for (const id of ['chest', 'camp-river', 'hog', 'shroom']) expect(real(a)).not.toContain(id);
-      expect(real(a).sort()).toEqual(['camp-mid', 'log', 'owl', 'prints']);
+      expect(real(a).sort()).toEqual(['camp-mid', 'event-5', 'event-6', 'log', 'owl', 'prints']);
       beat(a, 'owl');
       expect(real(a)).toEqual(expect.arrayContaining(['camp-last', 'elder']));
     }
@@ -142,6 +143,7 @@ describe('걸어 다니는 숲', () => {
         else if (a.phase === 'map') { const o = real(a).filter((id) => c.nodes[id].type !== 'gate' || c.nodes[id].legend === a.lead); expect(go(a, o[Math.floor(random(r) * o.length)])).toBe(true); }
         else if (a.phase === 'battle') { botTurn(c, a.battle!, 'random', () => random(r)); a.battle!.hp = Math.max(a.battle!.hp, a.battle!.result ? 0 : 1); adv.settle(c, a); }
         else if (a.phase === 'camp') adv.rest(c, a);
+        else if (a.phase === 'event') adv.chooseTrail(c,a,null);
         else adv.take(c, a, a.offer[0]);
       }
       expect(['clear', 'defeat']).toContain(a.phase);
@@ -202,4 +204,31 @@ it('연습은 5턴 동안 피해를 기록하고 모험 상태와 도감을 바�
   expect(practice.practiceDamage).toEqual(Array(5).fill(c.cards.mouse.atk));
   expect(practice.result).toBe('won'); expect(practice.hp).toBe(a.maxHp); expect(practice.seen).toEqual([]);
   expect(encodeSave(a)).toBe(before);
+});
+
+describe('길가의 일', () => {
+  it('여섯 종류가 겹치지 않고 봉지에서 나오며 세 전설의 전용 선택도 있다', () => {
+    const a=ready(); adv.closeDeck(c,a);
+    const ids = Object.values(c.nodes).filter(n=>n.type==='event');
+    const seen: string[]=[];
+    for (const n of ids) {
+      a.pos={x:n.x+.5,y:n.y+.5}; expect(adv.enter(c,a,n.id)).toBe(true);
+      seen.push(a.trailEvent!); expect(decodeSave(c,encodeSave(a))).toEqual(a);
+      expect(adv.chooseTrail(c,a,null)).toBe(true);
+    }
+    expect(new Set(seen).size).toBe(6);
+    expect(Object.values(c.events).filter(e=>e.choices.some(q=>q.lead)).length).toBeGreaterThanOrEqual(3);
+  });
+  it('체력 비용과 카드 보상은 표시한 결과 그대로이며 할인은 이번 모험의 카드 한 장에만 적용한다', async()=>{
+    const a=ready(); adv.closeDeck(c,a); a.eventBag=['peddler','weaver'];
+    a.pos={x:6.5,y:24.5}; adv.enter(c,a,'event-1');
+    const offered=[...a.offer]; expect(adv.chooseTrail(c,a,1)).toBe(true); expect(a.hp).toBe(a.maxHp-3); expect(a.offer).toEqual(offered);
+    adv.take(c,a,null); a.pos={x:21.5,y:26.5}; adv.enter(c,a,'event-2');
+    const id=a.deck.find(x=>c.cards[x].cost>1)!;
+    expect(adv.chooseTrail(c,a,0,id)).toBe(true); expect(a.discounts[id]).toBe(1);
+    const { startBattle }=await import('../src/logic/battle.ts');
+    const b=startBattle(c,'wolf',a.deck,a.hp,a.maxHp,1,[],a.discounts);
+    expect([...b.deck,...b.hand].filter(i=>i.id===id&&i.trailDiscount===1)).toHaveLength(1);
+    adv.restart(c,a); expect(a.discounts).toEqual({});
+  });
 });

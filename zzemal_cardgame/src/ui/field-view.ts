@@ -179,6 +179,7 @@ export class FieldView {
     const line = (name: string, text: string, go = '') => `<p><b>${name}</b><span>${text}</span></p>${go ? `<button class="primary">${go}</button>` : ''}`;
     switch (n.type) {
       case 'fight': { const m = c.monsters[n.foe!]; return this.a.met.includes(m.id) ? line(m.name, m.boss ? '이 숲의 주인이에요.' : '전에 만난 적이 있어요. 낌새를 떠올려 보세요.', '맞서기') : line('???', m.boss ? '숲 전체가 숨을 죽였어요.' : '무언가 이쪽을 보고 있어요.', '맞서기'); }
+      case 'event': return line('길가의 일', '숲의 작은 만남. 결과를 보고 고를 수 있어요.', '살펴보기');
       case 'chest': return line('보물 상자', '카드 3종 가운데 하나를 골라요.', '열기');
       case 'legendPath': return line(n.name!, '아무도 손대지 않은 상자예요. 카드를 두 번 골라요.', '열기');
       case 'camp': return line('야영지', `체력을 ${campHeal(c, this.a)} 회복해요. 한 번만 쉴 수 있어요.`, '불가에 앉기');
@@ -257,6 +258,7 @@ export class FieldView {
       const m = c.monsters[n.foe!], w = m.boss ? 330 : 176, h = m.boss ? 300 : 160;
       add(`${this.a.met.includes(m.id) ? 'monster' : 'shadow'}:${m.kind}`, w, h, n.y + 1.25, this.a.pos.x > x + 0.5, this.calm ? 0 : Math.sin(this.clock * 1.7 + n.x) * 2 + 2);
     } else if (n.type === 'gate' && !done) { const art = GATE[n.legend!], dark = art === 'shade'; add(`prop:${art}`, dark ? 250 : 200, dark ? 218 : PROP_SIZE[art], n.y + 1.45); }
+    else if (n.type === 'event' && !done) { add('prop:sign', 84, 84, y); list.push({x,y:y+0.01,art:'',w:0,h:0,draw:()=>{this.ctx.save();this.ctx.font='bold 23px sans-serif';this.ctx.fillStyle='#ffda74';this.ctx.textAlign='center';this.ctx.fillText('!',x*T-ox,y*T-oy-72*k);this.ctx.restore();}}); }
     else if (n.type === 'trace') { const art = n.id === 't-start' ? 'sign' : 'relic'; if (n.id !== 't-pond') add(`prop:${art}`, PROP_SIZE[art], PROP_SIZE[art], y); }
     else if (PROP[n.type]) {
       if (n.type === 'footprint') { if (!done) list.push({ x, y: y - 2, art: '', w: 74, h: 74, draw: () => { const im = sprite('prop:prints'), W = 82 * k; this.ctx.drawImage(im, x * T - ox - W / 2, y * T - oy - W, W, W); } }); return; }
