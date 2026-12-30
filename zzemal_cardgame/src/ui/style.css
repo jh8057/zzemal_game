@@ -175,3 +175,7 @@ button.primary { border-image-source: var(--plate-gold); color: #fff3cf; font-si
 .battle-relics button:hover span,.battle-relics button:focus span { display:block; }
 .recap { display:grid; grid-template-columns:1fr; gap:5px; }
 .recap dd { margin:0 0 10px; color:#f6eccb; font-size:18px; }
+.sound-controls { display:grid; gap:18px; padding:16px 0; }
+.sound-controls label { display:flex; gap:8px; align-items:center; }
+.sound-controls input[type=range] { width:210px; accent-color:#e5b963; }
+.sound-controls input[type=checkbox] { accent-color:#e5b963; }

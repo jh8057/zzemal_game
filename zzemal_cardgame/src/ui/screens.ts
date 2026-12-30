@@ -8,7 +8,7 @@ import { cardHtml, detailHtml, rich } from './card-view.ts';
 const escape = (s: string) => s.replace(/[&<>"']/g, (ch) => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[ch]!));
 const FINDS = Object.values(c.cards).filter((k) => k.tier === 'find');
 export const hud = (a: Adventure): string => `<header class="hud"><b>${c.chapter.name}</b><span class="rule" title="${c.chapter.rule}">${c.chapter.rule}</span>
-  ${a.lastRecap ? '<button data-act="recap">지난 싸움</button>' : ''}<button data-act="codex">괴물 도감 ${a.known.length}</button><button data-act="rules">규칙</button><button data-act="fast">빠르게</button></header>`;
+  ${a.lastRecap ? '<button data-act="recap">지난 싸움</button>' : ''}<button data-act="codex">괴물 도감 ${a.known.length}</button><button data-act="rules">규칙</button><button data-act="sound-settings">소리</button><button data-act="fast">빠르게</button></header>`;
 
 export const partner = (): string => `<section class="partner"><div class="back">${forestBack()}</div>
   <h1>전설과 함께 걷는 모험</h1><p>숲 어귀에서 전설 하나가 따라나서려 해요. 누구와 함께 걸을까요?</p>
@@ -23,7 +23,7 @@ export function deck(a: Adventure, tab: string): string {
   const curve = Array.from({ length: 7 }, (_, i) => a.deck.filter((id) => c.cards[id].cost === i + 1).length);
   const left = c.rules.deckSize - a.deck.length;
   const legends = legendsOwned(c, a);
-  return `<section class="deck"><div class="shelf"><header><h1>덱 짜기</h1><nav>${['all', ...Object.keys(c.clans)].map((t) => `<button data-act="tab" data-id="${t}" class="${t} ${t === tab ? 'on' : ''}">${t === 'all' ? '전체' : c.clans[t as 'fire'].name}</button>`).join('')}</nav></header>
+  return `<section class="deck"><div class="shelf"><header><h1>덱 짜기</h1><button data-act="sound-settings">소리</button><nav>${['all', ...Object.keys(c.clans)].map((t) => `<button data-act="tab" data-id="${t}" class="${t} ${t === tab ? 'on' : ''}">${t === 'all' ? '전체' : c.clans[t as 'fire'].name}</button>`).join('')}</nav></header>
     <p class="plan">${tab === 'all' ? '카드를 누르면 덱에 들어가요. 같은 카드는 2장, 전설은 종류마다 1장씩 3장까지예요.' : c.clans[tab as 'fire'].plan}</p>
     <div class="grid" data-keep="shelf">${mine.map((k) => cardHtml(k.id, { cls: whyNotAdd(c, a, k.id) ? 'full' : '', badge: count(k.id) ? `${count(k.id)}장` : '', attrs: `data-act="add" data-id="${k.id}" role="button" tabindex="0"` })).join('')}
     ${rest.map((k) => cardHtml(k.id, { cls: 'locked', badge: k.type === 'legend' ? '발자국·보스' : '숲에서' })).join('')}</div></div>
@@ -97,3 +97,5 @@ export const recapModal = (a: Adventure): string => {
   <dt>한 번에 터뜨린 최대 불씨</dt><dd>${r.maxBurst}개</dd><dt>가장 크게 자란 동료</dt><dd>${r.growth ? `${c.cards[r.growth.id].name} · 자람으로 공격력 +${r.growth.n}, 체력 +${r.growth.n}` : '없음'}</dd>
   ${r.result==='lost'?`<dt>체력을 가장 많이 깎은 기술</dt><dd>${r.received ? `${escape(r.received.id)} · 피해 ${r.received.n}` : '없음'}</dd>`:''}</dl><div class="foot"><button class="primary" data-act="close">계속하기</button></div></div>`;
 };
+
+export const soundModal = (s: import('./store.ts').Settings): string => `<div class="sheet small"><h1>효과음 설정</h1><div class="sound-controls"><label>음량 <b data-volume-value>${Math.round(s.volume*100)}%</b><input data-volume type="range" min="0" max="100" value="${Math.round(s.volume*100)}"></label><label><input data-muted type="checkbox" ${s.muted?'checked':''}> 효과음 끄기</label></div><div class="foot"><button class="primary" data-act="close">닫기</button></div></div>`;

@@ -6,7 +6,7 @@ import { attack, attackOf, canAttack, canPlay, costOf, currentMove, endTurn, isH
 import { cardHtml, detailHtml, emberIcon } from './card-view.ts';
 
 interface Frame { e: Event; b: Battle }
-interface Hooks { known: () => string[]; learn: (seen: string[]) => void; save: () => void; done: () => void; fast: () => boolean; toast: (t: string) => void; hud: () => string }
+interface Hooks { known: () => string[]; learn: (seen: string[]) => void; save: () => void; done: () => void; fast: () => boolean; toast: (t: string) => void; hud: () => string; sound: (e: Event, foeId:string) => void }
 
 const FRONT = 768, STEP = 136;
 const slotX = (i: number) => FRONT - i * STEP;
@@ -269,6 +269,7 @@ export class BattleView {
     return this.root.querySelector(who === 'me' ? '[data-me]' : who === 'foe' ? '.foe' : `.scene [data-uid="${who}"]`);
   }
   private show({ e, b }: Frame): void {
+    this.h.sound(e,b.foe.id);
     if (e.t !== 'legend') this.draw(b);
     const fx = this.root.querySelector<HTMLElement>('.fx')!;
     const add = (html: string, ms: number) => { const d = document.createElement('div'); d.innerHTML = html; const x = d.firstElementChild as HTMLElement; fx.append(x); setTimeout(() => x.remove(), ms); return x; };

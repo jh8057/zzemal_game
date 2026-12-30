@@ -1,3 +1,4 @@
+import { SoundEngine } from './sound.ts';
 import { loadArt } from '../art/gallery.ts';
 import { content as c } from '../data.ts';
 import * as adv from '../logic/adventure.ts';
@@ -15,6 +16,8 @@ export function startApp(): void {
   const stage = document.getElementById('stage')!, screen = document.getElementById('screen')!, modal = document.getElementById('modal')!, note = document.getElementById('toast')!;
   let a = loadAdventure() ?? fresh();
   const settings = loadSettings();
+  const soundEngine = new SoundEngine();
+  const sound = (e: import('../logic/battle.ts').Event, foeId:string) => soundEngine.play(e,foeId,settings.volume,settings.muted);
   let tab: string = 'all';
   let live: BattleView | FieldView | null = null; // 스스로 그리는 화면(싸움, 맵)
   let timer = 0;
@@ -33,8 +36,8 @@ export function startApp(): void {
     stage.classList.toggle('fast', settings.fast);
     if (practice) {
       live = new BattleView(screen, practice, {
-        known: () => [], learn: () => {}, save: () => {}, fast: () => settings.fast, toast,
-        hud: () => `<header class="hud"><b>덱 연습 · 5턴</b><button data-act="quit-practice">연습 나가기</button><button data-act="fast">빠르게</button></header>`,
+        known: () => [], learn: () => {}, save: () => {}, fast: () => settings.fast, toast, sound,
+        hud: () => `<header class="hud"><b>덱 연습 · 5턴</b><button data-act="quit-practice">연습 나가기</button><button data-act="sound-settings">소리</button><button data-act="fast">빠르게</button></header>`,
         done: () => { const damage = [...practice!.practiceDamage!]; practice = null; render(); modal.innerHTML = view.practiceResult(damage); },
       });
       return;
@@ -42,7 +45,7 @@ export function startApp(): void {
     if (a.phase === 'battle') {
       if (a.battle!.result) { adv.settle(c, a); render(); if (a.lastRecap) modal.innerHTML = view.recapModal(a); return; }
       live = new BattleView(screen, a.battle!, {
-        known: () => a.known, learn, save: () => saveAdventure(a), fast: () => settings.fast, toast, hud: () => view.hud(a),
+        known: () => a.known, learn, save: () => saveAdventure(a), fast: () => settings.fast, toast, sound, hud: () => view.hud(a),
         done: () => { adv.settle(c, a); render(); if (a.lastRecap) modal.innerHTML = view.recapModal(a); },
       });
       if (!settings.sawRules) { settings.sawRules = true; saveSettings(settings); modal.innerHTML = view.rulesModal(); }
@@ -97,6 +100,7 @@ export function startApp(): void {
     const act = el.dataset.act!;
     if (act === 'close') modal.innerHTML = '';
     else if (act === 'recap' && a.lastRecap) modal.innerHTML = view.recapModal(a);
+    else if (act === 'sound-settings') modal.innerHTML = view.soundModal(settings);
     else if (act === 'rules') modal.innerHTML = view.rulesModal();
     else if (act === 'codex') modal.innerHTML = view.codexModal(a);
     else if (act === 'reset') modal.innerHTML = view.resetModal();
@@ -112,6 +116,15 @@ export function startApp(): void {
       const btn = screen.querySelector<HTMLButtonElement>('[data-act=switch-deck].on');
       if (btn) btn.title = el.value;
     }
+  });
+  stage.addEventListener('pointerdown', () => soundEngine.unlock(), {capture:true});
+  stage.addEventListener('keydown', () => soundEngine.unlock(), {capture:true});
+  modal.addEventListener('input', (e) => {
+    const el=e.target as HTMLInputElement;
+    if (el.matches('[data-volume]')) { settings.volume=Number(el.value)/100; modal.querySelector<HTMLElement>('[data-volume-value]')!.textContent=el.value+'%'; }
+    else if (el.matches('[data-muted]')) settings.muted=el.checked;
+    else return;
+    saveSettings(settings);
   });
   stage.addEventListener('click', (e) => {
     const el = target(e);
