@@ -1,15 +1,14 @@
 // 맵 지형 위에 늘 깔리는 움직임: 샘 물결·반짝이, 짙은 안개.
 // GameScene에서 떼어 냈다(mapOverlays.ts와 같은 방식). 그리기만 하고 상태는 바꾸지 않는다.
 import type Phaser from 'phaser';
-import { TILE } from '../config';
+import { TILE, MAP_X, TOP } from '../config';
 import type { World } from '../logic/world';
 import { MAP_H, MAP_W } from './theme';
-import { CHAPTER_SCENERY, sceneryParticle } from '../art/chapterScenery';
+import { CHAPTER_SCENERY, sceneryParticle, type Scenery } from '../art/chapterScenery';
 
 /** 맵 좌표계 그래픽(g)에 지형 효과를 그린다. nowMs는 장면 시간(this.time.now) */
 export function drawTerrainFx(g: Phaser.GameObjects.Graphics, w: World, nowMs: number): void {
   drawSpringFx(g, w, nowMs / 1000);
-  drawChapterAmbience(g, w, nowMs / 1000);
   if (w.event === 'fog' && w.phase === 'wave') {
     // 짙은 안개: 맵 전체가 희뿌옇다
     const a = 0.22 + Math.sin(nowMs / 900) * 0.04;
@@ -35,61 +34,81 @@ function drawSpringFx(g: Phaser.GameObjects.Graphics, w: World, now: number): vo
 }
 
 
-// Ambient effects use only chapter/time, a fixed small particle budget, and low opacity.
-function drawChapterAmbience(g: Phaser.GameObjects.Graphics, w: World, t: number): void {
-  const s = CHAPTER_SCENERY[w.chapter.id];
-  if (!s) return;
-  for (let i = 0; i < s.count; i++) {
-    const { x, y, pulse } = sceneryParticle(s, i, t, MAP_W, MAP_H);
-    const alpha = 0.12 + pulse * 0.18;
-    g.fillStyle(s.color, alpha);
-    switch (s.effect) {
-      case 'firefly': {
-        g.fillCircle(x, y, 1.5 + pulse * 1.7);
-        g.fillStyle(s.color, alpha * 0.20).fillCircle(x, y, 5);
-        break;
+// 배경 입자는 작은 캐시 텍스처 한 장을 공유한다. 매 프레임 Graphics 도형을 다시 만들지 않는다.
+// 병사 뒤(0.7)에 놓고 일시정지 또는 메뉴에서는 움직이지 않는다.
+export class ChapterAmbience {
+  private sprites: Phaser.GameObjects.Image[] = [];
+  private t = 0;
+  private lastTick = -1;
+
+  constructor(private scene: Phaser.Scene) {}
+
+  reset(w: World): void {
+    this.sprites.forEach(s => s.destroy());
+    this.sprites = [];
+    this.t = 0;
+    this.lastTick = -1;
+    const s = CHAPTER_SCENERY[w.chapter.id];
+    if (!s) return;
+    const key = `chapter-ambience-${s.effect}`;
+    if (!this.scene.textures.exists(key)) this.scene.textures.addCanvas(key, particleTexture(s));
+    for (let i = 0; i < s.count; i++) {
+      this.sprites.push(this.scene.add.image(0, 0, key).setDepth(0.7));
+    }
+    this.sync(w, 0);
+  }
+
+  sync(w: World, dt: number): void {
+    this.t += dt;
+    const tick = Math.floor(this.t * 20);
+    if (tick === this.lastTick) return;
+    this.lastTick = tick;
+    const s = CHAPTER_SCENERY[w.chapter.id];
+    if (!s) return;
+    for (let i = 0; i < this.sprites.length; i++) {
+      let { x, y, pulse } = sceneryParticle(s, i, this.t, MAP_W, MAP_H);
+      let show = true;
+      if (s.effect === 'leaf' || s.effect === 'maple' || s.effect === 'dust') x += Math.sin(this.t + i) * 4;
+      if (s.effect === 'spray') {
+        x = (s.x + s.width / 2) * TILE + Math.sin(i * 2.4) * (s.width * TILE * 0.38);
+        y = (s.y + 0.65) * TILE - pulse * 17;
       }
-      case 'snow': {
-        g.lineStyle(1.5, s.color, alpha).lineBetween(x - 5, y - 1, x + 5, y + 2);
-        break;
+      if (s.effect === 'wave' || s.effect === 'cloud') {
+        const tile = { x: Math.floor(x / TILE), y: Math.floor(y / TILE) };
+        show = s.effect === 'wave'
+          ? w.map.terrain[tile.y]?.[tile.x] === 'water' && !w.isPath(tile)
+          : w.map.terrain[tile.y]?.[tile.x] === 'void';
       }
-      case 'maple': {
-        g.fillTriangle(x, y - 5, x - 4, y + 3, x + 4, y + 3);
-        g.fillEllipse(x, y + 1, 8, 4);
-        break;
-      }
-      case 'star': {
-        g.fillCircle(x,y,1 + pulse * 1.1);
-        if (pulse > 0.65) g.lineStyle(1, s.color, alpha).lineBetween(x-3,y,x+3,y).lineBetween(x,y-3,x,y+3);
-        break;
-      }
-      case 'spray': {
-        const sx = (s.x + s.width / 2) * TILE + Math.sin(i * 2.4) * (s.width * TILE * 0.38);
-        const sy = (s.y + 0.65) * TILE - pulse * 17;
-        g.fillCircle(sx,sy,1.4);
-        break;
-      }
-      case 'wave': {
-        const wx = Math.floor(x/TILE), wy = Math.floor(y/TILE);
-        if (w.map.terrain[wy]?.[wx] === 'water' && !w.isPath({x:wx,y:wy}))
-          g.lineStyle(1.5,s.color,alpha).lineBetween(x-7,y,x+7,y+Math.sin(t+i)*2);
-        break;
-      }
-      case 'dust': {
-        g.fillEllipse(x + Math.sin(t+i)*4,y,2.5,1.1);
-        break;
-      }
-      case 'ember': {
-        g.fillCircle(x, y, 1.3 + pulse * 1.6);
-        break;
-      }
-      case 'cloud': {
-        if (w.map.terrain[Math.floor(y/TILE)]?.[Math.floor(x/TILE)] === 'void') g.fillEllipse(x,y,20 + pulse*12,5);
-        break;
-      }
-      case 'leaf':
-        g.fillEllipse(x + Math.sin(t + i) * 5, y, 7, 3.5);
-        break;
+      this.sprites[i].setPosition(MAP_X + x, TOP + y).setVisible(show).setAlpha(0.12 + pulse * 0.18);
     }
   }
+}
+
+function particleTexture(s: Scenery): HTMLCanvasElement {
+  const cv = document.createElement('canvas');
+  cv.width = 32; cv.height = 16;
+  const c = cv.getContext('2d')!;
+  c.fillStyle = c.strokeStyle = '#' + s.color.toString(16).padStart(6,'0');
+  const ellipse = (rx: number, ry: number) => {
+    c.beginPath(); c.ellipse(16,8,rx,ry,0,0,Math.PI * 2); c.fill();
+  };
+  const line = (x1: number,y1: number,x2: number,y2: number) => {
+    c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.stroke();
+  };
+  switch (s.effect) {
+    case 'leaf': ellipse(4, 1.8); break;
+    case 'maple': {
+      c.beginPath(); c.moveTo(16,3); c.lineTo(11,9); c.lineTo(14,11); c.lineTo(16,9);
+      c.lineTo(18,11); c.lineTo(21,9); c.closePath(); c.fill(); break;
+    }
+    case 'firefly': ellipse(3,3); c.globalAlpha = 0.2; ellipse(6,6); break;
+    case 'snow': c.lineWidth = 1.5; line(11,6,21,9); break;
+    case 'star': c.lineWidth = 1.4; line(12,8,20,8); line(16,4,16,12); ellipse(1,1); break;
+    case 'spray': ellipse(1.5,1.5); break;
+    case 'wave': c.lineWidth = 1.5; c.beginPath(); c.moveTo(7,9); c.quadraticCurveTo(16,4,25,9); c.stroke(); break;
+    case 'dust': ellipse(2.5,1.2); break;
+    case 'ember': ellipse(2,2); break;
+    case 'cloud': ellipse(15,3.5); break;
+  }
+  return cv;
 }

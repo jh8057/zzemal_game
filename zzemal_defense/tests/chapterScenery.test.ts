@@ -4,6 +4,10 @@ import { World } from '../src/logic/world';
 import { CHAPTER_SCENERY, sceneryFits, sceneryParticle } from '../src/art/chapterScenery';
 
 describe('챕터 배경 장식', () => {
+  it('10챕터 각각 고유 랜드마크와 연출을 가진다', () => {
+    expect(Object.keys(CHAPTER_SCENERY).map(Number)).toEqual(CHAPTERS.map(c => c.id));
+    expect(new Set(Object.values(CHAPTER_SCENERY).map(s => s?.effect)).size).toBe(CHAPTERS.length);
+  });
   for (const [id, scenery] of Object.entries(CHAPTER_SCENERY)) {
     if (!scenery) continue;
     it(`${id}챕터 랜드마크는 길과 배치 칸을 덮지 않는다`, () => {

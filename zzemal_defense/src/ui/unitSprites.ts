@@ -7,6 +7,7 @@ import { ENEMY_MOTION } from '../pixel/sprites';
 import { TOON_PREFIX } from '../art/toon';
 import { renderToonMap } from '../art/toonMap';
 import { ENEMY_FRAMES } from '../art/shadowArmy';
+import { ChapterAmbience } from './terrainFx';
 
 /** 그림을 화면에서 줄이는 배율(한 칸 96px 그림 → 48px) */
 export const PX_SCALE = 0.5;
@@ -42,7 +43,9 @@ export class UnitSprites {
   private enemies = new Map<number, EnemySprite>();
   private preview: Phaser.GameObjects.Image | null = null;
 
-  constructor(private scene: Phaser.Scene) {}
+  private ambience: ChapterAmbience;
+
+  constructor(private scene: Phaser.Scene) { this.ambience = new ChapterAmbience(scene); }
 
   /** 챕터가 바뀔 때 맵 그림과 스프라이트를 새로 준비한다 */
   reset(w: World): void {
@@ -57,6 +60,7 @@ export class UnitSprites {
     if (textures.exists(key)) textures.remove(key);
     textures.addCanvas(key, renderToonMap(w, w.chapter.artTheme ?? 'forest'));
     this.mapImage = add.image(MAP_X, TOP, key).setOrigin(0, 0).setScale(PX_SCALE).setDepth(0.5);
+    this.ambience.reset(w);
     this.preview = add.image(0, 0, towerKey('arrow', 1)).setOrigin(0.5, 1).setScale(PX_SCALE).setAlpha(0.6).setDepth(1.5).setVisible(false);
   }
 
@@ -78,6 +82,7 @@ export class UnitSprites {
   /** 타워·적 그림을 규칙 상태에 맞춘다. speed = 게임 배속(걸음 그림 속도) */
   sync(w: World, speed: number, idleDt: number): void {
     this.idleTime += idleDt;
+    this.ambience.sync(w, idleDt);
     this.syncTowers(w);
     this.syncEnemies(w, speed);
   }

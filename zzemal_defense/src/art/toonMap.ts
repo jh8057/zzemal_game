@@ -115,6 +115,18 @@ export function renderToonMap(w: World, theme = 'forest'): HTMLCanvasElement {
       g.addColorStop(1, (i % 2 ? light : dark) + '00');
       ctx.fillStyle = g;
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      // 흐릿한 큰 음영 안에 윤곽이 제각각인 조용한 색 면을 하나 더 둔다.
+      const p = new Path2D();
+      for (let j = 0; j < 9; j++) {
+        const a = j * Math.PI * 2 / 9;
+        const q = r * (0.28 + rnd(i, j + salt, 8) * 0.24);
+        const px = x + Math.cos(a) * q;
+        const py = y + Math.sin(a) * q * 0.55;
+        if (j === 0) p.moveTo(px, py); else p.lineTo(px, py);
+      }
+      p.closePath();
+      ctx.fillStyle = (i % 2 ? light : dark) + '22';
+      ctx.fill(p);
     }
     ctx.restore();
   };
@@ -160,17 +172,26 @@ export function renderToonMap(w: World, theme = 'forest'): HTMLCanvasElement {
     ctx.restore();
     fillStroke(ctx, region(hill, 30, 3, false), P.hillEdge, 0);
     fillStroke(ctx, region(hill, 28, 0.5, false), P.hillTop, 0);
-    for (let y = 0; y < H; y++)
-      for (let x = 0; x < W; x++)
-        if (hill(x, y)) {
-          ctx.fillStyle = `${P.hillLight}88`;
-          ctx.fill(ell(x * T + 40, y * T + 34, 22, 10));
-        }
+    stains(region(hill, 28, 0, false), P.hillLight, P.hillTop, 115);
   }
 
   // 넓은 중간 띠와 불규칙한 흙 결. 줄마다 같은 타원을 반복하지 않는다.
   fillStroke(ctx, region(path, 32, 10, false), tone(P.roadEdge, 0.18), 0);
   fillStroke(ctx, region(path, 30, 5, false), P.roadEdge, 0);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!path(x,y) || terr(x,y) !== 'grass') continue;
+    for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      if (path(x+dx,y+dy) || terr(x+dx,y+dy) !== 'grass') continue;
+      const px = (x+0.5+dx*0.5)*T;
+      const py = (y+0.5+dy*0.5)*T;
+      for (let k = 0; k < 3; k++) {
+        const v = (rnd(x,y,k+145)-0.5)*T*0.75;
+        const r = 5 + rnd(x,y,k+149)*12;
+        ctx.fillStyle = tone(P.roadEdge,0.15) + '88';
+        ctx.fill(ell(px-dy*v, py+dx*v, dx ? r*0.55 : r, dy ? r*0.55 : r));
+      }
+    }
+  }
   const road = region(path, 28, 0.5, false);
   fillStroke(ctx, road, P.road, 0);
   stains(road, P.roadLight, P.roadDark, 121);
@@ -208,11 +229,7 @@ export function renderToonMap(w: World, theme = 'forest'): HTMLCanvasElement {
         }
         continue;
       }
-      // 특수 길은 지형 종류별 영역으로 이어 보여 주고, 장식은 얇은 표면 결만 남긴다.
-      if (t === 'scorch') {
-        ctx.fillStyle = '#ff9a4e88';
-        for (let k = 0; k < 2; k++) ctx.fill(ell(X + 15 + rnd(x, y, k) * 66, Y + 15 + rnd(x, y, k + 5) * 66, 3, 2));
-      }
+
     }
 
   // 다리, 진지·둥지, 특수 칸은 원래 모양을 그대로 둔다. 늪길과 얼음길은 서로 다른 연속 면.
@@ -221,6 +238,16 @@ export function renderToonMap(w: World, theme = 'forest'): HTMLCanvasElement {
     fillStroke(ctx, mask, color, 0);
     stains(mask, shade, tone(color, -0.2), kind === 'swamp' ? 133 : kind === 'ice' ? 134 : 135);
   }
+
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) if (path(x,y) && terr(x,y) === 'scorch') {
+      ctx.fillStyle = '#ff9a4e88';
+      for (let k = 0; k < 2; k++) ctx.fill(ell(x*T + 15 + rnd(x,y,k)*66, y*T + 15 + rnd(x,y,k+5)*66, 3, 2));
+    }
+
+  // 바위 벽은 한 덩어리로 읽히게 깔고, 위의 돌 크기는 서로 다르게 한다.
+  const rocks = region((x, y) => terr(x, y) === 'rock', 26, 0, false);
+  fillStroke(ctx, rocks, tone(P.rockFace, -0.09), 0);
 
   // 칸 장식(나중에 그린 것이 위: 위쪽 줄부터)
   for (let y = 0; y < H; y++)
@@ -282,7 +309,7 @@ export function renderToonMap(w: World, theme = 'forest'): HTMLCanvasElement {
         ctx.lineWidth = 3;
         ctx.stroke(ell(cx, cy + 8, 26, 10));
       } else if (t === 'rock') {
-        const r = 26 + rnd(x, y, 60) * 10;
+        const r = 24 + rnd(x, y, 60) * 15;
         ctx.fillStyle = 'rgba(40,20,50,0.25)';
         ctx.fill(ell(cx + 4, cy + 26, r, 10));
         const p = new Path2D();
@@ -291,10 +318,10 @@ export function renderToonMap(w: World, theme = 'forest'): HTMLCanvasElement {
         p.bezierCurveTo(cx + r + 6, cy - 6, cx + r, cy + 24, cx + r - 4, cy + 26);
         p.closePath();
         const g = ctx.createLinearGradient(0, cy - r, 0, cy + 26);
-        g.addColorStop(0, P.rockLight);
+        g.addColorStop(0, tone(P.rockFace, 0.32));
         g.addColorStop(1, P.rockFace);
-        fillStroke(ctx, p, g, 4);
-        ctx.fillStyle = 'rgba(255,255,255,0.4)';
+        fillStroke(ctx, p, g, 2.5, tone(P.rockFace, -0.32));
+        ctx.fillStyle = 'rgba(255,255,255,0.2)';
         ctx.fill(ell(cx - 6, cy - r * 0.5, 9, 5, -0.4));
       }
     }
@@ -427,8 +454,8 @@ function drawTree(ctx: Ctx, cx: number, by: number, theme: string, r0: number): 
   }
 }
 
-/** 잉크 고딕 마감(그림 방향 8차): 색을 빼고 낡은 종이빛을 곱하고, 먹 빗금과 얼룩, 가장자리 어둡게.
- *  카툰 맵 그림을 그대로 두고 한 번에 같은 분위기로 바꾼다(10챕터 테마 공통) */
+/** 잉크 고딕 마감: 약한 채도 정리, 넓은 얼룩, 가장자리 음영.
+ *  챕터의 색과 밝기를 유지한다(10챕터 테마 공통) */
 function inkWash(ctx: Ctx, w: number, h: number): void {
   ctx.save();
   // 바닥은 조용하게, 색은 살리고 큰 음영만 둔다. 바닥에 빗금을 긋지 않는다.

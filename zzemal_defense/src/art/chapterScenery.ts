@@ -19,12 +19,12 @@ export const CHAPTER_SCENERY: Partial<Record<number, Scenery>> = {
   1: { name: '숲 예배당 종탑', x: 8, y: 6, width: 3, height: 1, color: 0xc6db70, effect: 'leaf', count: 18 },
   2: { name: '늪 수도원 문', x: 4, y: 6, width: 4, height: 1, color: 0xd6e7a0, effect: 'firefly', count: 17 },
   3: { name: '얼어붙은 거인상', x: 6, y: 5, width: 4, height: 1, color: 0xe9f9ff, effect: 'snow', count: 22 },
-  4: { name: '무너진 갱도 입구', x: 8, y: 6, width: 4, height: 1, color: 0xdc8b40, effect: 'maple', count: 19 },
+  4: { name: '무너진 갱도 입구', x: 5, y: 5, width: 4, height: 2, color: 0xdc8b40, effect: 'maple', count: 19 },
   5: { name: '부서진 관측소 돔', x: 7, y: 6, width: 4, height: 1, color: 0xe9d8ff, effect: 'star', count: 16 },
   6: { name: '세 갈래 돌 샘', x: 12, y: 5, width: 4, height: 1, color: 0xd5f3ed, effect: 'spray', count: 18 },
   7: { name: '불 꺼진 등대', x: 8, y: 6, width: 4, height: 1, color: 0xb0e1da, effect: 'wave', count: 18 },
   8: { name: '무너진 성문', x: 10, y: 6, width: 4, height: 1, color: 0xe6dbbd, effect: 'dust', count: 20 },
-  9: { name: '식은 대장간 화로', x: 5, y: 5, width: 4, height: 1, color: 0xf5a65b, effect: 'ember', count: 20 },
+  9: { name: '식은 대장간 화로', x: 2, y: 5, width: 3, height: 2, color: 0xf5a65b, effect: 'ember', count: 20 },
   10: { name: '멈춘 대종', x: 9, y: 2, width: 2, height: 2, color: 0xfff0c7, effect: 'cloud', count: 14 },
 };
 
