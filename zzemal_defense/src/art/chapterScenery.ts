@@ -18,6 +18,7 @@ export interface Scenery {
 export const CHAPTER_SCENERY: Partial<Record<number, Scenery>> = {
   1: { name: '숲 예배당 종탑', x: 8, y: 6, width: 3, height: 1, color: 0xc6db70, effect: 'leaf', count: 18 },
   2: { name: '늪 수도원 문', x: 4, y: 6, width: 4, height: 1, color: 0xd6e7a0, effect: 'firefly', count: 17 },
+  3: { name: '얼어붙은 거인상', x: 6, y: 5, width: 4, height: 1, color: 0xe9f9ff, effect: 'snow', count: 22 },
 };
 
 export function sceneryFits(w: World, s: Scenery): boolean {
@@ -101,6 +102,21 @@ function abbey(c: Ctx): void {
   line(c,'#b8d2c2',2,13,86,62,86,83,82,150,82,177,86,242,86);
 }
 
+
+function giant(c: Ctx): void {
+  base(c, '#a9c6d4');
+  // An ancient, recumbent stone giant, with fractured crown and ice cloak.
+  poly(c,'#7194ad',28,72,39,48,68,44,100,48,132,33,170,41,199,61,234,67,218,83,45,84);
+  poly(c,'#c6dce9',42,60,52,30,67,16,87,19,103,33,103,60,83,73,62,70);
+  poly(c,'#ddeef3',53,33,62,12,70,23,82,6,88,24,102,15,101,37);
+  line(c,'#456785',3,57,44,69,42,76,46,89,41,98,44);
+  line(c,'#6d879d',3,70,55,84,55,91,52);
+  poly(c,'#d4e8ed',99,66,113,33,153,18,181,32,192,65,164,77,122,76);
+  poly(c,'#a5c3d7',172,62,188,44,217,49,230,68,215,75,183,72);
+  for(const [x,y] of [[45,67],[110,54],[136,76],[202,71]]) poly(c,'#eff9fc',x-9,y,x,y-14,x+7,y,x+2,y+9);
+  line(c,'#91b4c7',2,127,35,142,42,133,54,146,63);
+}
+
 /** Keep all paint, including shadow and stroke, inside the reserved footprint. */
 export function drawChapterLandmark(c: Ctx, w: World): void {
   const s = CHAPTER_SCENERY[w.chapter.id];
@@ -112,6 +128,7 @@ export function drawChapterLandmark(c: Ctx, w: World): void {
   switch (w.chapter.id) {
     case 1: chapel(c); break;
     case 2: abbey(c); break;
+    case 3: giant(c); break;
   }
   c.restore();
 }

@@ -49,6 +49,10 @@ function drawChapterAmbience(g: Phaser.GameObjects.Graphics, w: World, t: number
         g.fillStyle(s.color, alpha * 0.20).fillCircle(x, y, 5);
         break;
       }
+      case 'snow': {
+        g.lineStyle(1.5, s.color, alpha).lineBetween(x - 5, y - 1, x + 5, y + 2);
+        break;
+      }
       case 'leaf':
         g.fillEllipse(x + Math.sin(t + i) * 5, y, 7, 3.5);
         break;
