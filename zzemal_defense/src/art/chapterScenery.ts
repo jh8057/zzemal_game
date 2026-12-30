@@ -17,6 +17,7 @@ export interface Scenery {
 
 export const CHAPTER_SCENERY: Partial<Record<number, Scenery>> = {
   1: { name: '숲 예배당 종탑', x: 8, y: 6, width: 3, height: 1, color: 0xc6db70, effect: 'leaf', count: 18 },
+  2: { name: '늪 수도원 문', x: 4, y: 6, width: 4, height: 1, color: 0xd6e7a0, effect: 'firefly', count: 17 },
 };
 
 export function sceneryFits(w: World, s: Scenery): boolean {
@@ -81,6 +82,25 @@ function chapel(c: Ctx): void {
   line(c, '#d6c7ad', 2, 146, 59, 171, 59);
 }
 
+
+function abbey(c: Ctx): void {
+  base(c, '#829695');
+  for (const x of [47,165]) {
+    rect(c,x,25,43,53,'#a0ad9c');
+    poly(c,'#798c80',x-4,26,x+21,9,x+47,26);
+    arch(c,x+14,37,14,21,'#526a68');
+    line(c,'#c4cbb0',2,x+7,62,x+37,62);
+  }
+  poly(c,'#a8b5a4',89,77,89,42,104,25,128,18,151,25,166,42,166,77);
+  arch(c,108,36,39,42,'#3b6466');
+  rect(c,31,71,192,9,'#5e8984',false);
+  for(const x of [30,80,179,223]) {
+    line(c,'#577d60',3,x,78,x-5,58,x+3,47);
+    oval(c,x+5,58,7,3,'#8fa779');
+  }
+  line(c,'#b8d2c2',2,13,86,62,86,83,82,150,82,177,86,242,86);
+}
+
 /** Keep all paint, including shadow and stroke, inside the reserved footprint. */
 export function drawChapterLandmark(c: Ctx, w: World): void {
   const s = CHAPTER_SCENERY[w.chapter.id];
@@ -91,6 +111,7 @@ export function drawChapterLandmark(c: Ctx, w: World): void {
   c.scale(s.width * TOON_TILE / 256, s.height * TOON_TILE / 96);
   switch (w.chapter.id) {
     case 1: chapel(c); break;
+    case 2: abbey(c); break;
   }
   c.restore();
 }

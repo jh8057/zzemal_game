@@ -44,6 +44,11 @@ function drawChapterAmbience(g: Phaser.GameObjects.Graphics, w: World, t: number
     const alpha = 0.12 + pulse * 0.18;
     g.fillStyle(s.color, alpha);
     switch (s.effect) {
+      case 'firefly': {
+        g.fillCircle(x, y, 1.5 + pulse * 1.7);
+        g.fillStyle(s.color, alpha * 0.20).fillCircle(x, y, 5);
+        break;
+      }
       case 'leaf':
         g.fillEllipse(x + Math.sin(t + i) * 5, y, 7, 3.5);
         break;
