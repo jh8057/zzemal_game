@@ -69,6 +69,12 @@ function drawChapterAmbience(g: Phaser.GameObjects.Graphics, w: World, t: number
         g.fillCircle(sx,sy,1.4);
         break;
       }
+      case 'wave': {
+        const wx = Math.floor(x/TILE), wy = Math.floor(y/TILE);
+        if (w.map.terrain[wy]?.[wx] === 'water' && !w.isPath({x:wx,y:wy}))
+          g.lineStyle(1.5,s.color,alpha).lineBetween(x-7,y,x+7,y+Math.sin(t+i)*2);
+        break;
+      }
       case 'leaf':
         g.fillEllipse(x + Math.sin(t + i) * 5, y, 7, 3.5);
         break;

@@ -22,6 +22,7 @@ export const CHAPTER_SCENERY: Partial<Record<number, Scenery>> = {
   4: { name: '무너진 갱도 입구', x: 8, y: 6, width: 4, height: 1, color: 0xdc8b40, effect: 'maple', count: 19 },
   5: { name: '부서진 관측소 돔', x: 7, y: 6, width: 4, height: 1, color: 0xe9d8ff, effect: 'star', count: 16 },
   6: { name: '세 갈래 돌 샘', x: 12, y: 5, width: 4, height: 1, color: 0xd5f3ed, effect: 'spray', count: 18 },
+  7: { name: '불 꺼진 등대', x: 8, y: 6, width: 4, height: 1, color: 0xb0e1da, effect: 'wave', count: 18 },
 };
 
 export function sceneryFits(w: World, s: Scenery): boolean {
@@ -165,6 +166,22 @@ function fountain(c: Ctx): void {
   line(c,'#6faeb8',5,87,73,100,79,156,79,170,73);
 }
 
+
+function lighthouse(c: Ctx): void {
+  base(c, '#929e8e');
+  poly(c,'#b8a68c',93,77,101,29,126,29,139,77);
+  poly(c,'#7e9f9a',104,53,132,53,135,64,100,64);
+  rect(c,96,17,37,19,'#617478');
+  rect(c,103,20,23,13,'#43565b');
+  poly(c,'#7c6c61',90,17,115,2,140,17);
+  rect(c,89,32,51,5,'#a99671');
+  arch(c,109,65,10,12,'#66564a');
+  poly(c,'#918f80',39,78,48,55,67,51,86,78);
+  poly(c,'#aaa58c',158,76,172,49,190,53,209,76);
+  line(c,'#d1e4c8',2,21,85,55,85,67,81,83,84);
+  line(c,'#d1e4c8',2,155,87,181,84,222,84,236,88);
+}
+
 /** Keep all paint, including shadow and stroke, inside the reserved footprint. */
 export function drawChapterLandmark(c: Ctx, w: World): void {
   const s = CHAPTER_SCENERY[w.chapter.id];
@@ -180,6 +197,7 @@ export function drawChapterLandmark(c: Ctx, w: World): void {
     case 4: mine(c); break;
     case 5: observatory(c); break;
     case 6: fountain(c); break;
+    case 7: lighthouse(c); break;
   }
   c.restore();
 }
