@@ -19,6 +19,7 @@ export interface Battle {
   seen: string[];    // 이 싸움에서 실제로 겪은 기술 "괴물.기술"
   result: null | 'won' | 'lost'; killer: string | null;
   relics?: string[]; // 이번 모험에서 가진 유물
+  mulliganOpen?: boolean; // 첫 행동 전 한 번만
   practiceDamage?: number[]; // 연습 전용 턴별 피해
   strikes?: number;  // 이번 턴에 공격한 횟수
 }
@@ -80,7 +81,7 @@ export function startBattle(c: Content, foe: string, deck: readonly string[], hp
   const b: Battle = {
     rng: seed | 0, nextUid: 1, turn: 0, mana: 0, manaMax: 0, hp, maxHp, ward: 0, deck: [], hand: [], line: [],
     foe: { id: foe, hp: m.hp, maxHp: m.hp, step: 0, phase: 1, dizzy: false },
-    minions: [], embers: 0, attacked: false, seen: [], result: null, killer: null, relics, strikes: 0,
+    minions: [], embers: 0, attacked: false, seen: [], result: null, killer: null, relics, strikes: 0, mulliganOpen: true,
   };
   if (foe === c.practice.id) b.practiceDamage = [];
   b.deck = shuffle(b, deck.map((id) => ({ uid: b.nextUid++, id, discount: 0 })));
@@ -93,6 +94,28 @@ export function startBattle(c: Content, foe: string, deck: readonly string[], hp
   draw(c, b, c.rules.startHand, NONE);
   beginTurn(c, b, NONE);
   return b;
+}
+
+/** 바꿀 손패를 먼저 뽑고, 돌려보낸 카드와 남은 덱을 시드로 섞는다.
+ * 가능한 덱이라면 비용 2 이하 동료는 계속 보장한다. */
+export function mulligan(c: Content, b: Battle, uids: readonly number[]): boolean {
+  if (!b.mulliganOpen || b.turn !== 1 || b.result) return false;
+  if (new Set(uids).size !== uids.length || uids.some((uid) => !b.hand.some((i) => i.uid === uid))) return false;
+  b.mulliganOpen = false;
+  if (!uids.length) return true;
+  const returned = b.hand.filter((i) => uids.includes(i.uid));
+  const kept = b.hand.filter((i) => !uids.includes(i.uid));
+  const drawn = b.deck.splice(0, returned.length);
+  while (drawn.length < returned.length) drawn.push(returned.shift()!);
+  const cheap = (i: Inst) => c.cards[i.id].type === 'ally' && c.cards[i.id].cost <= 2;
+  const pool = [...b.deck, ...returned];
+  if (![...kept, ...drawn].some(cheap)) {
+    const at = pool.findIndex(cheap);
+    if (at >= 0) [drawn[drawn.length - 1], pool[at]] = [pool[at], drawn[drawn.length - 1]];
+  }
+  b.hand = [...kept, ...drawn];
+  b.deck = shuffle(b, pool);
+  return true;
 }
 
 function beginTurn(c: Content, b: Battle, on: OnEvent): void {
@@ -258,6 +281,7 @@ export function play(c: Content, b: Battle, uid: number, at: number, on: OnEvent
   const k = c.cards[i.id];
   const target = k.target ? b.line[at] : undefined;
   if (k.target && !target) return false;
+  b.mulliganOpen = false;
   b.mana -= costOf(c, i);
   b.hand = b.hand.filter((x) => x !== i);
   let self: Unit | undefined;
@@ -286,6 +310,7 @@ export function attack(c: Content, b: Battle, uid: number, target: Target, on: O
   const u = b.line[at];
   const k = c.cards[u.id];
   const n = attackOf(c, b, at);
+  b.mulliganOpen = false;
   u.attacks--;
   u.struck = true;
   b.attacked = true;
@@ -316,6 +341,7 @@ function remember(b: Battle, key: string): void {
 
 export function endTurn(c: Content, b: Battle, on: OnEvent = NONE): boolean {
   if (b.result) return false;
+  b.mulliganOpen = false;
   for (const u of [...b.line]) {
     const k = c.cards[u.id];
     for (const e of [...(k.end ?? []), ...(u.struck ? [] : k.rest ?? [])]) apply(c, b, e, u, undefined, on);

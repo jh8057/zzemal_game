@@ -251,3 +251,28 @@ describe('괴물 기술', () => {
     expect(endTurn(c, b)).toBe(false);
   });
 });
+
+describe('첫 손패 교체', () => {
+  it('같은 시드와 선택으로 같은 결과, 저비용 동료 보장과 모든 카드 보존', async () => {
+    const { startBattle, mulligan } = await import('../src/logic/battle.ts');
+    const deck = ['mouse', ...Array(19).fill('shield')];
+    for (let seed = 1; seed <= 20; seed++) {
+      const a = startBattle(c, 'wolf', deck, 30, 30, seed), b = structuredClone(a);
+      const selected = a.hand.map(i => i.uid);
+      expect(mulligan(c, a, selected)).toBe(true);
+      expect(mulligan(c, b, selected)).toBe(true);
+      expect(a).toEqual(b);
+      expect(a.hand.some(i => i.id === 'mouse')).toBe(true);
+      expect([...a.hand, ...a.deck].map(i => i.uid).sort((a,b) => a-b)).toEqual(Array.from({length:20},(_,i)=>i+1));
+      expect(mulligan(c, a, [])).toBe(false);
+    }
+  });
+  it('유지하거나 이미 행동한 뒤에는 손패를 바꾸지 않는다', async () => {
+    const { mulligan, play } = await import('../src/logic/battle.ts');
+    const b = setup('wolf', [], ['mouse']); const hand = structuredClone(b.hand);
+    expect(mulligan(c, b, [])).toBe(true); expect(b.hand).toEqual(hand);
+    const x = setup('wolf', [], ['mouse']);
+    expect(play(c, x, x.hand[0].uid, 0)).toBe(true);
+    expect(mulligan(c, x, [])).toBe(false);
+  });
+});

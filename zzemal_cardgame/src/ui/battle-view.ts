@@ -1,7 +1,7 @@
 // 싸움 화면. 규칙은 logic/battle.ts가 풀고, 여기서는 사건을 한 장면씩 보여 준다.
 import { bushArt, forestBack, legendArt, minionArt, monsterArt, smallArt } from '../art/gallery.ts';
 import { content as c } from '../data.ts';
-import { attack, attackOf, canAttack, canPlay, costOf, currentMove, endTurn, isHidden, monsterOf, moveKey, play, rageOf, type Battle, type Event, type OnEvent, type Target } from '../logic/battle.ts';
+import { attack, attackOf, canAttack, canPlay, costOf, currentMove, endTurn, isHidden, monsterOf, moveKey, mulligan, play, rageOf, type Battle, type Event, type OnEvent, type Target } from '../logic/battle.ts';
 import { cardHtml, detailHtml, emberIcon } from './card-view.ts';
 
 interface Frame { e: Event; b: Battle }
@@ -15,6 +15,7 @@ export class BattleView {
   private root: HTMLElement; private real: Battle; private h: Hooks;
   private held: { uid: number; x: number; y: number; moved: boolean; down: boolean } | null = null;
   private striker: number | null = null;
+  private replaceCards = new Set<number>();
   private busy = false; private skip = false; private gone = false;
   private wake: (() => void) | null = null;
   private ghost = document.createElement('div');
@@ -69,7 +70,8 @@ export class BattleView {
       }).join('')}</div>
       <div class="acts"><small>${b.turn}턴 · 남은 덱 ${b.deck.length}장</small>${b.practiceDamage ? `<small>턴별 피해: ${Array.from({length:b.turn},(_,i) => b.practiceDamage![i] ?? 0).join(' / ')}</small>` : ''}
         <button data-do="all" ${mine && b.line.some((u) => u.attacks > 0) ? '' : 'disabled'}>모두 공격${total ? ` <b>${total}</b>` : ''}</button>
-        <button data-do="end" class="primary" ${mine ? '' : 'disabled'}>턴 끝내기</button></div>`;
+        <button data-do="end" class="primary" ${mine ? '' : 'disabled'}>턴 끝내기</button></div>
+      ${b.mulliganOpen ? `<div class="mulligan"><section><h1>첫 손패 바꾸기</h1><p>바꿀 카드를 고르세요. 비용 2 이하 동료는 덱에 있다면 한 장 이상 보장돼요.</p><div class="mulligan-cards">${b.hand.map(i => `<button class="${this.replaceCards.has(i.uid) ? 'selected' : ''}" data-mulligan="${i.uid}" aria-pressed="${this.replaceCards.has(i.uid)}">${cardHtml(i.id)}<span>${this.replaceCards.has(i.uid) ? '바꾸기' : '유지'}</span></button>`).join('')}</div><button class="primary" data-mulligan="confirm">${this.replaceCards.size ? `${this.replaceCards.size}장 바꾸고 시작` : '이대로 시작'}</button></section></div>` : ''}`;
     if (!this.h.fast()) scene.querySelectorAll<HTMLElement>('[data-uid]').forEach((el) => {
       const from = old.get(el.dataset.uid!);
       const to = el.getBoundingClientRect();
@@ -107,6 +109,18 @@ export class BattleView {
     const t = e.target as HTMLElement;
     if (this.busy) { this.skip = true; this.wake?.(); return; }
     if (this.real.result) return;
+    if (this.real.mulliganOpen) {
+      const button = t.closest<HTMLElement>('[data-mulligan]');
+      if (!button) return;
+      if (button.dataset.mulligan === 'confirm') {
+        mulligan(c, this.real, [...this.replaceCards]); this.replaceCards.clear(); this.h.save(); this.draw(this.real);
+      } else {
+        const uid = Number(button.dataset.mulligan);
+        if (this.replaceCards.has(uid)) this.replaceCards.delete(uid); else this.replaceCards.add(uid);
+        this.draw(this.real);
+      }
+      return;
+    }
     const act = t.closest<HTMLButtonElement>('[data-do]');
     if (act) { if (!act.disabled) act.dataset.do === 'end' ? this.end() : this.all(); return; }
     const p = this.at(e);
@@ -203,7 +217,7 @@ export class BattleView {
   private key(e: KeyboardEvent): void {
     if (document.querySelector('#modal:not(:empty)')) return;
     if (e.key === 'Escape') { this.drop(); this.striker = null; if (!this.busy) this.draw(this.real); }
-    if (this.busy || this.real.result || e.repeat) return;
+    if (this.real.mulliganOpen || this.busy || this.real.result || e.repeat) return;
     if (e.key === 'e' || e.key === 'E' || e.key === 'ㄷ') this.end();
     if (e.key === 'a' || e.key === 'A' || e.key === 'ㅁ') this.all();
   }
