@@ -75,6 +75,10 @@ function drawChapterAmbience(g: Phaser.GameObjects.Graphics, w: World, t: number
           g.lineStyle(1.5,s.color,alpha).lineBetween(x-7,y,x+7,y+Math.sin(t+i)*2);
         break;
       }
+      case 'dust': {
+        g.fillEllipse(x + Math.sin(t+i)*4,y,2.5,1.1);
+        break;
+      }
       case 'leaf':
         g.fillEllipse(x + Math.sin(t + i) * 5, y, 7, 3.5);
         break;
