@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as adv from '../src/logic/adventure.ts';
 import { botTurn } from '../src/logic/bot.ts';
+import { blocked, reachable, step, travel } from '../src/logic/field.ts';
 import { random } from '../src/logic/rng.ts';
 import { decodeSave, encodeSave } from '../src/logic/save.ts';
 import { c } from './helpers.ts';
@@ -13,6 +14,12 @@ function ready(lead = 'ember', clan = 'fire', seed = 5) {
 }
 /** 지금 싸움을 이긴 것으로 치고 넘어간다 */
 function win(a: adv.Adventure) { a.battle!.result = 'won'; adv.settle(c, a); }
+
+/** 걸어가서 들어간다 */
+const go = (a: adv.Adventure, id: string) => travel(c, a, id) && adv.enter(c, a, id);
+/** 걸어가서 싸우고, 보상은 받지 않는다 */
+const beat = (a: adv.Adventure, id: string) => { expect(go(a, id), id).toBe(true); win(a); adv.take(c, a, null); };
+const real = (a: adv.Adventure) => reachable(c, a).filter((id) => c.nodes[id].type !== 'trace');
 
 describe('덱 짜기', () => {
   it('같은 카드 2장, 같은 전설 1장, 모두 20장까지다', () => {
@@ -35,46 +42,91 @@ describe('덱 짜기', () => {
   });
 });
 
-describe('숲길', () => {
-  it('이어진 곳으로만 가고, 전설의 길은 함께 걷는 전설에게만 열린다', () => {
-    const a = ready('ember');
-    adv.closeDeck(c, a);
-    expect(adv.enter(c, a, 'h1')).toBe(false);
-    adv.enter(c, a, 'a1'); win(a); adv.take(c, a, null);
-    adv.enter(c, a, 'b1'); win(a); adv.take(c, a, null);
-    expect(adv.whyNotEnter(c, a, 'c3')).toMatch('그늘');
-    expect(adv.enter(c, a, 'c1')).toBe(true);
+describe('걸어 다니는 숲', () => {
+  it('괴물이 길목을 막고, 이기면 그 너머로 갈 수 있다', () => {
+    const a = ready('ember'); adv.closeDeck(c, a);
+    expect(real(a)).toEqual(['wolf']);
+    expect(adv.enter(c, a, 'wolf')).toBe(false); // 아직 멀다
+    beat(a, 'wolf');
+    expect(real(a).sort()).toEqual(['hog', 'shade-way', 'shroom']);
+    beat(a, 'hog');
+    expect(real(a)).toEqual(expect.arrayContaining(['chest', 'thorns', 'spider']));
+    expect(real(a)).not.toContain('camp-river'); // 강 건너로 돌아서는 갈 수 없다
+    expect(real(a)).not.toContain('thorns-in');
+    expect(real(a)).not.toContain('owl');
+  });
+  it('막힌 길은 맞는 전설과 걸을 때만 열리고, 안에서 카드를 두 번 고른다', () => {
+    const a = ready('ember'); adv.closeDeck(c, a);
+    beat(a, 'wolf');
+    travel(c, a, 'shade-way');
+    expect(adv.whyNotEnter(c, a, 'shade-way')).toMatch('그늘');
+    beat(a, 'hog');
+    expect(go(a, 'thorns')).toBe(true);
+    expect(a.phase).toBe('map');
+    expect(go(a, 'thorns-in')).toBe(true);
     expect(a.picks).toBe(2);
-    const first = [...a.offer];
-    adv.take(c, a, first[0]);
+    adv.take(c, a, a.offer[0]);
     expect(a.phase).toBe('reward');
     adv.take(c, a, a.offer[0]);
     expect(a.phase).toBe('map');
+    expect(go(a, 'thorns-in')).toBe(false); // 한 번뿐이다
+  });
+  it('강을 건너면 다리가 떠내려가 돌아갈 수 없고, 앞길은 막히지 않는다', () => {
+    for (const first of ['hog', 'shroom']) {
+      const a = ready('ember'); adv.closeDeck(c, a);
+      beat(a, 'wolf'); beat(a, first); beat(a, 'spider');
+      for (const id of ['chest', 'camp-river', 'hog', 'shroom']) expect(real(a)).not.toContain(id);
+      expect(real(a).sort()).toEqual(['camp-mid', 'log', 'owl', 'prints']);
+      beat(a, 'owl');
+      expect(real(a)).toEqual(expect.arrayContaining(['camp-last', 'elder']));
+    }
+  });
+  it('작은 걸음으로 건너도 다리가 무너질 때 물에 끼지 않는다', () => {
+    for (const [y, first] of [[12.5, 'hog'], [13.5, 'hog'], [36.5, 'shroom'], [38.6, 'shroom']] as const) {
+      const a = ready('ember'); adv.closeDeck(c, a);
+      a.done.push('wolf', first); a.pos = { x: 45.5, y };
+      let crossed = 0;
+      for (let i = 0; i < 100; i++) if (step(c, a, blocked(c, a), 0.07, 0) === 'crossed') crossed++;
+      expect([crossed, a.pos.x > 51.9], `${y}`).toEqual([1, true]);
+      expect(real(a)).toContain('spider');
+    }
+  });
+  it('야영지는 돌아섰다가 나중에 쉴 수 있고, 한 번만 쓴다', () => {
+    const a = ready(); adv.closeDeck(c, a);
+    beat(a, 'wolf'); beat(a, 'shroom');
+    a.hp = 5;
+    expect(go(a, 'camp-river')).toBe(true);
+    adv.leaveCamp(a);
+    expect([a.phase, a.hp]).toEqual(['map', 5]);
+    adv.enter(c, a, 'camp-river'); adv.rest(c, a);
+    expect(a.hp).toBe(5 + c.rules.campHeal);
+    expect(adv.enter(c, a, 'camp-river')).toBe(false);
   });
   it('보상은 이미 가진 카드를 내놓지 않고, 봉지가 빌 때까지 겹치지 않는다', () => {
     const a = ready();
     const all = Object.values(c.cards).filter((k) => k.tier === 'find').length;
     const seen: string[] = [];
-    a.at = 'a1';
+    a.at = 'wolf';
     for (let i = 0; i < Math.floor(all / 3); i++) { a.phase = 'battle'; a.battle = { result: 'won', hp: 30, seen: [], foe: { id: 'wolf' } } as any; adv.settle(c, a); seen.push(...a.offer); adv.take(c, a, null); }
     expect(new Set(seen).size).toBe(seen.length);
     expect(seen.some((id) => a.owned.includes(id))).toBe(false);
   });
   it('져도 카드, 덱, 도감은 남고 숲 어귀에서 체력을 채워 다시 시작한다', () => {
     const a = ready();
-    adv.closeDeck(c, a); adv.enter(c, a, 'a1'); win(a); adv.take(c, a, a.offer[0]);
+    adv.closeDeck(c, a); go(a, 'wolf'); win(a); adv.take(c, a, a.offer[0]);
     const owned = [...a.owned];
-    adv.enter(c, a, 'b2');
+    go(a, 'shroom');
     a.battle!.seen = ['shroom.swell']; a.battle!.result = 'lost'; adv.settle(c, a);
     expect(a.phase).toBe('defeat');
     adv.restart(c, a);
-    expect([a.phase, a.hp, a.at]).toEqual(['deck', c.rules.heroHp, null]);
+    expect([a.phase, a.hp, a.at, a.done]).toEqual(['deck', c.rules.heroHp, null, []]);
+    expect(Math.floor(a.pos.x)).toBe(c.field.start.x);
     expect(a.owned).toEqual(owned);
     expect(a.known).toContain('shroom.swell');
   });
   it('보스를 이기면 새 전설을 고르고 챕터가 끝난다', () => {
     const a = ready();
-    a.phase = 'map'; a.at = 'g1'; adv.enter(c, a, 'h1'); win(a);
+    a.phase = 'map'; a.pos = { x: 82.5, y: 21.5 }; go(a, 'elder'); win(a);
     expect(a.phase).toBe('legend');
     expect(a.offer).toEqual(['shade', 'stump']);
     adv.take(c, a, 'shade');
@@ -87,7 +139,7 @@ describe('숲길', () => {
       for (let i = 0; i < 800 && a.phase !== 'clear' && a.phase !== 'defeat'; i++) {
         expect(decodeSave(c, encodeSave(a))).toEqual(a);
         if (a.phase === 'deck') adv.closeDeck(c, a);
-        else if (a.phase === 'map') { const o = adv.nextNodes(c, a).filter((id) => !adv.whyNotEnter(c, a, id)); adv.enter(c, a, o[Math.floor(random(r) * o.length)]); }
+        else if (a.phase === 'map') { const o = real(a).filter((id) => c.nodes[id].type !== 'gate' || c.nodes[id].legend === a.lead); expect(go(a, o[Math.floor(random(r) * o.length)])).toBe(true); }
         else if (a.phase === 'battle') { botTurn(c, a.battle!, 'random', () => random(r)); a.battle!.hp = Math.max(a.battle!.hp, a.battle!.result ? 0 : 1); adv.settle(c, a); }
         else if (a.phase === 'camp') adv.rest(c, a);
         else adv.take(c, a, a.offer[0]);
@@ -98,6 +150,12 @@ describe('숲길', () => {
 });
 
 describe('저장', () => {
+  it('갈림길 지도 때의 저장에서 카드, 덱, 도감을 살린다', () => {
+    const { pos, done, ...rest } = ready();
+    const old = { ...rest, phase: 'map', at: 'b1', path: ['a1', 'b1'], known: ['wolf.claw'], owned: [...rest.owned, 'blaze'] };
+    const a = decodeSave(c, JSON.stringify({ version: 1, adventure: old }))!;
+    expect(a).toMatchObject({ phase: 'deck', deck: old.deck, owned: old.owned, known: ['wolf.claw'], lead: 'ember', done: [] });
+  });
   it('깨졌거나 없는 카드가 든 저장은 버린다', () => {
     const a = ready();
     expect(decodeSave(c, '{')).toBeNull();

@@ -2,7 +2,8 @@
 import { content as c } from '../src/data.ts';
 import { startBattle } from '../src/logic/battle.ts';
 import { botBattle, type BotKind } from '../src/logic/bot.ts';
-import { addCard, choosePartner, closeDeck, enter, newAdventure, nextNodes, removeCard, rest, settle, take, useRecipe, whyNotEnter, type Adventure } from '../src/logic/adventure.ts';
+import { addCard, choosePartner, closeDeck, enter, newAdventure, removeCard, rest, settle, take, useRecipe, type Adventure } from '../src/logic/adventure.ts';
+import { reachable, travel } from '../src/logic/field.ts';
 import { random } from '../src/logic/rng.ts';
 
 const N = Number(process.argv[2] ?? 60);
@@ -44,7 +45,19 @@ function adopt(a: Adventure, id: string, clan: string): void {
   }
 }
 
-console.log(`\n숲 챕터 완주율 (한 번에, 카드 보상 포함, ${N}회)`);
+/** 다음에 갈 자리. 싸우지 않고 얻는 것부터 챙긴다. 샅샅이: 강을 건너기 전에 양쪽 괴물과 다 싸운다 */
+function choose(a: Adventure, s: { rng: number }, thorough: boolean): string {
+  const o = reachable(c, a).map((id) => c.nodes[id]).filter((n) => n.type !== 'trace' && (n.type !== 'gate' || n.legend === a.lead));
+  const west = (list: typeof o) => [...list].sort((p, q) => Number(p.x > 48) - Number(q.x > 48)); // 강 서쪽부터
+  const gift = west(o.filter((n) => n.type !== 'fight' && (n.type !== 'camp' || a.hp <= a.maxHp - 8)))[0];
+  const fights = west(o.filter((n) => n.type === 'fight'));
+  const side = fights.filter((n) => n.x < 48);
+  const foe = side.length && (thorough || side.length > 1 || fights.length === 1) ? side[Math.floor(random(s) * side.length)] : fights.at(-1)!;
+  return gift && (gift.x < 48 || foe.x > 48) ? gift.id : foe.id;
+}
+
+for (const thorough of [false, true]) {
+console.log(`\n숲 챕터 완주율 · ${thorough ? '샅샅이 뒤지기' : '곧장 가기'} (한 번에, 카드 보상 포함, ${N}회)`);
 for (const { clan } of recipes) for (const kind of kinds) {
   let clear = 0;
   const dead: Record<string, number> = {};
@@ -54,8 +67,8 @@ for (const { clan } of recipes) for (const kind of kinds) {
     while (a.phase !== 'clear' && a.phase !== 'defeat') {
       if (a.phase === 'deck') closeDeck(c, a);
       else if (a.phase === 'map') {
-        const o = nextNodes(c, a).filter((id) => !whyNotEnter(c, a, id));
-        enter(c, a, o.find((id) => c.nodes[id].type === 'legendPath') ?? o[Math.floor(random(s) * o.length)]);
+        const id = choose(a, s, thorough);
+        travel(c, a, id); enter(c, a, id);
       } else if (a.phase === 'battle') { botBattle(c, a.battle!, kind, () => random(s)); if (!a.battle!.result) { a.battle!.result = 'lost'; } settle(c, a); }
       else if (a.phase === 'camp') rest(c, a);
       else { const id = a.offer.find((x) => c.cards[x].clan === clan) ?? a.offer[0]; take(c, a, id); adopt(a, id, clan); }
@@ -63,4 +76,5 @@ for (const { clan } of recipes) for (const kind of kinds) {
     if (a.phase === 'clear') clear++; else dead[a.lastFoe!] = (dead[a.lastFoe!] ?? 0) + 1;
   }
   console.log(`${c.clans[clan].name} · ${label[kind]}: ${pct(clear, N)}  쓰러진 곳 ${JSON.stringify(Object.fromEntries(Object.entries(dead).map(([k, v]) => [c.monsters[k].name, v])))}`);
+}
 }

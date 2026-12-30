@@ -32,10 +32,13 @@ export interface Monster {
   pattern: string[]; below?: number; pattern2?: string[]; moves: Record<string, Move>;
 }
 export interface Minion { id: string; name: string; atk: number; hp: number }
+export type NodeType = 'fight' | 'chest' | 'camp' | 'footprint' | 'legendPath' | 'gate' | 'bridge' | 'trace';
+/** 맵 위의 자리. x, y는 글자 지도의 칸 번호다 */
 export interface MapNode {
-  id: string; col: number; row: number; type: 'fight' | 'chest' | 'camp' | 'footprint' | 'legendPath';
-  foe?: string; legend?: string; name?: string; next: string[];
+  id: string; x: number; y: number; type: NodeType;
+  foe?: string; legend?: string; name?: string; text?: string; opened?: string;
 }
+export interface FieldMap { start: { x: number; y: number }; rows: string[] }
 export interface Rules {
   deckSize: number; maxCopies: number; maxLegends: number; startHand: number; maxHand: number; lineSize: number;
   maxMana: number; heroHp: number; winHeal: number; campHeal: number; bearCampBonus: number; rageTurn: number;
@@ -46,7 +49,7 @@ export interface Content {
   cards: Record<string, Card>; recipes: { clan: Clan; name: string; deck: Record<string, number> }[];
   chapter: { id: string; name: string; rule: string };
   monsters: Record<string, Monster>; minions: Record<string, Minion>;
-  start: string[]; nodes: Record<string, MapNode>;
+  field: FieldMap; nodes: Record<string, MapNode>;
 }
 
 const CARD_DO = new Set(['ember', 'emberDouble', 'emberHit', 'burst', 'draw', 'heal', 'ward', 'buff', 'buffAll', 'buffAdjacent', 'buffOthers', 'recall', 'recallAhead', 'returnSelf', 'rushFront', 'toBack', 'reverse', 'harvest']);
@@ -62,13 +65,14 @@ function byId<T extends { id: string }>(what: string, list: T[], errors: string[
   return out;
 }
 
-export function parseContent(cardsJson: any, monstersJson: any): Content {
+export function parseContent(cardsJson: any, monstersJson: any, fieldJson: any): Content {
   const errors: string[] = [];
   const cards = byId<Card>('카드', cardsJson.cards, errors);
   const monsters = byId<Monster>('괴물', monstersJson.monsters, errors);
   const minions = byId<Minion>('졸개', monstersJson.minions, errors);
-  const nodes = byId<MapNode>('지도', monstersJson.map.nodes, errors);
+  const nodes = byId<MapNode>('지도', fieldJson.nodes, errors);
   const rules: Rules = cardsJson.rules;
+  const rows: string[] = fieldJson.rows;
 
   for (const c of Object.values(cards)) {
     if (!cardsJson.clans[c.clan]) errors.push(`${c.id}: 없는 무리 ${c.clan}`);
@@ -97,12 +101,14 @@ export function parseContent(cardsJson: any, monstersJson: any): Content {
   }
   for (const n of Object.values(nodes)) {
     if (n.type === 'fight' && !monsters[n.foe ?? '']) errors.push(`${n.id}: 없는 괴물 ${n.foe}`);
-    if (n.type === 'legendPath' && cards[n.legend ?? '']?.type !== 'legend') errors.push(`${n.id}: 없는 전설 ${n.legend}`);
-    for (const t of n.next) if (!nodes[t]) errors.push(`${n.id}: 없는 길 ${t}`);
+    if ((n.type === 'legendPath' || n.type === 'gate') && cards[n.legend ?? '']?.type !== 'legend') errors.push(`${n.id}: 없는 전설 ${n.legend}`);
+    if (n.type === 'trace' && !n.text) errors.push(`${n.id}: 살펴볼 글이 없음`);
+    if (!'.,:='.includes(rows[n.y]?.[n.x] ?? '#')) errors.push(`${n.id}: 걸을 수 없는 칸 (${n.x}, ${n.y})`);
   }
+  rows.forEach((r, y) => { if (r.length !== rows[0].length || /[^#.,:~=]/.test(r)) errors.push(`지도 ${y}줄: 길이가 다르거나 모르는 글자`); });
   if (errors.length) throw new Error(`데이터 오류\n${errors.join('\n')}`);
   return {
     rules, keywords: cardsJson.keywords, clans: cardsJson.clans, cards, recipes: cardsJson.recipes,
-    chapter: monstersJson.chapter, monsters, minions, start: monstersJson.map.start, nodes,
+    chapter: monstersJson.chapter, monsters, minions, field: { start: fieldJson.start, rows }, nodes,
   };
 }

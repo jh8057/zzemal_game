@@ -65,25 +65,5 @@
   "minions": [
     { "id": "spiderling", "name": "새끼 거미", "atk": 2, "hp": 2 },
     { "id": "sapling", "name": "어린 나무", "atk": 3, "hp": 5 }
-  ],
-  "map": {
-    "start": ["a1"],
-    "nodes": [
-      { "id": "a1", "col": 0, "row": 1, "type": "fight", "foe": "wolf", "next": ["b1", "b2"] },
-      { "id": "b1", "col": 1, "row": 0, "type": "fight", "foe": "hog", "next": ["c1", "c2", "c3"] },
-      { "id": "b2", "col": 1, "row": 2, "type": "fight", "foe": "shroom", "next": ["c3", "c4", "c5"] },
-      { "id": "c1", "col": 2, "row": -0.5, "type": "legendPath", "legend": "ember", "name": "가시덤불", "next": ["d1"] },
-      { "id": "c2", "col": 2, "row": 0.25, "type": "chest", "next": ["d1"] },
-      { "id": "c3", "col": 2, "row": 1, "type": "legendPath", "legend": "shade", "name": "그늘길", "next": ["d1", "d2"] },
-      { "id": "c4", "col": 2, "row": 1.75, "type": "camp", "next": ["d2"] },
-      { "id": "c5", "col": 2, "row": 2.5, "type": "legendPath", "legend": "stump", "name": "쓰러진 거목", "next": ["d2"] },
-      { "id": "d1", "col": 3, "row": 0.4, "type": "fight", "foe": "spider", "next": ["e1", "e2"] },
-      { "id": "d2", "col": 3, "row": 1.6, "type": "fight", "foe": "spider", "next": ["e1", "e2"] },
-      { "id": "e1", "col": 4, "row": 0.4, "type": "footprint", "next": ["f1"] },
-      { "id": "e2", "col": 4, "row": 1.6, "type": "camp", "next": ["f1"] },
-      { "id": "f1", "col": 5, "row": 1, "type": "fight", "foe": "owl", "next": ["g1"] },
-      { "id": "g1", "col": 6, "row": 1, "type": "camp", "next": ["h1"] },
-      { "id": "h1", "col": 7, "row": 1, "type": "fight", "foe": "elder", "next": [] }
-    ]
-  }
+  ]
 }

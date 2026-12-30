@@ -29,12 +29,15 @@ function beast(l: Look): string {
     short: `<ellipse cx="${hx + r * 0.6}" cy="${hy + 7}" rx="7.5" ry="5.5" fill="${belly}"/><circle cx="${hx + r * 0.6 + 4}" cy="${hy + 4}" r="2.3" fill="${INK}"/>`,
     pig: `<rect x="${hx + r * 0.55}" y="${hy - 2}" width="13" height="14" rx="5" fill="${belly}"/><path d="M${hx + r * 0.55 + 5} ${hy + 3}v4M${hx + r * 0.55 + 9} ${hy + 3}v4" stroke="${INK}" stroke-width="2"/>`,
   }[l.nose ?? 'dog'];
-  const leg = (x: number, c: string) => `<rect x="${x}" y="${cy + h * 0.35}" width="10" height="${92 - cy - h * 0.35}" rx="5" fill="${c}"/>`;
-  const dark = `color-mix(in srgb, ${l.fur} 72%, #1b1420)`;
-  return `<g>${tail}${leg(54 - w * 0.8, dark)}${leg(45 + w * 0.45, dark)}${l.under ?? ''}
-    <ellipse cx="50" cy="${cy}" rx="${w}" ry="${h}" fill="${l.fur}"/><ellipse cx="54" cy="${cy + h * 0.45}" rx="${w * 0.72}" ry="${h * 0.48}" fill="${belly}"/>
-    ${leg(60 - w * 0.8, l.fur)}${leg(50 + w * 0.5, l.fur)}${ear}<circle cx="${hx}" cy="${hy}" r="${r}" fill="${l.fur}"/>${l.face ?? ''}${nose}
-    <circle cx="${hx + 4}" cy="${hy - 3}" r="3.1" fill="${INK}"/><circle cx="${hx + 5}" cy="${hy - 4.2}" r="1.1" fill="#fff"/>${l.over ?? ''}</g>`;
+  const dark = `color-mix(in srgb, ${l.fur} 66%, #1b1028)`;
+  // 어깨에서 발끝으로 가늘어지는 다리와 발
+  const leg = (x: number, c: string, hind = false) => `<path d="M${x - 2} ${cy}H${x + 12}L${x + 9} ${cy + h * 0.9}L${x + (hind ? 6 : 8)} 84L${x + 13} 88V92H${x}L${x + (hind ? 0 : 2)} 82L${x + (hind ? 4 : 1)} ${cy + h * 0.8}Z" fill="${c}"/>`;
+  const L = 50 - w, R = 50 + w, top = cy - h;
+  return `<g>${tail}${leg(54 - w * 0.8, dark, true)}${leg(45 + w * 0.45, dark)}${l.under ?? ''}
+    <path d="M${L} ${cy + 2}C${L - 1} ${top + 4} ${L + w * 0.7} ${top + 3} 50 ${top + 4}C${R - w * 0.4} ${top - 5} ${R + 3} ${top + 4} ${R + 2} ${cy}C${R + 1} ${cy + h * 0.9} ${R - w * 0.5} ${cy + h} 52 ${cy + h * 0.62}C${50 - w * 0.4} ${cy + h * 0.66} ${L + 2} ${cy + h} ${L} ${cy + 2}Z" fill="${l.fur}"/>
+    <path d="M${R + 1} ${cy - h * 0.2}C${R + 1} ${cy + h * 0.9} ${R - w * 0.5} ${cy + h} 52 ${cy + h * 0.62}C${50 + w * 0.3} ${cy + h * 0.5} ${R - w * 0.3} ${cy + h * 0.3} ${R + 1} ${cy - h * 0.2}Z" fill="${belly}"/>
+    ${leg(60 - w * 0.8, l.fur, true)}${leg(50 + w * 0.5, l.fur)}${ear}<path d="M${hx - r} ${hy + 3}C${hx - r} ${hy - r * 0.8} ${hx - 3} ${hy - r * 1.1} ${hx + r * 0.5} ${hy - r * 0.62}L${hx + r * 0.95} ${hy + 1}L${hx + r * 0.9} ${hy + r * 0.62}L${hx} ${hy + r * 0.95}Q${hx - r * 0.8} ${hy + r} ${hx - r} ${hy + 3}Z" fill="${l.fur}"/>${l.face ?? ''}${nose}
+    <path d="M${hx - 2} ${hy - 6}L${hx + 8} ${hy - 2}Q${hx + 3} ${hy + 2} ${hx - 1} ${hy - 1}Z" fill="#ffd766"/><path d="M${hx + 3} ${hy - 4}v4" stroke="${INK}" stroke-width="2"/><path d="M${hx - 4} ${hy - 7.5}L${hx + 9} ${hy - 3}" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>${l.over ?? ''}</g>`;
 }
 
 const bird = (fur: string, belly: string, beak: string, extra = ''): string => `<g>
@@ -43,7 +46,7 @@ const bird = (fur: string, belly: string, beak: string, extra = ''): string => `
   <ellipse cx="54" cy="60" rx="29" ry="22" fill="${fur}"/><ellipse cx="62" cy="67" rx="20" ry="14" fill="${belly}"/>
   <path d="M30 54Q50 40 62 60Q48 80 22 74Z" fill="color-mix(in srgb, ${fur} 80%, #1b1420)"/>
   <circle cx="78" cy="38" r="17" fill="${fur}"/><path d="M91 32L112 41L91 47Z" fill="${beak}"/>
-  <circle cx="82" cy="35" r="3.2" fill="#fff"/><circle cx="83" cy="35" r="2.3" fill="${INK}"/>${extra}</g>`;
+  <path d="M77 32L88 36Q82 40 78 37Z" fill="#ffd766"/><path d="M83 34v4" stroke="${INK}" stroke-width="2"/><path d="M75 30L89 35" stroke="${INK}" stroke-width="2.600" stroke-linecap="round"/>${extra}</g>`;
 
 const flame = (x: number, y: number, s = 1): string => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0C-12 -2 -13 -14 -4 -21C-4 -15 2 -17 1 -28C12 -20 14 -3 0 0Z" fill="#f2762e"/><path d="M0 -1C-6 -3 -5 -9 0 -14C6 -9 6 -2 0 -1Z" fill="#ffd866"/></g>`;
 const leaf = (x: number, y: number, a = 0, c = '#6fa84a'): string => `<path transform="translate(${x} ${y}) rotate(${a})" d="M0 0Q6 -14 18 -13Q16 0 0 0Z" fill="${c}"/>`;
