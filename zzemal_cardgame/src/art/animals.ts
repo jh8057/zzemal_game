@@ -1,7 +1,10 @@
-// 동료 그림. 모두 오른쪽(괴물 쪽)을 본다. viewBox 0 0 120 100, 발바닥은 y=92.
+// 한 가지 몸을 바꿔 쓰는 동료와 주문 그림. 오른쪽(괴물 쪽)을 본다. viewBox 0 0 120 100, 발바닥은 y=92.
+// 동료는 friends.ts에 한 장씩 새로 그리는 중이다(백로그 P07). 거기 있으면 그 그림을 쓴다.
+import { flame, FRIENDS } from './friends.ts';
+
 interface Look {
-  fur: string; belly?: string; ear?: 'round' | 'point' | 'long' | 'horn' | 'none'; tail?: 'thin' | 'bushy' | 'stub' | 'lizard' | 'none';
-  nose?: 'dog' | 'short' | 'pig'; build?: 'small' | 'long' | 'big' | 'round'; under?: string; over?: string; face?: string; bird?: string;
+  fur: string; belly?: string; ear?: 'round' | 'point' | 'long' | 'horn' | 'none'; tail?: 'thin' | 'bushy' | 'stub' | 'none';
+  nose?: 'dog' | 'short' | 'pig'; build?: 'small' | 'long' | 'big' | 'round'; over?: string; face?: string; bird?: string;
 }
 const INK = '#2a2320';
 const FRAME = { small: [24, 19, 19], long: [35, 16, 17], big: [36, 26, 20], round: [29, 25, 19] } as const;
@@ -14,7 +17,6 @@ function beast(l: Look): string {
     thin: `<path d="M${54 - w} ${cy + 4}q-22 4 -18 -22" fill="none" stroke="${l.fur}" stroke-width="5" stroke-linecap="round"/>`,
     bushy: `<path d="M${56 - w} ${cy + 10}C${20 - w / 3} ${cy + 16} ${8} ${cy - 22} ${28 - w / 4} ${cy - 34}C${46 - w / 4} ${cy - 34} ${40 - w / 3} ${cy - 8} ${58 - w} ${cy - 4}Z" fill="${l.fur}"/><path d="M${28 - w / 4} ${cy - 34}q-11 2 -11 14q9 -5 17 0q3 -10 -6 -14Z" fill="${belly}"/>`,
     stub: `<circle cx="${51 - w}" cy="${cy}" r="7" fill="${belly}"/>`,
-    lizard: `<path d="M${60 - w} ${cy - 8}Q${30 - w} ${cy + 26} 6 82Q${34 - w / 2} 96 ${62 - w / 2} ${cy + 14}Z" fill="${l.fur}"/>`,
     none: '',
   }[l.tail ?? 'thin'];
   const ear = {
@@ -33,7 +35,7 @@ function beast(l: Look): string {
   // 어깨에서 발끝으로 가늘어지는 다리와 발
   const leg = (x: number, c: string, hind = false) => `<path d="M${x - 2} ${cy}H${x + 12}L${x + 9} ${cy + h * 0.9}L${x + (hind ? 6 : 8)} 84L${x + 13} 88V92H${x}L${x + (hind ? 0 : 2)} 82L${x + (hind ? 4 : 1)} ${cy + h * 0.8}Z" fill="${c}"/>`;
   const L = 50 - w, R = 50 + w, top = cy - h;
-  return `<g>${tail}${leg(54 - w * 0.8, dark, true)}${leg(45 + w * 0.45, dark)}${l.under ?? ''}
+  return `<g>${tail}${leg(54 - w * 0.8, dark, true)}${leg(45 + w * 0.45, dark)}
     <path d="M${L} ${cy + 2}C${L - 1} ${top + 4} ${L + w * 0.7} ${top + 3} 50 ${top + 4}C${R - w * 0.4} ${top - 5} ${R + 3} ${top + 4} ${R + 2} ${cy}C${R + 1} ${cy + h * 0.9} ${R - w * 0.5} ${cy + h} 52 ${cy + h * 0.62}C${50 - w * 0.4} ${cy + h * 0.66} ${L + 2} ${cy + h} ${L} ${cy + 2}Z" fill="${l.fur}"/>
     <path d="M${R + 1} ${cy - h * 0.2}C${R + 1} ${cy + h * 0.9} ${R - w * 0.5} ${cy + h} 52 ${cy + h * 0.62}C${50 + w * 0.3} ${cy + h * 0.5} ${R - w * 0.3} ${cy + h * 0.3} ${R + 1} ${cy - h * 0.2}Z" fill="${belly}"/>
     ${leg(60 - w * 0.8, l.fur, true)}${leg(50 + w * 0.5, l.fur)}${ear}<path d="M${hx - r} ${hy + 3}C${hx - r} ${hy - r * 0.8} ${hx - 3} ${hy - r * 1.1} ${hx + r * 0.5} ${hy - r * 0.62}L${hx + r * 0.95} ${hy + 1}L${hx + r * 0.9} ${hy + r * 0.62}L${hx} ${hy + r * 0.95}Q${hx - r * 0.8} ${hy + r} ${hx - r} ${hy + 3}Z" fill="${l.fur}"/>${l.face ?? ''}${nose}
@@ -48,15 +50,9 @@ const bird = (fur: string, belly: string, beak: string, extra = ''): string => `
   <circle cx="78" cy="38" r="17" fill="${fur}"/><path d="M91 32L112 41L91 47Z" fill="${beak}"/>
   <path d="M77 32L88 36Q82 40 78 37Z" fill="#ffd766"/><path d="M83 34v4" stroke="${INK}" stroke-width="2"/><path d="M75 30L89 35" stroke="${INK}" stroke-width="2.600" stroke-linecap="round"/>${extra}</g>`;
 
-const flame = (x: number, y: number, s = 1): string => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 0C-12 -2 -13 -14 -4 -21C-4 -15 2 -17 1 -28C12 -20 14 -3 0 0Z" fill="#f2762e"/><path d="M0 -1C-6 -3 -5 -9 0 -14C6 -9 6 -2 0 -1Z" fill="#ffd866"/></g>`;
 const leaf = (x: number, y: number, a = 0, c = '#6fa84a'): string => `<path transform="translate(${x} ${y}) rotate(${a})" d="M0 0Q6 -14 18 -13Q16 0 0 0Z" fill="${c}"/>`;
 
 const LOOKS: Record<string, () => string> = {
-  newt: () => beast({ fur: '#c9583a', belly: '#f6c98a', ear: 'none', tail: 'lizard', nose: 'short', build: 'long', over: `${flame(16, 84, 0.8)}<path d="M34 50l6 -8 6 7 6 -8 6 8" fill="none" stroke="#7d2f24" stroke-width="4" stroke-linejoin="round"/>` }),
-  mole: () => beast({ fur: '#6b5a5e', belly: '#d9b9a8', ear: 'none', tail: 'thin', nose: 'dog', over: `<path d="M84 60v-34" stroke="#7a5432" stroke-width="4" stroke-linecap="round"/><rect x="76" y="58" width="16" height="20" rx="4" fill="#ffd866" stroke="#7a5432" stroke-width="3"/>${flame(84, 75, 0.5)}` }),
-  badger: () => beast({ fur: '#575460', belly: '#e9e4d6', build: 'big', tail: 'stub', face: '<path d="M70 22Q86 20 98 36L90 46Q80 34 66 34Z" fill="#f1ece0"/>', over: `<path d="M30 40q8 -16 26 -12l-2 14q-12 6 -24 -2Z" fill="#8a4a32"/>${flame(43, 34, 0.9)}` }),
-  raccoon: () => beast({ fur: '#7c7680', belly: '#ddd3c4', tail: 'bushy', face: '<path d="M60 40Q76 32 88 44Q76 54 60 48Z" fill="#332d38"/>', over: flame(26, 34, 0.55) }),
-  lynx: () => beast({ fur: '#dc8a3f', belly: '#fbe3b4', ear: 'point', tail: 'none', nose: 'short', build: 'long', under: flame(14, 72, 1.3), over: '<path d="M34 52l6 8M46 48l6 9M58 50l5 7" stroke="#8d4a1f" stroke-width="3.5" stroke-linecap="round"/>' }),
   mouse: () => beast({ fur: '#a89786', belly: '#f0dccb', tail: 'thin', nose: 'dog', over: '<path d="M52 60q12 8 22 -4l3 7q-13 11 -26 4Z" fill="#3f7f93"/><path d="M52 62l-16 -3 6 10Z" fill="#3f7f93"/>' }),
   weasel: () => beast({ fur: '#b0703c', belly: '#fff0d3', tail: 'thin', build: 'long', nose: 'dog', over: '<path d="M88 60L112 24" stroke="#d7dfe2" stroke-width="4.5" stroke-linecap="round"/><path d="M84 54l12 9" stroke="#6b4526" stroke-width="5" stroke-linecap="round"/>' }),
   crow: () => bird('#39374a', '#55536b', '#c6a24a', '<path d="M94 44q8 8 14 0" fill="none" stroke="#efe6cf" stroke-width="3"/><circle cx="101" cy="51" r="5" fill="#e6c55c"/>'),
@@ -91,7 +87,7 @@ const SPELLS: Record<string, string> = {
 };
 
 export function smallArt(id: string): string {
-  return `<svg viewBox="0 0 120 100" aria-hidden="true">${LOOKS[id]?.() ?? SPELLS[id] ?? ''}</svg>`;
+  return `<svg viewBox="0 0 120 100" aria-hidden="true">${FRIENDS[id] ?? LOOKS[id]?.() ?? SPELLS[id] ?? ''}</svg>`;
 }
-export const hasSmallArt = (id: string): boolean => id in LOOKS || id in SPELLS;
+export const hasSmallArt = (id: string): boolean => id in FRIENDS || id in LOOKS || id in SPELLS;
 export const emberIcon = `<svg viewBox="-15 -30 30 32" aria-hidden="true">${flame(0, 0, 1)}</svg>`;
