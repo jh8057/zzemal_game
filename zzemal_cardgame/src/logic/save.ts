@@ -30,11 +30,13 @@ export function decodeSave(c: Content, text: string): Adventure | null {
     const card = known(c.cards), node = known(c.nodes), foe = known(c.monsters);
     const inField = (p: any) => Number.isFinite(p?.x) && Number.isFinite(p?.y) && '.,:='.includes(c.field.rows[Math.floor(p.y)]?.[Math.floor(p.x)] ?? '#');
     const inst = (i: any) => int(i?.uid) && card(i.id) && int(i.discount) && (i.trailDiscount === undefined || (int(i.trailDiscount) && i.trailDiscount > 0 && i.trailDiscount < c.cards[i.id].cost));
+    const countTable = (r:any, check:(id:string)=>boolean) => r && typeof r==='object' && !Array.isArray(r) && Object.entries(r).every(([id,n])=>check(id)&&int(n)&&Number(n)>=0);
+    const stats = (s:any) => s===undefined || (s && countTable(s.damage,card) && countTable(s.received,()=>true) && int(s.maxBurst) && s.maxBurst>=0 && s.growth && typeof s.growth==='object' && Object.values(s.growth).every((g:any)=>g&&card(g.id)&&int(g.n)&&g.n>=0));
     const battle = (b: any) =>
       foe(b?.foe?.id) && [b.rng, b.nextUid, b.turn, b.mana, b.manaMax, b.hp, b.maxHp, b.ward, b.embers, b.foe.hp, b.foe.step].every(int) &&
       [1, 2].includes(b.foe.phase) && list(b.deck, inst) && list(b.hand, inst) &&
       list(b.line, (u) => inst(u) && [u.atk, u.hp, u.maxHp, u.attacks].every(int)) &&
-      list(b.minions, (m) => known(c.minions)(m?.id) && int(m.hp)) && Array.isArray(b.seen) && (b.relics === undefined || list(b.relics, known(c.relics)));
+      list(b.minions, (m) => known(c.minions)(m?.id) && int(m.hp)) && Array.isArray(b.seen) && stats(b.stats) && (b.mulliganOpen===undefined || typeof b.mulliganOpen==='boolean') && (b.relics === undefined || list(b.relics, known(c.relics)));
     const record = (r:any, check:(id:unknown)=>boolean) => r===null || (r && check(r.id) && int(r.n) && r.n>=0);
     const recap = (r:any) => r===null || (r && ['won','lost'].includes(r.result) && int(r.maxBurst) && r.maxBurst>=0 && record(r.damage,card) && record(r.growth,card) && record(r.received,k=>typeof k==='string'));
     const ok = [1, 2, 3, 4, 5, SAVE_VERSION].includes(d.version) && PHASES.includes(a.phase) && recap(a.lastRecap) && [a.rng, a.hp, a.maxHp, a.picks].every(int) &&

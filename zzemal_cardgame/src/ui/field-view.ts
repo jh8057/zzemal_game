@@ -44,7 +44,7 @@ export class FieldView {
   private trail: Pos[] = []; private buddy: Pos; private buddyFlip = false; private cam: Pos;
   private chunks = new Map<string, HTMLCanvasElement>();
   private raf = 0; private last = 0; private clock = 0; private saved = 0; private push = 0;
-  private close: string | null = null; private ended = false;
+  private close: string | null = null; private ended = false; private destroyed = false;
   private ac = new AbortController();
   private calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -72,11 +72,11 @@ export class FieldView {
     this.look();
     this.raf = requestAnimationFrame((t) => { this.last = t; this.frame(t); });
   }
-  destroy(): void { cancelAnimationFrame(this.raf); this.ac.abort(); }
+  destroy(): void { this.destroyed = true; cancelAnimationFrame(this.raf); this.ac.abort(); }
 
   // ── 조작: 방향키, 끌어서 걷기, 눌러서 걸어가기 ──
   private at(e: PointerEvent): Pos { const r = this.root.getBoundingClientRect(), k = r.width / 1280; return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }; }
-  private busy(): boolean { return this.ended || !!document.querySelector('#modal:not(:empty)'); }
+  private busy(): boolean { return this.destroyed || this.ended || !!document.querySelector('#modal:not(:empty)'); }
   private key(e: KeyboardEvent): void {
     if (this.busy()) return;
     if (KEYS[e.code]) { e.preventDefault(); this.keys.add(e.code); this.halt(); }
@@ -121,7 +121,7 @@ export class FieldView {
     if (n.type !== 'fight') return this.h.enter(id);
     this.ended = true;
     this.root.querySelector('.iris')!.classList.add('on');
-    setTimeout(() => this.h.enter(id), this.calm ? 80 : 620);
+    setTimeout(() => { if (!this.destroyed) this.h.enter(id); }, this.calm ? 80 : 620);
   }
 
   // ── 흐름 ──
@@ -129,6 +129,7 @@ export class FieldView {
     const dt = Math.min(0.05, (t - this.last) / 1000);
     this.last = t; this.clock += dt;
     if (!this.busy()) this.walk(dt);
+    if (this.destroyed) return; // 걸으며 만난 자리에서 화면이 바뀌면 옛 캔버스를 더 그리지 않는다
     this.draw();
     this.raf = requestAnimationFrame((q) => this.frame(q));
   }
