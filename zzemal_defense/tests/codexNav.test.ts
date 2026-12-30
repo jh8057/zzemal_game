@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TOWERS } from '../src/config';
-import { CODEX_COLS, codexCount, codexMove, codexTowerOrder } from '../src/ui/codexNav';
+import { codexCols, codexCount, codexMove, codexTowerOrder } from '../src/ui/codexNav';
 import { codexEnemyOrder } from '../src/ui/infoText';
 
 describe('도감 방향키(src/ui/codexNav)', () => {
@@ -25,7 +25,7 @@ describe('도감 방향키(src/ui/codexNav)', () => {
 
   it('위아래는 도감 한 줄(칸 수)만큼 움직이고, 칸이 없으면 그대로', () => {
     for (const kind of ['enemy', 'tower'] as const) {
-      const cols = CODEX_COLS[kind];
+      const cols = codexCols(kind);
       const n = codexCount(kind);
       expect(codexMove(kind, 0, 'ArrowDown')).toBe(Math.min(cols, n - 1) === cols ? cols : 0);
       expect(codexMove(kind, cols, 'ArrowUp')).toBe(0);

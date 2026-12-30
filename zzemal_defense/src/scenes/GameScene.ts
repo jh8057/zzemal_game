@@ -25,7 +25,7 @@ import {
 import type { Point } from '../logic/grid';
 import { Sfx } from '../audio/sfx';
 import { filters, enemyList, type Filter } from '../ui/codexPlan';
-import { codexMove } from '../ui/codexNav';
+import { classMembers, codexMove, codexTowerOrder } from '../ui/codexNav';
 import { acceptKeyDown } from '../ui/keyInput';
 import { placementHints } from '../ui/infoText';
 import { drawBanner, drawBossBars, drawToasts, type Banner, type Toast, type Tone } from '../ui/mapOverlays';
@@ -48,6 +48,7 @@ import { UiKit, type LabelOpt } from '../ui/kit';
 import { drawBottomBar, type CardRect } from '../ui/bottomBar';
 import { drawTowerPopup } from '../ui/towerPopup';
 import { drawDeckPick } from '../ui/deckPick';
+import { filterSoldiers, turnPage, type DeckView } from '../ui/deckList';
 import { drawPartyPanel } from '../ui/partyPanel';
 import { drawTopBar } from '../ui/topBar';
 import { drawEndModal } from '../ui/endModal';
@@ -105,6 +106,8 @@ export class GameScene extends Phaser.Scene {
   private menuOpen = false;
   /** 챕터 시작 덱 고르기 창(고른 병사 id). null이면 닫힘 */
   private deckPick: string[] | null = null;
+  /** 편성 창의 필터와 쪽 */
+  private deckView: DeckView = { filter: 'all', page: 0 };
   // 픽셀 아트 챕터용
   private sprites!: UnitSprites;
   // 챕터 시작 연출(컨셉 방향 18차): 전령이 달려와 외치고 야영지로 들어간다
@@ -114,6 +117,8 @@ export class GameScene extends Phaser.Scene {
   private codex: 'enemy' | 'tower' | null = null;
   private codexSel = { enemy: 0, tower: 0 };
   private codexFilter: Filter = '전체';
+  /** 병사 도감에서 보는 병과 안의 병사 번호 */
+  private codexMember = 0;
 
   private entG!: Phaser.GameObjects.Graphics;
   private shadowG!: Phaser.GameObjects.Graphics;
@@ -275,6 +280,7 @@ export class GameScene extends Phaser.Scene {
     const saved = loadDecks()[ch.id];
     this.deckPick = saved ? World.validDeck(ch, saved) : [...this.world.deck];
     if (!this.deckPick.length) this.deckPick = [...this.world.deck];
+    this.deckView = { filter: 'all', page: 0 };
   }
 
   /** 덱을 확정하고 챕터 시작 연출로 */
@@ -462,10 +468,14 @@ export class GameScene extends Phaser.Scene {
         this.openCodex(this.codex === 'enemy' ? 'tower' : 'enemy');
       } else if (this.codex === 'enemy' && e.code === 'KeyF') {
         this.filterCodex(filters[(filters.indexOf(this.codexFilter) + 1) % filters.length]);
+      } else if (this.codex === 'tower' && (e.code === 'KeyQ' || e.code === 'KeyE')) {
+        const n = classMembers(codexTowerOrder()[this.codexSel.tower]).length;
+        this.codexMember = (this.codexMember + (e.code === 'KeyQ' ? n - 1 : 1)) % n;
       } else if (e.code.startsWith('Arrow') || e.code === 'Home' || e.code === 'End') {
         e.preventDefault();
         const count = this.codex === 'enemy' ? enemyList(w.chapter, this.codexFilter).length : undefined;
         this.codexSel[this.codex] = codexMove(this.codex, this.codexSel[this.codex], e.code, count);
+        this.codexMember = 0;
       }
       return;
     }
@@ -473,6 +483,10 @@ export class GameScene extends Phaser.Scene {
       if (e.code === 'Space' || e.code === 'Enter') {
         e.preventDefault();
         this.confirmDeck();
+      } else if (!this.menuOpen && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
+        e.preventDefault();
+        const count = filterSoldiers(w.chapter, this.deckView.filter).length;
+        this.deckView.page = turnPage(this.deckView.page, e.code === 'ArrowLeft' ? -1 : 1, count);
       }
       return;
     }
@@ -929,6 +943,9 @@ export class GameScene extends Phaser.Scene {
       drawDeckPick(this.ui, this.modalG, {
         world: this.world,
         pick: this.deckPick,
+        view: this.deckView,
+        setView: (view) => (this.deckView = view),
+        pointer: this.pointer,
         soldierKey: (id, kind, lv) => soldierKey(id, kind, lv),
         fitScale: (key, box, max) => this.fitScale(key, box, max),
         toggle: (id) => this.toggleDeckPick(id),
@@ -1011,10 +1028,13 @@ export class GameScene extends Phaser.Scene {
         deck: this.deckPick ?? this.world.deck,
         gold: this.world.gold,
         hp: this.world.campHp,
+        member: this.codexMember,
+        setMember: (i) => (this.codexMember = i),
         filter: this.codexFilter,
         setFilter: (filter) => this.filterCodex(filter),
         setSel: (i) => {
           if (this.codex) this.codexSel[this.codex] = i;
+          this.codexMember = 0;
         },
         open: (tab, index) => this.openCodex(tab, index),
         close: () => (this.codex = null),
@@ -1045,6 +1065,7 @@ export class GameScene extends Phaser.Scene {
   private openCodex(kind: 'enemy' | 'tower', index?: number): void {
     this.codex = kind;
     if (index !== undefined) this.codexSel[kind] = index;
+    this.codexMember = 0;
   }
 
   /** 그림을 box 안에 맞추는 배율 */

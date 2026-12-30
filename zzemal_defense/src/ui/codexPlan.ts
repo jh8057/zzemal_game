@@ -65,7 +65,8 @@ export function unitStatus(ch: Chapter, deck: string[], kind: TowerKind) {
 export function airUnits(ch: Chapter, deck: string[]) {
   const kinds = (Object.keys(TOWERS) as TowerKind[]).filter((k) => hitsFlying(k) && towerOrigin(k).chapter <= ch.id);
   const inDeck = new Set(deck.map((id) => soldierById(id).cls));
-  return kinds.sort((a, b) => Number(inDeck.has(b)) - Number(inDeck.has(a)));
+  // 도감 한 줄에 단추가 다섯 개까지 들어간다
+  return kinds.sort((a, b) => Number(inDeck.has(b)) - Number(inDeck.has(a))).slice(0, 5);
 }
 
 export function budget(kind: TowerKind, gold: number) {
