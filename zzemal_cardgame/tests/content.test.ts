@@ -20,7 +20,7 @@ describe('데이터', () => {
   });
   it('카드 글에 효과 수치가 빠짐없이 적혀 있다', () => {
     for (const k of Object.values(c.cards)) {
-      const nums = [...(k.play ?? []), ...(k.end ?? []), ...(k.hit ?? [])].flatMap((e: any) => [e.n, e.atk, e.hp]).concat(k.grow ?? []).filter((n) => n);
+      const nums = [...(k.play ?? []), ...(k.end ?? []), ...(k.hit ?? []), ...(k.rest ?? [])].flatMap((e: any) => [e.n, e.atk, e.hp]).concat(k.grow ?? []).filter((n) => n);
       for (const n of nums) expect(k.text, `${k.name}: ${n}`).toContain(String(n));
     }
   });
