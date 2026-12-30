@@ -251,3 +251,79 @@ describe('괴물 기술', () => {
     expect(endTurn(c, b)).toBe(false);
   });
 });
+
+describe('첫 손패 교체', () => {
+  it('같은 시드와 선택으로 같은 결과, 저비용 동료 보장과 모든 카드 보존', async () => {
+    const { startBattle, mulligan } = await import('../src/logic/battle.ts');
+    const deck = ['mouse', ...Array(19).fill('shield')];
+    for (let seed = 1; seed <= 20; seed++) {
+      const a = startBattle(c, 'wolf', deck, 30, 30, seed), b = structuredClone(a);
+      const selected = a.hand.map(i => i.uid);
+      expect(mulligan(c, a, selected)).toBe(true);
+      expect(mulligan(c, b, selected)).toBe(true);
+      expect(a).toEqual(b);
+      expect(a.hand.some(i => i.id === 'mouse')).toBe(true);
+      expect([...a.hand, ...a.deck].map(i => i.uid).sort((a,b) => a-b)).toEqual(Array.from({length:20},(_,i)=>i+1));
+      expect(mulligan(c, a, [])).toBe(false);
+    }
+  });
+  it('유지하거나 이미 행동한 뒤에는 손패를 바꾸지 않는다', async () => {
+    const { mulligan, play } = await import('../src/logic/battle.ts');
+    const b = setup('wolf', [], ['mouse']); const hand = structuredClone(b.hand);
+    expect(mulligan(c, b, [])).toBe(true); expect(b.hand).toEqual(hand);
+    const x = setup('wolf', [], ['mouse']);
+    expect(play(c, x, x.hand[0].uid, 0)).toBe(true);
+    expect(mulligan(c, x, [])).toBe(false);
+  });
+});
+
+describe('카드 공개 값 미리보기', () => {
+  it('모든 카드와 가능한 배치에서 실제 규칙 실행 직후와 일치한다', async () => {
+    const { previewPlay, play, publicAfterPlay } = await import('../src/logic/battle.ts');
+    for (const k of Object.values(c.cards)) {
+      const b = setup('wolf', ['mouse','newt','stump'], [k.id]); b.embers = 12; b.hp = 15;
+      for (let at = 0; at < (k.type !== 'spell' ? b.line.length+1 : k.target ? b.line.length : 1); at++) {
+        const before = structuredClone(b), copy = structuredClone(b);
+        const preview = previewPlay(c, b, b.hand[0].uid, at);
+        expect(b, k.id).toEqual(before);
+        expect(play(c, copy, copy.hand[0].uid, at), k.id).toBe(true);
+        expect(preview, k.id).toEqual(publicAfterPlay(c, copy));
+        expect(Object.keys(preview!).sort()).toEqual(['embers','hp','line','mana','ward']);
+      }
+    }
+  });
+});
+
+describe('전투 돌아보기', () => {
+  it('실제 피해만 합산하고 최대 불씨와 자람을 기록한다', async () => {
+    const {recap, attack, play, endTurn}=await import('../src/logic/battle.ts');
+    const b=setup('wolf',['mouse','bison'],['blaze']);
+    b.embers=4;
+    const before=b.foe.hp;
+    attack(c,b,b.line[0].uid,'foe');
+    expect(b.stats!.damage.mouse).toBe(before-b.foe.hp);
+    const afterAttack=b.foe.hp;
+    play(c,b,b.hand[0].uid,0);
+    expect(b.stats!.maxBurst).toBe(4);
+    expect(b.stats!.damage.blaze).toBe(afterAttack-b.foe.hp);
+    if (!b.result) endTurn(c,b);
+    b.result='won';
+    const r=recap(b)!;
+    expect(r.damage!.n).toBe(Math.max(...Object.values(b.stats!.damage)));
+    expect(r.maxBurst).toBe(4);
+  });
+  it('패배 시 마지막 피해의 초과분을 빼고 기술별 실제 피해를 합산한다',async()=>{
+    const {recap,endTurn}=await import('../src/logic/battle.ts');
+    const b=setup('wolf'); b.hp=5;
+    endTurn(c,b); endTurn(c,b);
+    const r=recap(b)!;
+    expect(r.result).toBe('lost'); expect(r.received).toEqual({id:c.monsters.wolf.moves.claw.name,n:5});
+  });
+  it('자람을 실제 규칙이 올린 수치와 비교한다',async()=>{
+    const {recap,endTurn}=await import('../src/logic/battle.ts');
+    const id=Object.values(c.cards).find(k=>k.grow&&k.hp!>2)!.id;
+    const b=setup('wolf',['mouse',id]); const u=b.line[1]; const atk=u.atk;
+    endTurn(c,b); b.result='won';
+    expect(recap(b)!.growth).toEqual({id,n:u.atk-atk});
+  });
+});

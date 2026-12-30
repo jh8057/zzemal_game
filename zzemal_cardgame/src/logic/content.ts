@@ -40,12 +40,14 @@ export interface Monster {
   pattern: string[]; below?: number; pattern2?: string[]; moves: Record<string, Move>;
 }
 export interface Minion { id: string; name: string; atk: number; hp: number }
-export type NodeType = 'fight' | 'chest' | 'camp' | 'footprint' | 'legendPath' | 'gate' | 'bridge' | 'trace';
+export type NodeType = 'fight' | 'chest' | 'camp' | 'footprint' | 'legendPath' | 'gate' | 'bridge' | 'trace' | 'event';
 /** 맵 위의 자리. x, y는 글자 지도의 칸 번호다 */
 export interface MapNode {
   id: string; x: number; y: number; type: NodeType;
   foe?: string; legend?: string; name?: string; text?: string; opened?: string;
 }
+export interface TrailChoice { label: string; lead?: string; costHp?: number; heal?: number; discount?: number; reward?: boolean }
+export interface TrailEvent { id: string; name: string; text: string; choices: TrailChoice[] }
 export interface FieldMap { start: { x: number; y: number }; rows: string[] }
 export interface Rules {
   deckSize: number; maxCopies: number; maxLegends: number; startHand: number; maxHand: number; lineSize: number;
@@ -56,7 +58,9 @@ export interface Content {
   clans: Record<Clan, { name: string; plan: string }>;
   cards: Record<string, Card>; relics: Record<string, Relic>; recipes: { clan: Clan; name: string; deck: Record<string, number> }[];
   chapter: { id: string; name: string; rule: string };
+  practice: Monster & { turns: number };
   monsters: Record<string, Monster>; minions: Record<string, Minion>;
+  events: Record<string, TrailEvent>;
   field: FieldMap; nodes: Record<string, MapNode>;
 }
 
@@ -80,6 +84,7 @@ export function parseContent(cardsJson: any, monstersJson: any, fieldJson: any):
   const relics = byId<Relic>('유물', cardsJson.relics, errors);
   const monsters = byId<Monster>('괴물', monstersJson.monsters, errors);
   const minions = byId<Minion>('졸개', monstersJson.minions, errors);
+  const events = byId<TrailEvent>('길가의 일', fieldJson.events, errors);
   const nodes = byId<MapNode>('지도', fieldJson.nodes, errors);
   const rules: Rules = cardsJson.rules;
   const rows: string[] = fieldJson.rows;
@@ -124,6 +129,6 @@ export function parseContent(cardsJson: any, monstersJson: any, fieldJson: any):
   return {
     relics,
     rules, keywords: cardsJson.keywords, clans: cardsJson.clans, cards, recipes: cardsJson.recipes,
-    chapter: monstersJson.chapter, monsters, minions, field: { start: fieldJson.start, rows }, nodes,
+    practice: monstersJson.practice, chapter: monstersJson.chapter, monsters, minions, events, field: { start: fieldJson.start, rows }, nodes,
   };
 }

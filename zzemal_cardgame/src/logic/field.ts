@@ -17,7 +17,7 @@ export function blocked(c: Content, a: Adventure): Grid {
   const down = bridgesDown(c, a);
   const g = c.field.rows.map((r) => [...r].map((t) => t === '#' || t === '~' || (t === '=' && down)));
   for (const n of Object.values(c.nodes)) {
-    if (n.type === 'bridge' || n.type === 'footprint') continue;
+    if (n.type === 'bridge' || n.type === 'footprint' || n.type === 'event') continue;
     if (wide(n) && a.done.includes(n.id)) continue;
     for (let dy = -wide(n); dy <= wide(n); dy++) for (let dx = -wide(n); dx <= wide(n); dx++) g[n.y + dy][n.x + dx] = true;
   }

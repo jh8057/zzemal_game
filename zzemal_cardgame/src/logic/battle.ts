@@ -2,7 +2,7 @@
 import type { Card, CardEffect, Content, FoeEffect, Monster, Move, RelicRule } from './content.ts';
 import { shuffle } from './rng.ts';
 
-export interface Inst { uid: number; id: string; discount: number }
+export interface Inst { uid: number; id: string; discount: number; trailDiscount?: number }
 export interface Unit extends Inst {
   atk: number; hp: number; maxHp: number;
   attacks: number;   // 이번 턴에 남은 공격 횟수
@@ -10,6 +10,28 @@ export interface Unit extends Inst {
   bound: boolean;    // 다음 내 턴에 공격할 수 없음
 }
 export interface FoeMinion { uid: number; id: string; hp: number; maxHp: number }
+export interface BattleStats {
+  damage: Record<string, number>; received: Record<string, number>;
+  growth: Record<number, { id: string; n: number }>; maxBurst: number;
+}
+export interface BattleRecap {
+  damage: {id:string; n:number} | null; growth: {id:string; n:number} | null;
+  maxBurst: number; received: {id:string; n:number} | null; result: 'won'|'lost';
+}
+export function recap(b: Battle): BattleRecap | null {
+  if (!b.stats || !b.result) return null;
+  const biggest = (xs: {id:string; n:number}[]) => xs.reduce<{id:string; n:number}|null>((best,x)=>!best||x.n>best.n?x:best,null);
+  return {
+    damage: biggest(Object.entries(b.stats.damage).map(([id,n])=>({id,n}))),
+    growth: biggest(Object.values(b.stats.growth)),
+    maxBurst: b.stats.maxBurst,
+    received: b.result==='lost' ? biggest(Object.entries(b.stats.received).map(([id,n])=>({id,n}))) : null,
+    result: b.result,
+  };
+}
+const countDamage = (table: Record<string,number> | undefined, id:string | undefined, n:number) => {
+  if(table && id && n>0) table[id]=(table[id]??0)+n;
+};
 export interface Battle {
   rng: number; nextUid: number; turn: number; mana: number; manaMax: number;
   hp: number; maxHp: number; ward: number;
@@ -19,6 +41,9 @@ export interface Battle {
   seen: string[];    // 이 싸움에서 실제로 겪은 기술 "괴물.기술"
   result: null | 'won' | 'lost'; killer: string | null;
   relics?: string[]; // 이번 모험에서 가진 유물
+  stats?: BattleStats;
+  mulliganOpen?: boolean; // 첫 행동 전 한 번만
+  practiceDamage?: number[]; // 연습 전용 턴별 피해
   strikes?: number;  // 이번 턴에 공격한 횟수
 }
 
@@ -37,8 +62,8 @@ export type OnEvent = (e: Event, b: Battle) => void;
 const NONE: OnEvent = () => {};
 
 export const card = (c: Content, id: string): Card => c.cards[id];
-export const costOf = (c: Content, i: Inst): number => Math.max(1, c.cards[i.id].cost - i.discount);
-export const monsterOf = (c: Content, b: Battle): Monster => c.monsters[b.foe.id];
+export const costOf = (c: Content, i: Inst): number => Math.max(1, c.cards[i.id].cost - i.discount - (i.trailDiscount ?? 0));
+export const monsterOf = (c: Content, b: Battle): Monster => b.foe.id === c.practice.id ? c.practice : c.monsters[b.foe.id];
 export function moveKey(c: Content, b: Battle): string {
   const m = monsterOf(c, b);
   const p = b.foe.phase === 2 && m.pattern2 ? m.pattern2 : m.pattern;
@@ -51,7 +76,7 @@ export const isHidden = (b: Battle, i: number): boolean => b.line.length >= 2 &&
 export const relic = (c: Content, b: Battle, key: keyof RelicRule): number =>
   (b.relics ?? []).reduce((n, id) => n + (c.relics[id].rule[key] ?? 0), 0);
 export const lineLimit = (c: Content, b: Battle): number => relic(c, b, 'lineMax') || c.rules.lineSize;
-export const rageOf = (c: Content, b: Battle): number => Math.max(0, b.turn - c.rules.rageTurn + 1);
+export const rageOf = (c: Content, b: Battle): number => b.practiceDamage ? 0 : Math.max(0, b.turn - c.rules.rageTurn + 1);
 
 /** 자리와 특성을 모두 셈한 지금 공격력 */
 export function attackOf(c: Content, b: Battle, i: number): number {
@@ -74,16 +99,22 @@ function draw(c: Content, b: Battle, n: number, on: OnEvent): void {
   }
 }
 
-export function startBattle(c: Content, foe: string, deck: readonly string[], hp: number, maxHp: number, seed: number, relics: string[] = []): Battle {
-  const m = c.monsters[foe];
+export function startBattle(c: Content, foe: string, deck: readonly string[], hp: number, maxHp: number, seed: number, relics: string[] = [], discounts: Record<string, number> = {}): Battle {
+  const m = foe === c.practice.id ? c.practice : c.monsters[foe];
   const b: Battle = {
     rng: seed | 0, nextUid: 1, turn: 0, mana: 0, manaMax: 0, hp, maxHp, ward: 0, deck: [], hand: [], line: [],
     foe: { id: foe, hp: m.hp, maxHp: m.hp, step: 0, phase: 1, dizzy: false },
-    minions: [], embers: 0, attacked: false, seen: [], result: null, killer: null, relics, strikes: 0,
+    minions: [], embers: 0, attacked: false, seen: [], result: null, killer: null, relics, strikes: 0, mulliganOpen: true, stats: { damage:{},received:{},growth:{},maxBurst:0 },
   };
-  b.deck = shuffle(b, deck.map((id) => ({ uid: b.nextUid++, id, discount: 0 })));
+  if (foe === c.practice.id) b.practiceDamage = [];
+  const applied = new Set<string>();
+  b.deck = shuffle(b, deck.map((id) => {
+    const discount = applied.has(id) ? 0 : discounts[id] ?? 0;
+    applied.add(id);
+    return { uid: b.nextUid++, id, discount: 0, ...(discount ? {trailDiscount: discount} : {}) };
+  }));
   // 첫 손패에 비용 2 이하 동료가 한 장은 들어오게 한다(첫 턴부터 막히는 극단을 없앤다)
-  const cheap = (i: Inst) => c.cards[i.id].type === 'ally' && c.cards[i.id].cost <= 2;
+  const cheap = (i: Inst) => c.cards[i.id].type === 'ally' && costOf(c, i) <= 2;
   if (!b.deck.slice(0, c.rules.startHand).some(cheap)) {
     const at = b.deck.findIndex(cheap);
     if (at >= 0) [b.deck[0], b.deck[at]] = [b.deck[at], b.deck[0]];
@@ -91,6 +122,28 @@ export function startBattle(c: Content, foe: string, deck: readonly string[], hp
   draw(c, b, c.rules.startHand, NONE);
   beginTurn(c, b, NONE);
   return b;
+}
+
+/** 바꿀 손패를 먼저 뽑고, 돌려보낸 카드와 남은 덱을 시드로 섞는다.
+ * 가능한 덱이라면 비용 2 이하 동료는 계속 보장한다. */
+export function mulligan(c: Content, b: Battle, uids: readonly number[]): boolean {
+  if (!b.mulliganOpen || b.turn !== 1 || b.result) return false;
+  if (new Set(uids).size !== uids.length || uids.some((uid) => !b.hand.some((i) => i.uid === uid))) return false;
+  b.mulliganOpen = false;
+  if (!uids.length) return true;
+  const returned = b.hand.filter((i) => uids.includes(i.uid));
+  const kept = b.hand.filter((i) => !uids.includes(i.uid));
+  const drawn = b.deck.splice(0, returned.length);
+  while (drawn.length < returned.length) drawn.push(returned.shift()!);
+  const cheap = (i: Inst) => c.cards[i.id].type === 'ally' && costOf(c, i) <= 2;
+  const pool = [...b.deck, ...returned];
+  if (![...kept, ...drawn].some(cheap)) {
+    const at = pool.findIndex(cheap);
+    if (at >= 0) [drawn[drawn.length - 1], pool[at]] = [pool[at], drawn[drawn.length - 1]];
+  }
+  b.hand = [...kept, ...drawn];
+  b.deck = shuffle(b, pool);
+  return true;
 }
 
 function beginTurn(c: Content, b: Battle, on: OnEvent): void {
@@ -110,15 +163,18 @@ function beginTurn(c: Content, b: Battle, on: OnEvent): void {
 }
 
 // ── 피해와 자리 ──
-function hurtFoe(b: Battle, n: number, on: OnEvent): void {
+function hurtFoe(b: Battle, n: number, on: OnEvent, source?: string): void {
   if (n <= 0 || b.result) return;
   const real = b.foe.dizzy ? Math.ceil(n * 1.5) : n;
-  b.foe.hp = Math.max(0, b.foe.hp - real);
+  countDamage(b.stats?.damage, source, b.practiceDamage ? real : Math.min(b.foe.hp, real));
+  if (b.practiceDamage) b.practiceDamage[b.turn - 1] = (b.practiceDamage[b.turn - 1] ?? 0) + real;
+  else b.foe.hp = Math.max(0, b.foe.hp - real);
   on({ t: 'hit', who: 'foe', n: real }, b);
   if (b.foe.hp === 0) b.result = 'won';
 }
 
-function hurtMinion(b: Battle, m: FoeMinion, n: number, on: OnEvent): void {
+function hurtMinion(b: Battle, m: FoeMinion, n: number, on: OnEvent, source: string): void {
+  countDamage(b.stats?.damage, source, Math.min(m.hp, n));
   m.hp -= n;
   on({ t: 'hit', who: m.uid, n }, b);
   if (m.hp <= 0) {
@@ -130,6 +186,7 @@ function hurtMinion(b: Battle, m: FoeMinion, n: number, on: OnEvent): void {
 function hurtMe(b: Battle, n: number, by: string, on: OnEvent): void {
   const real = Math.max(0, n - b.ward);
   if (real === 0 || b.result) return;
+  countDamage(b.stats?.received, by, Math.min(b.hp,real));
   b.hp = Math.max(0, b.hp - real);
   on({ t: 'hit', who: 'me', n: real }, b);
   if (b.hp === 0) { b.result = 'lost'; b.killer = by; }
@@ -165,7 +222,7 @@ function hurtUnit(c: Content, b: Battle, u: Unit, n: number, on: OnEvent): numbe
   who.hp -= real;
   on({ t: 'hit', who: who.uid, n: real }, b);
   const spikes = c.cards[who.id].passive?.spikes;
-  if (spikes && b.line[0] === who) hurtFoe(b, spikes, on);
+  if (spikes && b.line[0] === who) hurtFoe(b, spikes, on, who.id);
   return over;
 }
 
@@ -186,13 +243,14 @@ function bury(c: Content, b: Battle, on: OnEvent): void {
 function recall(c: Content, b: Battle, u: Unit, on: OnEvent): void {
   if (b.hand.length >= c.rules.maxHand) return; // 손이 가득하면 대열에 남는다
   on({ t: 'recall', uid: u.uid }, b);
-  b.hand.push({ uid: u.uid, id: u.id, discount: u.discount + 1 });
+  b.hand.push({ uid: u.uid, id: u.id, discount: u.discount + 1, ...(u.trailDiscount ? {trailDiscount: u.trailDiscount} : {}) });
   setLine(c, b, b.line.filter((x) => x !== u), on);
 }
 
 function buff(b: Battle, u: Unit | undefined, atk: number, hp: number, on: OnEvent, t: 'buff' | 'grow' = 'buff'): void {
   if (!u) return;
   u.atk += atk; u.hp += hp; u.maxHp += hp;
+  if (t==='grow' && b.stats) { const old=b.stats.growth[u.uid]; b.stats.growth[u.uid]={id:u.id,n:(old?.n??0)+atk}; }
   on({ t, uid: u.uid }, b);
 }
 
@@ -201,18 +259,19 @@ function addEmbers(b: Battle, n: number, on: OnEvent): void {
   on({ t: 'embers', n }, b);
 }
 
-function apply(c: Content, b: Battle, e: CardEffect, self: Unit | undefined, target: Unit | undefined, on: OnEvent): void {
+function apply(c: Content, b: Battle, e: CardEffect, self: Unit | undefined, target: Unit | undefined, on: OnEvent, source: string): void {
   if (b.result) return;
   const at = self ? b.line.indexOf(self) : -1;
   switch (e.do) {
     case 'ember': return addEmbers(b, e.n, on);
     case 'emberDouble': return addEmbers(b, Math.min(b.embers, e.n), on);
-    case 'emberHit': return hurtFoe(b, b.embers * e.n, on);
+    case 'emberHit': return hurtFoe(b, b.embers * e.n, on, source);
     case 'burst': {
       const n = b.embers * e.n;
+      if (b.stats) b.stats.maxBurst = Math.max(b.stats.maxBurst,b.embers);
       b.embers = Math.min(b.embers, relic(c, b, 'emberKeep'));
       on({ t: 'burst', n }, b);
-      return hurtFoe(b, n, on);
+      return hurtFoe(b, n, on, source);
     }
     case 'draw': return draw(c, b, e.n, on);
     case 'heal': return healMe(b, e.n, on);
@@ -233,7 +292,7 @@ function apply(c: Content, b: Battle, e: CardEffect, self: Unit | undefined, tar
     case 'reverse':
       for (const u of b.line) u.attacks++;
       return setLine(c, b, [...b.line].reverse(), on);
-    case 'harvest': return hurtFoe(b, Math.max(0, ...b.line.map((_, i) => attackOf(c, b, i))), on);
+    case 'harvest': return hurtFoe(b, Math.max(0, ...b.line.map((_, i) => attackOf(c, b, i))), on, source);
   }
 }
 
@@ -255,6 +314,7 @@ export function play(c: Content, b: Battle, uid: number, at: number, on: OnEvent
   const k = c.cards[i.id];
   const target = k.target ? b.line[at] : undefined;
   if (k.target && !target) return false;
+  b.mulliganOpen = false;
   b.mana -= costOf(c, i);
   b.hand = b.hand.filter((x) => x !== i);
   let self: Unit | undefined;
@@ -266,8 +326,21 @@ export function play(c: Content, b: Battle, uid: number, at: number, on: OnEvent
     setLine(c, b, [...b.line.slice(0, at), self, ...b.line.slice(at)], NONE);
   }
   on({ t: k.type === 'legend' ? 'legend' : 'play', id: i.id, uid }, b);
-  for (const e of k.play ?? []) apply(c, b, e, self, target, on);
+  for (const e of k.play ?? []) apply(c, b, e, self, target, on, i.id);
   return true;
+}
+
+export interface PlayPreview {
+  line: { id: string; atk: number; hp: number }[];
+  embers: number; mana: number; hp: number; ward: number;
+}
+/** 미리보기는 공개된 값만 돌려준다. 되돌린/뽑힌 손패나 괴물 기술은 포함하지 않는다. */
+export function publicAfterPlay(c: Content, b: Battle): PlayPreview {
+  return { line: b.line.map((u,i) => ({id:u.id, atk:attackOf(c,b,i), hp:u.hp})), embers:b.embers, mana:b.mana, hp:b.hp, ward:b.ward };
+}
+export function previewPlay(c: Content, b: Battle, uid: number, at: number): PlayPreview | null {
+  const copy = structuredClone(b);
+  return play(c, copy, uid, at) ? publicAfterPlay(c, copy) : null;
 }
 
 export function canAttack(b: Battle, uid: number): boolean {
@@ -283,12 +356,13 @@ export function attack(c: Content, b: Battle, uid: number, target: Target, on: O
   const u = b.line[at];
   const k = c.cards[u.id];
   const n = attackOf(c, b, at);
+  b.mulliganOpen = false;
   u.attacks--;
   u.struck = true;
   b.attacked = true;
   b.strikes = (b.strikes ?? 0) + 1;
   on({ t: 'attack', uid, target }, b);
-  if (minion) hurtMinion(b, minion, n, on); else hurtFoe(b, n, on);
+  if (minion) hurtMinion(b, minion, n, on, u.id); else hurtFoe(b, n, on, u.id);
   if (b.result) return true;
   for (const near of [b.line[at - 1], b.line[at + 1]]) {
     const s = near && c.cards[near.id].passive?.sparkAdjacent;
@@ -300,7 +374,7 @@ export function attack(c: Content, b: Battle, uid: number, target: Target, on: O
     u.hp -= thorns; // 가시는 스스로 찔린 것이라 대신 맞아 줄 수 없다
     on({ t: 'hit', who: u.uid, n: thorns }, b);
   }
-  if (u.hp > 0) for (const e of k.hit ?? []) apply(c, b, e, u, undefined, on);
+  if (u.hp > 0) for (const e of k.hit ?? []) apply(c, b, e, u, undefined, on, u.id);
   bury(c, b, on);
   if (b.strikes === 3) draw(c, b, relic(c, b, 'thirdDraw'), on);
   return true;
@@ -313,9 +387,10 @@ function remember(b: Battle, key: string): void {
 
 export function endTurn(c: Content, b: Battle, on: OnEvent = NONE): boolean {
   if (b.result) return false;
+  b.mulliganOpen = false;
   for (const u of [...b.line]) {
     const k = c.cards[u.id];
-    for (const e of [...(k.end ?? []), ...(u.struck ? [] : k.rest ?? [])]) apply(c, b, e, u, undefined, on);
+    for (const e of [...(k.end ?? []), ...(u.struck ? [] : k.rest ?? [])]) apply(c, b, e, u, undefined, on, u.id);
   }
   if (b.result) return true;
   const anyway = has(c, b, 'growAnyway');
@@ -325,7 +400,10 @@ export function endTurn(c: Content, b: Battle, on: OnEvent = NONE): boolean {
   }
   if (!b.attacked && b.line.some((u) => u.attacks > 0)) b.ward += relic(c, b, 'calmWard');
   b.foe.dizzy = false;
-  foeTurn(c, b, on);
+  if (b.practiceDamage) {
+    b.practiceDamage[b.turn - 1] ??= 0;
+    if (b.turn >= c.practice.turns) b.result = 'won';
+  } else foeTurn(c, b, on);
   if (!b.result) beginTurn(c, b, on);
   return true;
 }

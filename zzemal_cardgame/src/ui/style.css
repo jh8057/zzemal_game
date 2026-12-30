@@ -139,3 +139,43 @@ button.primary { border-image-source: var(--plate-gold); color: #fff3cf; font-si
 #loading { position: absolute; inset: 0; z-index: 50; display: none; place-content: center; gap: 14px; background: #120822; text-align: center; font-size: 20px; } #loading.on { display: grid; } #loading div { width: 300px; height: 8px; background: #321a52; } #loading i { display: block; width: 0; height: 100%; background: var(--gold); }
 #turn { display: none; } @media (orientation: portrait) and (max-width: 700px) { #turn { display: block; position: absolute; inset: auto 0 12vh; text-align: center; } }
 
+
+.deck-slots { display:grid; gap:5px; margin-bottom:7px; }
+.slot-buttons { display:flex; gap:4px; }
+.slot-buttons button { flex:1; min-width:0; padding:3px 6px; }
+.slot-buttons button.on { border-color:#ffcf81; background:#453422; color:#fff1c7; }
+.deck-slots label { white-space:nowrap; display:flex; gap:8px; align-items:center; font-size:12px; }
+.deck-slots input { width:100%; min-width:0; color:inherit; background:#191522; border:1px solid #80613d; padding:5px; font:inherit; }
+.practice-dummy { position:relative; width:170px; height:215px; margin:auto; filter:drop-shadow(4px 7px 0 #130d22); }
+.practice-dummy i,.practice-dummy b,.practice-dummy span { position:absolute; display:block; background:#ad7c44; border:5px solid #2e1b26; box-shadow:inset -10px -8px #795043; }
+.practice-dummy i { width:70px; height:65px; top:8px; left:50px; border-radius:45%; }
+.practice-dummy b { width:155px; height:78px; top:66px; left:8px; clip-path:polygon(0 20%,100% 20%,100% 62%,70% 77%,60% 100%,40% 100%,30% 77%,0 62%); }
+.practice-dummy span { width:24px; height:90px; top:125px; left:73px; }
+.mulligan { position:absolute; inset:0; display:grid; place-items:center; z-index:30; background:#100b20dd; }
+.mulligan section { width:870px; max-width:95%; padding:25px; display:grid; justify-items:center; gap:16px; background:#231733; border:2px solid var(--gold); box-shadow:0 15px 60px #000a; }
+.mulligan-cards { display:flex; justify-content:center; gap:12px; }
+.mulligan-cards button { background:#171020; border:2px solid #665477; padding:5px; display:grid; justify-items:center; gap:4px; }
+.mulligan-cards button.selected { border-color:#ffc85e; box-shadow:0 0 12px #ffc85e90; color:#ffc85e; }
+.mulligan-cards .card { pointer-events:none; }
+.play-prediction { position:absolute; inset:0; z-index:9; pointer-events:none; }
+.play-prediction span { position:absolute; top:384px; width:124px; text-align:center; padding:4px 2px; background:#184949d9; color:#e2fff4; border:1px solid #a3e9ce; font-size:12px; box-shadow:0 2px 6px #080c12; }
+.play-prediction span b { display:block; font-size:15px; color:#a3e9ce; }
+.play-prediction small { position:absolute; top:179px; left:350px; padding:5px 12px; background:#184949d9; border:1px solid #a3e9ce; color:#e2fff4; }
+.event-options { display:flex; gap:14px; justify-content:center; align-items:stretch; max-width:1000px; }
+.event-options article { flex:1; max-width:320px; display:grid; gap:12px; align-content:space-between; background:#231733ee; border:2px solid #a47d4b; padding:20px; }
+.event-options select { color:#e9e0c5; background:#20172c; border:1px solid #aa8151; padding:8px; }
+.relic-choice { width:155px; min-height:260px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:12px; background:#211832; border:2px solid #bc995b; }
+.relic-choice .relic-art { width:90px; height:90px; }
+.relic-choice h2 { font-size:19px; }
+.relic-choice p { font-size:14px; line-height:1.4; }
+.battle-relics { position:absolute; top:60px; left:355px; display:flex; gap:6px; z-index:8; }
+.battle-relics button { position:relative; width:40px; height:40px; padding:3px; background:#20152b; border:1px solid #bc995b; }
+.battle-relics .relic-art { width:100%; height:100%; }
+.battle-relics span { display:none; position:absolute; top:43px; left:0; z-index:12; width:230px; padding:8px; background:#1d142b; border:1px solid #bc995b; text-align:left; font-size:13px; }
+.battle-relics button:hover span,.battle-relics button:focus span { display:block; }
+.sheet dl.recap { display:grid; grid-template-columns:1fr; gap:5px; }
+.recap dd { margin:0 0 10px; color:#f6eccb; font-size:18px; }
+.sound-controls { display:grid; gap:18px; padding:16px 0; }
+.sound-controls label { display:flex; gap:8px; align-items:center; }
+.sound-controls input[type=range] { width:210px; accent-color:#e5b963; }
+.sound-controls input[type=checkbox] { accent-color:#e5b963; }

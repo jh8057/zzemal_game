@@ -2,7 +2,7 @@
 import { content as c } from '../src/data.ts';
 import { startBattle } from '../src/logic/battle.ts';
 import { botBattle, type BotKind } from '../src/logic/bot.ts';
-import { addCard, choosePartner, closeDeck, enter, newAdventure, removeCard, rest, settle, take, useRecipe, type Adventure } from '../src/logic/adventure.ts';
+import { addCard, choosePartner, chooseTrail, closeDeck, enter, newAdventure, removeCard, rest, settle, take, useRecipe, type Adventure } from '../src/logic/adventure.ts';
 import { reachable, travel } from '../src/logic/field.ts';
 import { random } from '../src/logic/rng.ts';
 
@@ -71,7 +71,15 @@ for (const { clan } of recipes) for (const kind of kinds) {
         travel(c, a, id); enter(c, a, id);
       } else if (a.phase === 'battle') { botBattle(c, a.battle!, kind, () => random(s)); if (!a.battle!.result) { a.battle!.result = 'lost'; } settle(c, a); }
       else if (a.phase === 'camp') rest(c, a);
-      else { const id = a.offer.find((x) => c.cards[x].clan === clan) ?? a.offer[0]; take(c, a, id); adopt(a, id, clan); }
+      else if (a.phase === 'event') {
+        const event = c.events[a.trailEvent!];
+        const options = event.choices.map((q,i)=>({q,i})).filter(({q})=>!q.lead||q.lead===a.lead);
+        const healing = options.filter(({q})=>q.heal&&a.hp<a.maxHp).sort((x,y)=>(y.q.heal??0)-(x.q.heal??0))[0];
+        const discount = options.find(({q})=>q.discount&&!q.costHp);
+        const id = a.deck.find(id=>c.cards[id].cost-(a.discounts[id]??0)>1);
+        if (!(healing && chooseTrail(c,a,healing.i,id)) && !(discount && chooseTrail(c,a,discount.i,id))) chooseTrail(c,a,null);
+      }
+      else { const id = a.relicOffer.find((x) => c.relics[x].clan === clan) ?? a.relicOffer[0] ?? a.offer.find((x) => c.cards[x].clan === clan) ?? a.offer[0]; take(c, a, id ?? null); if (id && c.cards[id]) adopt(a, id, clan); }
     }
     if (a.phase === 'clear') clear++; else dead[a.lastFoe!] = (dead[a.lastFoe!] ?? 0) + 1;
   }

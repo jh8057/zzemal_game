@@ -1,11 +1,12 @@
+import { relicArt } from '../art/relics.ts';
 // 싸움 화면. 규칙은 logic/battle.ts가 풀고, 여기서는 사건을 한 장면씩 보여 준다.
 import { bushArt, forestBack, legendArt, minionArt, monsterArt, smallArt } from '../art/gallery.ts';
 import { content as c } from '../data.ts';
-import { attack, attackOf, canAttack, canPlay, costOf, currentMove, endTurn, isHidden, monsterOf, moveKey, play, rageOf, type Battle, type Event, type OnEvent, type Target } from '../logic/battle.ts';
+import { attack, attackOf, canAttack, canPlay, costOf, currentMove, endTurn, isHidden, monsterOf, moveKey, mulligan, play, previewPlay, rageOf, type Battle, type Event, type OnEvent, type Target } from '../logic/battle.ts';
 import { cardHtml, detailHtml, emberIcon } from './card-view.ts';
 
 interface Frame { e: Event; b: Battle }
-interface Hooks { known: () => string[]; learn: (seen: string[]) => void; save: () => void; done: () => void; fast: () => boolean; toast: (t: string) => void; hud: () => string }
+interface Hooks { known: () => string[]; learn: (seen: string[]) => void; save: () => void; done: () => void; fast: () => boolean; toast: (t: string) => void; hud: () => string; sound: (e: Event, foeId:string) => void }
 
 const FRONT = 768, STEP = 136;
 const slotX = (i: number) => FRONT - i * STEP;
@@ -15,6 +16,7 @@ export class BattleView {
   private root: HTMLElement; private real: Battle; private h: Hooks;
   private held: { uid: number; x: number; y: number; moved: boolean; down: boolean } | null = null;
   private striker: number | null = null;
+  private replaceCards = new Set<number>();
   private busy = false; private skip = false; private gone = false;
   private wake: (() => void) | null = null;
   private ghost = document.createElement('div');
@@ -47,11 +49,11 @@ export class BattleView {
     const n = b.hand.length, gap = Math.min(130, 660 / Math.max(1, n - 1));
     const total = mine ? this.volley(b) : 0;
     scene.innerHTML = `${this.h.hud()}
-      <aside class="info">${this.hint(b)}</aside>
-      <div class="foe pose-${mv.pose} ${b.foe.dizzy ? 'dizzy' : ''} ${this.striker !== null ? 'aim' : ''}" data-foe="foe">${monsterArt(m.kind, mv.pose)}</div>
-      <div class="foebar"><b>${m.name}</b><div class="bar"><i style="width:${(b.foe.hp / b.foe.maxHp) * 100}%"></i><span>${b.foe.hp} / ${b.foe.maxHp}</span></div>
+      <aside class="info">${this.hint(b)}</aside>${b.relics?.length ? `<div class="battle-relics" aria-label="이번 모험의 유물">${b.relics.map(id=>`<button title="${c.relics[id].name}: ${c.relics[id].text}" aria-label="${c.relics[id].name}: ${c.relics[id].text}">${relicArt(id)}<span>${c.relics[id].name}: ${c.relics[id].text}</span></button>`).join('')}</div>` : ''}
+      <div class="foe pose-${mv.pose} ${b.foe.dizzy ? 'dizzy' : ''} ${this.striker !== null ? 'aim' : ''}" data-foe="foe">${b.practiceDamage ? '<div class="practice-dummy"><i></i><b></b><span></span></div>' : monsterArt(m.kind, mv.pose)}</div>
+      <div class="foebar"><b>${m.name}</b><div class="bar"><i style="width:${(b.foe.hp / b.foe.maxHp) * 100}%"></i><span>${b.practiceDamage ? `피해 ${b.practiceDamage.reduce((a,n) => a+n,0)}` : `${b.foe.hp} / ${b.foe.maxHp}`}</span></div>
         ${b.embers ? `<span class="embers" title="쌓인 불씨">${emberIcon}${b.embers}</span>` : ''}</div>
-      <div class="sign ${known ? 'known' : ''}"><b>${mv.sign}</b><span>${known ? `${mv.name}: ${mv.note}` : '처음 보는 낌새예요'}</span>${b.foe.dizzy ? '<em>지쳐서 받는 피해 1.5배</em>' : ''}${rage ? `<em>사나워짐: 매 차례 나에게 ${rage}</em>` : ''}</div>
+      <div class="sign ${known ? 'known' : ''}"><b>${mv.sign}</b><span>${b.practiceDamage ? '공격하지 않아요' : known ? `${mv.name}: ${mv.note}` : '처음 보는 낌새예요'}</span>${b.foe.dizzy ? '<em>지쳐서 받는 피해 1.5배</em>' : ''}${rage ? `<em>사나워짐: 매 차례 나에게 ${rage}</em>` : ''}</div>
       ${b.line.map((u, i) => `<div class="unit ${c.cards[u.id].type} ${c.cards[u.id].clan} ${mine && u.attacks > 0 ? 'ready' : ''} ${u.uid === this.striker ? 'chosen' : ''}" data-uid="${u.uid}" data-card="${u.id}" style="left:${slotX(i) - 62}px">
           <div class="pic">${c.cards[u.id].type === 'legend' ? legendArt(u.id) : smallArt(u.id)}</div>${isHidden(b, i) ? `<div class="bush">${bushArt()}</div>` : ''}
           <span class="atk ${attackOf(c, b, i) > c.cards[u.id].atk! ? 'up' : ''}">${attackOf(c, b, i)}</span><span class="hp ${u.hp < u.maxHp ? 'hurt' : u.hp > c.cards[u.id].hp! ? 'up' : ''}">${Math.max(0, u.hp)}</span>
@@ -67,9 +69,10 @@ export class BattleView {
         const off = at - (n - 1) / 2;
         return cardHtml(i.id, { cost: costOf(c, i), cls: `${mine && !no ? 'can' : ''} ${this.held?.uid === i.uid ? 'held' : ''}`, attrs: `data-uid="${i.uid}" style="left:${395 + off * gap}px;rotate:${off * 1.6}deg;top:${Math.abs(off) * Math.abs(off) * 1.5}px"` });
       }).join('')}</div>
-      <div class="acts"><small>${b.turn}턴 · 남은 덱 ${b.deck.length}장</small>
+      <div class="acts"><small>${b.turn}턴 · 남은 덱 ${b.deck.length}장</small>${b.practiceDamage ? `<small>턴별 피해: ${Array.from({length:b.turn},(_,i) => b.practiceDamage![i] ?? 0).join(' / ')}</small>` : ''}
         <button data-do="all" ${mine && b.line.some((u) => u.attacks > 0) ? '' : 'disabled'}>모두 공격${total ? ` <b>${total}</b>` : ''}</button>
-        <button data-do="end" class="primary" ${mine ? '' : 'disabled'}>턴 끝내기</button></div>`;
+        <button data-do="end" class="primary" ${mine ? '' : 'disabled'}>턴 끝내기</button></div>
+      ${b.mulliganOpen ? `<div class="mulligan"><section><h1>첫 손패 바꾸기</h1><p>바꿀 카드를 고르세요. 비용 2 이하 동료는 덱에 있다면 한 장 이상 보장돼요.</p><div class="mulligan-cards">${b.hand.map(i => `<button class="${this.replaceCards.has(i.uid) ? 'selected' : ''}" data-mulligan="${i.uid}" aria-pressed="${this.replaceCards.has(i.uid)}">${cardHtml(i.id)}<span>${this.replaceCards.has(i.uid) ? '바꾸기' : '유지'}</span></button>`).join('')}</div><button class="primary" data-mulligan="confirm">${this.replaceCards.size ? `${this.replaceCards.size}장 바꾸고 시작` : '이대로 시작'}</button></section></div>` : ''}`;
     if (!this.h.fast()) scene.querySelectorAll<HTMLElement>('[data-uid]').forEach((el) => {
       const from = old.get(el.dataset.uid!);
       const to = el.getBoundingClientRect();
@@ -85,7 +88,7 @@ export class BattleView {
   private volley(b: Battle): number {
     const x = structuredClone(b);
     for (const uid of x.line.map((u) => u.uid)) while (canAttack(x, uid) && attack(c, x, uid, 'foe'));
-    return b.foe.hp - x.foe.hp;
+    return x.practiceDamage ? (x.practiceDamage[x.turn - 1] ?? 0) - (b.practiceDamage![b.turn - 1] ?? 0) : b.foe.hp - x.foe.hp;
   }
   private hint(b: Battle): string {
     if (b.result) return '';
@@ -107,6 +110,18 @@ export class BattleView {
     const t = e.target as HTMLElement;
     if (this.busy) { this.skip = true; this.wake?.(); return; }
     if (this.real.result) return;
+    if (this.real.mulliganOpen) {
+      const button = t.closest<HTMLElement>('[data-mulligan]');
+      if (!button) return;
+      if (button.dataset.mulligan === 'confirm') {
+        mulligan(c, this.real, [...this.replaceCards]); this.replaceCards.clear(); this.h.save(); this.draw(this.real);
+      } else {
+        const uid = Number(button.dataset.mulligan);
+        if (this.replaceCards.has(uid)) this.replaceCards.delete(uid); else this.replaceCards.add(uid);
+        this.draw(this.real);
+      }
+      return;
+    }
     const act = t.closest<HTMLButtonElement>('[data-do]');
     if (act) { if (!act.disabled) act.dataset.do === 'end' ? this.end() : this.all(); return; }
     const p = this.at(e);
@@ -174,16 +189,19 @@ export class BattleView {
     if (!this.held) { el.innerHTML = ''; return; }
     const k = c.cards[this.real.hand.find((i) => i.uid === this.held!.uid)!.id];
     const at = p ? this.spot(p) : null, n = this.real.line.length;
+    const peek = at === null ? null : previewPlay(c, this.real, this.held.uid, at);
+    const prediction = peek ? `<div class="play-prediction">${peek.line.map((u,i) => `<span style="left:${slotX(i)-62}px">${c.cards[u.id].name}<b>⚔ ${u.atk} · ♥ ${u.hp}</b></span>`).join('')}<small>놓은 직후 · 불씨 ${this.real.embers} → ${peek.embers} · 마나 ${peek.mana} · 내 체력 ${peek.hp}</small></div>` : '';
     if (k.type === 'spell') {
       el.innerHTML = k.target
         ? this.real.line.map((_, i) => `<i class="ring ${i === at ? 'on' : ''}" style="left:${slotX(i) - 66}px"></i>`).join('') + '<b class="say">동료 하나를 고르세요</b>'
-        : `<b class="say ${at === 0 ? 'on' : ''}">여기에 놓으면 주문을 써요</b>`;
+         : `<b class="say ${at === 0 ? 'on' : ''}">여기에 놓으면 주문을 써요</b>`;
+      el.innerHTML += prediction;
       return;
     }
     el.innerHTML = Array.from({ length: n + 1 }, (_, i) => {
       const says = [i === 0 ? '맨 앞' : i === n ? '맨 뒤' : '', i === 0 && k.vanguard ? '바로 공격' : '', i === n && n > 0 ? '수풀에 숨음' : '', k.id === 'crow' && i > 0 ? `${c.cards[this.real.line[i - 1].id].name} 되돌림` : ''].filter(Boolean).join(' · ');
       return `<i class="gap ${i === at ? 'on' : ''}" style="left:${FRONT + STEP / 2 - i * STEP}px">${i === at && says ? `<b>${says}</b>` : ''}</i>`;
-    }).join('');
+    }).join('') + prediction;
   }
   private place(p: { x: number; y: number }): void {
     const at = this.spot(p), uid = this.held?.uid;
@@ -203,7 +221,7 @@ export class BattleView {
   private key(e: KeyboardEvent): void {
     if (document.querySelector('#modal:not(:empty)')) return;
     if (e.key === 'Escape') { this.drop(); this.striker = null; if (!this.busy) this.draw(this.real); }
-    if (this.busy || this.real.result || e.repeat) return;
+    if (this.real.mulliganOpen || this.busy || this.real.result || e.repeat) return;
     if (e.key === 'e' || e.key === 'E' || e.key === 'ㄷ') this.end();
     if (e.key === 'a' || e.key === 'A' || e.key === 'ㅁ') this.all();
   }
@@ -251,6 +269,7 @@ export class BattleView {
     return this.root.querySelector(who === 'me' ? '[data-me]' : who === 'foe' ? '.foe' : `.scene [data-uid="${who}"]`);
   }
   private show({ e, b }: Frame): void {
+    this.h.sound(e,b.foe.id);
     if (e.t !== 'legend') this.draw(b);
     const fx = this.root.querySelector<HTMLElement>('.fx')!;
     const add = (html: string, ms: number) => { const d = document.createElement('div'); d.innerHTML = html; const x = d.firstElementChild as HTMLElement; fx.append(x); setTimeout(() => x.remove(), ms); return x; };
