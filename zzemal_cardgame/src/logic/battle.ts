@@ -297,6 +297,19 @@ export function play(c: Content, b: Battle, uid: number, at: number, on: OnEvent
   return true;
 }
 
+export interface PlayPreview {
+  line: { id: string; atk: number; hp: number }[];
+  embers: number; mana: number; hp: number; ward: number;
+}
+/** 미리보기는 공개된 값만 돌려준다. 되돌린/뽑힌 손패나 괴물 기술은 포함하지 않는다. */
+export function publicAfterPlay(c: Content, b: Battle): PlayPreview {
+  return { line: b.line.map((u,i) => ({id:u.id, atk:attackOf(c,b,i), hp:u.hp})), embers:b.embers, mana:b.mana, hp:b.hp, ward:b.ward };
+}
+export function previewPlay(c: Content, b: Battle, uid: number, at: number): PlayPreview | null {
+  const copy = structuredClone(b);
+  return play(c, copy, uid, at) ? publicAfterPlay(c, copy) : null;
+}
+
 export function canAttack(b: Battle, uid: number): boolean {
   const u = b.line.find((x) => x.uid === uid);
   return !!u && !b.result && u.attacks > 0;

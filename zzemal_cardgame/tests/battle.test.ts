@@ -276,3 +276,20 @@ describe('첫 손패 교체', () => {
     expect(mulligan(c, x, [])).toBe(false);
   });
 });
+
+describe('카드 공개 값 미리보기', () => {
+  it('모든 카드와 가능한 배치에서 실제 규칙 실행 직후와 일치한다', async () => {
+    const { previewPlay, play, publicAfterPlay } = await import('../src/logic/battle.ts');
+    for (const k of Object.values(c.cards)) {
+      const b = setup('wolf', ['mouse','newt','stump'], [k.id]); b.embers = 12; b.hp = 15;
+      for (let at = 0; at < (k.type !== 'spell' ? b.line.length+1 : k.target ? b.line.length : 1); at++) {
+        const before = structuredClone(b), copy = structuredClone(b);
+        const preview = previewPlay(c, b, b.hand[0].uid, at);
+        expect(b, k.id).toEqual(before);
+        expect(play(c, copy, copy.hand[0].uid, at), k.id).toBe(true);
+        expect(preview, k.id).toEqual(publicAfterPlay(c, copy));
+        expect(Object.keys(preview!).sort()).toEqual(['embers','hp','line','mana','ward']);
+      }
+    }
+  });
+});

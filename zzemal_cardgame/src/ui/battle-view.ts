@@ -1,7 +1,7 @@
 // 싸움 화면. 규칙은 logic/battle.ts가 풀고, 여기서는 사건을 한 장면씩 보여 준다.
 import { bushArt, forestBack, legendArt, minionArt, monsterArt, smallArt } from '../art/gallery.ts';
 import { content as c } from '../data.ts';
-import { attack, attackOf, canAttack, canPlay, costOf, currentMove, endTurn, isHidden, monsterOf, moveKey, mulligan, play, rageOf, type Battle, type Event, type OnEvent, type Target } from '../logic/battle.ts';
+import { attack, attackOf, canAttack, canPlay, costOf, currentMove, endTurn, isHidden, monsterOf, moveKey, mulligan, play, previewPlay, rageOf, type Battle, type Event, type OnEvent, type Target } from '../logic/battle.ts';
 import { cardHtml, detailHtml, emberIcon } from './card-view.ts';
 
 interface Frame { e: Event; b: Battle }
@@ -188,16 +188,19 @@ export class BattleView {
     if (!this.held) { el.innerHTML = ''; return; }
     const k = c.cards[this.real.hand.find((i) => i.uid === this.held!.uid)!.id];
     const at = p ? this.spot(p) : null, n = this.real.line.length;
+    const peek = at === null ? null : previewPlay(c, this.real, this.held.uid, at);
+    const prediction = peek ? `<div class="play-prediction">${peek.line.map((u,i) => `<span style="left:${slotX(i)-62}px">${c.cards[u.id].name}<b>⚔ ${u.atk} · ♥ ${u.hp}</b></span>`).join('')}<small>놓은 직후 · 불씨 ${this.real.embers} → ${peek.embers} · 마나 ${peek.mana} · 내 체력 ${peek.hp}</small></div>` : '';
     if (k.type === 'spell') {
       el.innerHTML = k.target
         ? this.real.line.map((_, i) => `<i class="ring ${i === at ? 'on' : ''}" style="left:${slotX(i) - 66}px"></i>`).join('') + '<b class="say">동료 하나를 고르세요</b>'
-        : `<b class="say ${at === 0 ? 'on' : ''}">여기에 놓으면 주문을 써요</b>`;
+         : `<b class="say ${at === 0 ? 'on' : ''}">여기에 놓으면 주문을 써요</b>`;
+      el.innerHTML += prediction;
       return;
     }
     el.innerHTML = Array.from({ length: n + 1 }, (_, i) => {
       const says = [i === 0 ? '맨 앞' : i === n ? '맨 뒤' : '', i === 0 && k.vanguard ? '바로 공격' : '', i === n && n > 0 ? '수풀에 숨음' : '', k.id === 'crow' && i > 0 ? `${c.cards[this.real.line[i - 1].id].name} 되돌림` : ''].filter(Boolean).join(' · ');
       return `<i class="gap ${i === at ? 'on' : ''}" style="left:${FRONT + STEP / 2 - i * STEP}px">${i === at && says ? `<b>${says}</b>` : ''}</i>`;
-    }).join('');
+    }).join('') + prediction;
   }
   private place(p: { x: number; y: number }): void {
     const at = this.spot(p), uid = this.held?.uid;

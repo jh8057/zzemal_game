@@ -157,3 +157,7 @@ button.primary { border-image-source: var(--plate-gold); color: #fff3cf; font-si
 .mulligan-cards button { background:#171020; border:2px solid #665477; padding:5px; display:grid; justify-items:center; gap:4px; }
 .mulligan-cards button.selected { border-color:#ffc85e; box-shadow:0 0 12px #ffc85e90; color:#ffc85e; }
 .mulligan-cards .card { pointer-events:none; }
+.play-prediction { position:absolute; inset:0; z-index:9; pointer-events:none; }
+.play-prediction span { position:absolute; top:384px; width:124px; text-align:center; padding:4px 2px; background:#184949d9; color:#e2fff4; border:1px solid #a3e9ce; font-size:12px; box-shadow:0 2px 6px #080c12; }
+.play-prediction span b { display:block; font-size:15px; color:#a3e9ce; }
+.play-prediction small { position:absolute; top:179px; left:350px; padding:5px 12px; background:#184949d9; border:1px solid #a3e9ce; color:#e2fff4; }
