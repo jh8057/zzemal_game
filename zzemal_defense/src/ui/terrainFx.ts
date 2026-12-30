@@ -4,10 +4,12 @@ import type Phaser from 'phaser';
 import { TILE } from '../config';
 import type { World } from '../logic/world';
 import { MAP_H, MAP_W } from './theme';
+import { CHAPTER_SCENERY, sceneryParticle } from '../art/chapterScenery';
 
 /** 맵 좌표계 그래픽(g)에 지형 효과를 그린다. nowMs는 장면 시간(this.time.now) */
 export function drawTerrainFx(g: Phaser.GameObjects.Graphics, w: World, nowMs: number): void {
   drawSpringFx(g, w, nowMs / 1000);
+  drawChapterAmbience(g, w, nowMs / 1000);
   if (w.event === 'fog' && w.phase === 'wave') {
     // 짙은 안개: 맵 전체가 희뿌옇다
     const a = 0.22 + Math.sin(nowMs / 900) * 0.04;
@@ -30,4 +32,21 @@ function drawSpringFx(g: Phaser.GameObjects.Graphics, w: World, now: number): vo
         g.fillStyle(0xffffff, 0.9 * (1 - f)).fillRect(Math.round(sx) - 1, Math.round(cy - TILE * 0.2 - f * TILE * 0.6) - 1, 3, 3);
       }
     }
+}
+
+
+// Ambient effects use only chapter/time, a fixed small particle budget, and low opacity.
+function drawChapterAmbience(g: Phaser.GameObjects.Graphics, w: World, t: number): void {
+  const s = CHAPTER_SCENERY[w.chapter.id];
+  if (!s) return;
+  for (let i = 0; i < s.count; i++) {
+    const { x, y, pulse } = sceneryParticle(s, i, t, MAP_W, MAP_H);
+    const alpha = 0.12 + pulse * 0.18;
+    g.fillStyle(s.color, alpha);
+    switch (s.effect) {
+      case 'leaf':
+        g.fillEllipse(x + Math.sin(t + i) * 5, y, 7, 3.5);
+        break;
+    }
+  }
 }

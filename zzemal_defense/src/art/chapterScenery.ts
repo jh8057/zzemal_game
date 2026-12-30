@@ -1,0 +1,110 @@
+// DK-01: chapter art only. Landmarks occupy reserved, non-walkable cells.
+// The same chapter and time always give the same scenery; no gameplay RNG.
+import type { World } from '../logic/world';
+import { TILE } from '../config';
+const TOON_TILE = TILE * 2;
+
+export interface Scenery {
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  color: number;
+  effect: 'leaf' | 'firefly' | 'snow' | 'maple' | 'star' | 'spray' | 'wave' | 'dust' | 'ember' | 'cloud';
+  count: number;
+}
+
+export const CHAPTER_SCENERY: Partial<Record<number, Scenery>> = {
+  1: { name: '숲 예배당 종탑', x: 8, y: 6, width: 3, height: 1, color: 0xc6db70, effect: 'leaf', count: 18 },
+};
+
+export function sceneryFits(w: World, s: Scenery): boolean {
+  if (s.width <= 0 || s.height <= 0) return false;
+  for (let y = s.y; y < s.y + s.height; y++)
+    for (let x = s.x; x < s.x + s.width; x++) {
+      const p = { x, y };
+      if (!w.inBounds(p) || w.walkable(p) || w.isPath(p)) return false;
+    }
+  return true;
+}
+
+type Ctx = CanvasRenderingContext2D;
+const ink = '#44363c';
+function poly(c: Ctx, fill: string, ...pts: number[]): void {
+  c.beginPath(); c.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
+  c.closePath(); c.fillStyle = fill; c.fill();
+  c.strokeStyle = ink; c.lineWidth = 2; c.stroke();
+}
+function rect(c: Ctx, x: number, y: number, w: number, h: number, fill: string, outline = true): void {
+  c.fillStyle = fill; c.fillRect(x, y, w, h);
+  if (outline) { c.strokeStyle = ink; c.lineWidth = 2; c.strokeRect(x, y, w, h); }
+}
+function oval(c: Ctx, x: number, y: number, rx: number, ry: number, fill: string, outline = false): void {
+  c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  c.fillStyle = fill; c.fill();
+  if (outline) { c.strokeStyle = ink; c.lineWidth = 2; c.stroke(); }
+}
+function arch(c: Ctx, x: number, y: number, w: number, h: number, fill: string): void {
+  c.beginPath(); c.moveTo(x, y + h); c.lineTo(x, y + w / 2);
+  c.arc(x + w / 2, y + w / 2, w / 2, Math.PI, 0);
+  c.lineTo(x + w, y + h); c.closePath(); c.fillStyle = fill; c.fill();
+  c.strokeStyle = ink; c.lineWidth = 2; c.stroke();
+}
+function line(c: Ctx, color: string, width: number, ...pts: number[]): void {
+  c.beginPath(); c.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
+  c.strokeStyle = color; c.lineWidth = width; c.stroke();
+}
+function base(c: Ctx, fill: string): void {
+  oval(c, 126, 83, 109, 11, '#26343c55');
+  poly(c, fill, 16, 70, 49, 61, 210, 62, 240, 76, 221, 88, 38, 88);
+}
+function bell(c: Ctx, x: number, y: number, s = 1): void {
+  c.save(); c.translate(x, y); c.scale(s, s);
+  poly(c, '#bc9250', -10, 1, -7, -10, 0, -13, 7, -10, 10, 1, 14, 6, -14, 6);
+  oval(c, 0, 9, 3, 3, '#6d4d37');
+  line(c, '#f0d89b', 2, -7, 2, 7, 2); c.restore();
+}
+function chapel(c: Ctx): void {
+  base(c, '#81917b');
+  rect(c, 44, 39, 111, 38, '#c3b59a');
+  poly(c, '#5a7160', 35, 40, 100, 18, 165, 40);
+  rect(c, 140, 21, 38, 59, '#b3aa94');
+  poly(c, '#526958', 133, 23, 159, 3, 186, 23);
+  arch(c, 150, 29, 18, 26, '#4c4c44'); bell(c, 159, 43, 0.48);
+  arch(c, 91, 51, 20, 26, '#5c554b');
+  arch(c, 57, 48, 12, 18, '#91baaf');
+  arch(c, 122, 48, 12, 18, '#91baaf');
+  for (const [x, y] of [[40,70],[175,72],[193,75],[66,79],[130,36]]) oval(c, x, y, 13, 5, '#738c53');
+  line(c, '#d6c7ad', 2, 146, 59, 171, 59);
+}
+
+/** Keep all paint, including shadow and stroke, inside the reserved footprint. */
+export function drawChapterLandmark(c: Ctx, w: World): void {
+  const s = CHAPTER_SCENERY[w.chapter.id];
+  if (!s || !sceneryFits(w, s)) return;
+  c.save();
+  c.beginPath(); c.rect(s.x * TOON_TILE, s.y * TOON_TILE, s.width * TOON_TILE, s.height * TOON_TILE); c.clip();
+  c.translate(s.x * TOON_TILE, s.y * TOON_TILE);
+  c.scale(s.width * TOON_TILE / 256, s.height * TOON_TILE / 96);
+  switch (w.chapter.id) {
+    case 1: chapel(c); break;
+  }
+  c.restore();
+}
+
+/** A bounded, deterministic animation position. Positions stay inside the map. */
+export function sceneryParticle(s: Scenery, i: number, time: number, width: number, height: number) {
+  const wrap = (n: number) => ((n % 1) + 1) % 1;
+  const a = wrap(i * 0.61803398875 + s.x * 0.071);
+  const b = wrap(i * 0.41421356237 + s.y * 0.097);
+  const rise = s.effect === 'ember' || s.effect === 'spray' ? -1 : 1;
+  const horizontal = s.effect === 'snow' || s.effect === 'cloud' || s.effect === 'wave' ? 0.046 : 0.014;
+  return {
+    x: 12 + wrap(a + time * horizontal) * Math.max(0, width - 24),
+    y: 12 + wrap(b + time * 0.022 * rise) * Math.max(0, height - 24),
+    pulse: 0.5 + 0.5 * Math.sin(time * 1.7 + i * 2.4),
+  };
+}

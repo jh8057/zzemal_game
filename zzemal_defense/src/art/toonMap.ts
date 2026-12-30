@@ -4,6 +4,7 @@ import type { Terrain } from '../logic/grid';
 import type { World } from '../logic/world';
 import { mapPalette, skyBands, type MapPalette } from '../pixel/mapArt';
 import { TOON_TILE, tone } from './toon';
+import { drawChapterLandmark } from './chapterScenery';
 
 const T = TOON_TILE;
 const LINE = '#120c0a';
@@ -101,31 +102,23 @@ export function renderToonMap(w: World, theme = 'forest'): HTMLCanvasElement {
   ctx.fillStyle = lg;
   ctx.fill(region(land, 30, 0.5));
 
-  // 풀밭 결: 밝고 어두운 둥근 얼룩, 풀 포기
-  for (let y = 0; y < H; y++)
-    for (let x = 0; x < W; x++) {
-      if (!land(x, y) || path(x, y)) continue;
-      const t = terr(x, y)!;
-      if (t !== 'grass' && t !== 'flower' && t !== 'tree' && t !== 'rock' && t !== 'hill') continue;
-      const cx = x * T + rnd(x, y) * T;
-      const cy = y * T + rnd(x, y, 1) * T;
-      ctx.fillStyle = rnd(x, y, 2) > 0.5 ? `${P.grassLight}55` : `${P.grassDark}44`;
-      ctx.fill(ell(cx, cy, 30 + rnd(x, y, 3) * 20, 18 + rnd(x, y, 4) * 10));
-      ctx.strokeStyle = P.tuft;
-      ctx.lineWidth = 3;
-      for (let k = 0; k < 2; k++) {
-        const tx = x * T + 14 + rnd(x, y, 5 + k) * (T - 28);
-        const ty = y * T + 20 + rnd(x, y, 7 + k) * (T - 30);
-        ctx.beginPath();
-        ctx.moveTo(tx - 6, ty - 8);
-        ctx.quadraticCurveTo(tx - 3, ty, tx, ty + 2);
-        ctx.moveTo(tx + 6, ty - 9);
-        ctx.quadraticCurveTo(tx + 3, ty, tx, ty + 2);
-        ctx.moveTo(tx, ty - 11);
-        ctx.lineTo(tx, ty + 2);
-        ctx.stroke();
-      }
+  // 칸을 따라 찍지 않는 넓은 얼룩. 영역을 잘라서 길과 물 위에 풀 무늬가 새지 않는다.
+  const stains = (area: Path2D, light: string, dark: string, salt: number) => {
+    ctx.save(); ctx.clip(area);
+    const count = Math.ceil(W * H / 5);
+    for (let i = 0; i < count; i++) {
+      const x = rnd(i, salt) * W * T;
+      const y = rnd(i, salt + 1) * H * T;
+      const r = T * (0.65 + rnd(i, salt + 2) * 1.3);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, (i % 2 ? light : dark) + '55');
+      g.addColorStop(1, (i % 2 ? light : dark) + '00');
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
+    ctx.restore();
+  };
+  stains(region((x, y) => land(x, y) && !path(x, y), 24, 0, false), P.grassLight, P.grassDark, 101);
 
   // 물·늪·빙판·용암(길이 아닌 칸)
   const liquid = (kind: Terrain, base: string, light: string) => {
@@ -175,9 +168,12 @@ export function renderToonMap(w: World, theme = 'forest'): HTMLCanvasElement {
         }
   }
 
-  // 길: 테두리 → 길 → 밝은 가운데 결
-  fillStroke(ctx, region(path, 26, 7, false), P.roadEdge, 0);
-  fillStroke(ctx, region(path, 22, 0.5, false), P.road, 0);
+  // 넓은 중간 띠와 불규칙한 흙 결. 줄마다 같은 타원을 반복하지 않는다.
+  fillStroke(ctx, region(path, 32, 10, false), tone(P.roadEdge, 0.18), 0);
+  fillStroke(ctx, region(path, 30, 5, false), P.roadEdge, 0);
+  const road = region(path, 28, 0.5, false);
+  fillStroke(ctx, road, P.road, 0);
+  stains(road, P.roadLight, P.roadDark, 121);
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       if (!path(x, y)) continue;
@@ -212,32 +208,19 @@ export function renderToonMap(w: World, theme = 'forest'): HTMLCanvasElement {
         }
         continue;
       }
-      if (t === 'swamp') {
-        ctx.fillStyle = `${P.mud}cc`;
-        ctx.fill(ell(X + T / 2, Y + T / 2, T * 0.42, T * 0.36));
-      } else if (t === 'ice') {
-        ctx.fillStyle = `${P.iceLight}cc`;
-        ctx.fill(ell(X + T / 2, Y + T / 2, T * 0.44, T * 0.38));
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(X + 24, Y + 30);
-        ctx.lineTo(X + 44, Y + 48);
-        ctx.lineTo(X + 40, Y + 66);
-        ctx.stroke();
-      } else if (t === 'scorch') {
-        ctx.fillStyle = '#5a3a32cc';
-        ctx.fill(ell(X + T / 2, Y + T / 2, T * 0.44, T * 0.38));
-        ctx.fillStyle = '#ff8a3a';
-        for (let k = 0; k < 3; k++) ctx.fill(ell(X + 20 + rnd(x, y, k) * 56, Y + 20 + rnd(x, y, k + 5) * 56, 4, 3));
-      } else {
-        // 바퀴 자국과 자갈
-        ctx.fillStyle = `${P.roadLight}aa`;
-        ctx.fill(ell(X + T / 2, Y + T / 2, T * 0.32, T * 0.26));
-        ctx.fillStyle = P.roadDark;
-        for (let k = 0; k < 3; k++) ctx.fill(ell(X + 14 + rnd(x, y, 20 + k) * 68, Y + 14 + rnd(x, y, 30 + k) * 68, 4, 3));
+      // 특수 길은 지형 종류별 영역으로 이어 보여 주고, 장식은 얇은 표면 결만 남긴다.
+      if (t === 'scorch') {
+        ctx.fillStyle = '#ff9a4e88';
+        for (let k = 0; k < 2; k++) ctx.fill(ell(X + 15 + rnd(x, y, k) * 66, Y + 15 + rnd(x, y, k + 5) * 66, 3, 2));
       }
     }
+
+  // 다리, 진지·둥지, 특수 칸은 원래 모양을 그대로 둔다. 늪길과 얼음길은 서로 다른 연속 면.
+  for (const [kind, color, shade] of [['swamp', P.mud, P.swamp], ['ice', P.ice, P.iceLight], ['scorch', '#744839', '#c57b50']] as const) {
+    const mask = region((x, y) => path(x, y) && terr(x, y) === kind, 24, 0, false);
+    fillStroke(ctx, mask, color, 0);
+    stains(mask, shade, tone(color, -0.2), kind === 'swamp' ? 133 : kind === 'ice' ? 134 : 135);
+  }
 
   // 칸 장식(나중에 그린 것이 위: 위쪽 줄부터)
   for (let y = 0; y < H; y++)
@@ -392,6 +375,7 @@ export function renderToonMap(w: World, theme = 'forest'): HTMLCanvasElement {
     fillStroke(ctx, flag, '#e8506a', 3);
   }
 
+  drawChapterLandmark(ctx, w);
   inkWash(ctx, W * T, H * T);
   return cv;
 }
@@ -447,33 +431,20 @@ function drawTree(ctx: Ctx, cx: number, by: number, theme: string, r0: number): 
  *  카툰 맵 그림을 그대로 두고 한 번에 같은 분위기로 바꾼다(10챕터 테마 공통) */
 function inkWash(ctx: Ctx, w: number, h: number): void {
   ctx.save();
-  // 채도 낮추기
+  // 바닥은 조용하게, 색은 살리고 큰 음영만 둔다. 바닥에 빗금을 긋지 않는다.
   ctx.globalCompositeOperation = 'saturation';
-  ctx.globalAlpha = 0.55;
+  ctx.globalAlpha = 0.12;
   ctx.fillStyle = '#808080';
   ctx.fillRect(0, 0, w, h);
-  // 낡은 종이빛
-  ctx.globalCompositeOperation = 'multiply';
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = '#d8c4a0';
-  ctx.fillRect(0, 0, w, h);
-  // 먹 빗금(아주 옅게, 전체 결)
   ctx.globalCompositeOperation = 'source-atop';
-  ctx.strokeStyle = 'rgba(20,12,8,0.07)';
-  ctx.lineWidth = 1.5;
-  for (let k = -h; k < w; k += 9) {
-    ctx.beginPath();
-    ctx.moveTo(k, 0);
-    ctx.lineTo(k + h * 0.6, h);
-    ctx.stroke();
-  }
+  ctx.globalAlpha = 1;
   // 먹 얼룩
   for (let i = 0; i < 40; i++) {
     const x = rnd(i, 91) * w;
     const y = rnd(i, 92) * h;
     const r = 30 + rnd(i, 93) * 90;
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, 'rgba(30,18,10,0.1)');
+    g.addColorStop(0, 'rgba(30,18,10,0.035)');
     g.addColorStop(1, 'rgba(30,18,10,0)');
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
@@ -481,7 +452,7 @@ function inkWash(ctx: Ctx, w: number, h: number): void {
   // 가장자리 어둡게
   const v = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.72);
   v.addColorStop(0, 'rgba(0,0,0,0)');
-  v.addColorStop(1, 'rgba(10,6,4,0.55)');
+  v.addColorStop(1, 'rgba(10,6,4,0.12)');
   ctx.fillStyle = v;
   ctx.fillRect(0, 0, w, h);
   ctx.restore();

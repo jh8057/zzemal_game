@@ -34,9 +34,9 @@ export interface MapPalette {
 }
 
 const BASE: MapPalette = {
-  grass: ['#5fb24a', '#69bd52', '#57a845'],
-  grassLight: '#86d064',
-  grassDark: '#4a9a3c',
+  grass: ['#91b977', '#a4cd88', '#80a96d'],
+  grassLight: '#d4df9a',
+  grassDark: '#6f9a67',
   tuft: '#3e8a34',
   cliff: '#8a6644',
   water: '#3a8fe0',
@@ -45,10 +45,10 @@ const BASE: MapPalette = {
   hillLight: '#a2e27e',
   hillDirt: '#9a7450',
   hillEdge: '#2e6a2a',
-  road: '#d8b47c',
+  road: '#dfc79a',
   roadDark: '#c49e68',
   roadLight: '#e8cc98',
-  roadEdge: '#9a7448',
+  roadEdge: '#b0ad78',
   plank: '#a8743e',
   plankGap: '#6e4a28',
   rail: '#3a2414',

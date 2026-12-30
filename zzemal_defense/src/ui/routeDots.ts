@@ -44,7 +44,7 @@ export function drawRouteDots(g: Phaser.GameObjects.Graphics, now: Lane[], next:
       line(6, 0x0b0807, 0.45);
       line(3, FRESH, 0.8);
     }
-    g.fillStyle(0x0b0807, strong ? 0.55 : 0.3).fillCircle(x, y, fresh ? 6 : 4.5);
-    g.fillStyle(fresh ? FRESH : ROAD, fresh ? 1 : strong ? 0.75 : 0.35).fillCircle(x, y, fresh ? 4.5 : 3);
+    g.fillStyle(0x0b0807, strong ? 0.33 : 0.14).fillCircle(x, y, fresh ? 6 : 3.0);
+    g.fillStyle(fresh ? FRESH : ROAD, fresh ? 1 : strong ? 0.60 : 0.25).fillCircle(x, y, fresh ? 4.5 : 2.0);
   }
 }
