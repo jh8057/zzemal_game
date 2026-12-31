@@ -53,10 +53,10 @@
   ],
   "events": [
     {"id":"peddler","name":"숲의 행상","text":"낡은 주머니를 내민다.","choices":[{"label":"카드 둘러보기","costHp":5,"reward":true},{"label":"불티의 온기로 행상 돕기","lead":"ember","costHp":3,"reward":true}]},
-    {"id":"spring","name":"맑은 샘","text":"차가운 물이 바위 틈에서 솟는다.","choices":[{"label":"물을 마시기","heal":5},{"label":"그루와 바위 옮기기","lead":"stump","heal":8}]},
-    {"id":"weaver","name":"나뭇잎 장인","text":"낡은 카드를 가볍게 만들어 주겠다고 한다.","choices":[{"label":"동료의 짐 덜기","discount":1},{"label":"그늘과 지름길 안내하기","lead":"shade","discount":1,"heal":3}]},
-    {"id":"shrine","name":"이끼 사당","text":"작은 공물이 놓여 있다.","choices":[{"label":"공물로 카드 얻기","costHp":4,"reward":true},{"label":"잠시 기도하기","heal":3}]},
-    {"id":"basket","name":"엎어진 바구니","text":"약초와 손질 도구가 흩어져 있다.","choices":[{"label":"약초 챙기기","heal":4},{"label":"도구 챙기기","discount":1}]},
+    {"id":"spring","name":"맑은 샘","text":"차가운 물이 바위 틈에서 솟는다.","choices":[{"label":"물을 마시기","heal":3},{"label":"그루와 바위 옮기기","lead":"stump","heal":5}]},
+    {"id":"weaver","name":"나뭇잎 장인","text":"낡은 카드를 가볍게 만들어 주겠다고 한다.","choices":[{"label":"동료의 짐 덜기","discount":1},{"label":"그늘과 지름길 안내하기","lead":"shade","discount":1,"heal":1}]},
+    {"id":"shrine","name":"이끼 사당","text":"작은 공물이 놓여 있다.","choices":[{"label":"공물로 카드 얻기","costHp":4,"reward":true},{"label":"잠시 기도하기","heal":2}]},
+    {"id":"basket","name":"엎어진 바구니","text":"약초와 손질 도구가 흩어져 있다.","choices":[{"label":"약초 챙기기","heal":2},{"label":"도구 챙기기","discount":1}]},
     {"id":"forge","name":"식은 화덕","text":"카드 한 장을 고칠 수 있는 작업대다.","choices":[{"label":"카드 손질하기","costHp":2,"discount":1},{"label":"불티로 화덕 데우기","lead":"ember","discount":1}]}
   ],
   "nodes": [

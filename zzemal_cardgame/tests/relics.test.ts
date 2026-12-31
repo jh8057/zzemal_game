@@ -17,10 +17,10 @@ describe('유물', () => {
     b.embers = 5;
     const [x, y] = b.hand.map((i) => i.uid);
     play(c, b, x, 0);
-    expect([b.embers, b.foe.hp]).toEqual([4, 70]);
+    expect([b.embers, b.foe.hp]).toEqual([4, c.monsters.elder.hp - 10]);
     b.embers = 2;
     play(c, b, y, 0);
-    expect([b.embers, b.foe.hp]).toEqual([2, 66]);
+    expect([b.embers, b.foe.hp]).toEqual([2, c.monsters.elder.hp - 14]);
   });
   it('재 담는 항아리: 쓰러진 동료마다 불씨를 쌓는다', () => {
     const b = about(held(['urn'], 'owl', ['newt', 'newt', 'duck']), 'wing');

@@ -44,7 +44,7 @@
       }
     },
     {
-      "id": "owl", "name": "붉은눈 올빼미", "hp": 38, "kind": "owl",
+      "id": "owl", "name": "붉은눈 올빼미", "hp": 42, "kind": "owl",
       "pattern": ["peck", "stare", "wing", "stare"],
       "moves": {
         "peck": { "sign": "부리를 딱딱거린다", "pose": "ready", "name": "쪼기", "note": "맨 앞을 6만큼 쫀다", "act": [{ "do": "strike", "n": 6 }] },
@@ -53,14 +53,14 @@
       }
     },
     {
-      "id": "elder", "name": "숲을 삼킨 고목", "hp": 80, "kind": "tree", "boss": true,
+      "id": "elder", "name": "숲을 삼킨 고목", "hp": 84, "kind": "tree", "boss": true,
       "pattern": ["branch", "tremble", "inhale", "roar", "branch", "leaf"],
       "below": 0.5, "pattern2": ["seed", "inhale", "roar", "tremble", "branch"],
       "moves": {
         "branch": { "sign": "가지가 삐걱거린다", "pose": "ready", "name": "가지 내려치기", "note": "맨 앞을 8만큼 내려친다", "act": [{ "do": "strike", "n": 8 }] },
         "tremble": { "sign": "땅이 살짝 떨린다", "pose": "low", "name": "뿌리 창", "note": "맨 뒤 동료를 10만큼 찌른다. 수풀도 소용없다", "act": [{ "do": "snipe", "n": 10 }] },
         "inhale": { "sign": "숨을 크게 들이쉰다", "pose": "swell", "name": "들숨", "note": "이번 차례에는 아무 일도 없다. 다음 차례에 큰 숨결이 온다", "act": [] },
-        "roar": { "sign": "옹이 속이 붉게 빛난다", "pose": "glow", "name": "삼키는 숨결", "note": "대열 전체와 나에게 11", "act": [{ "do": "sweep", "n": 11 }, { "do": "direct", "n": 11 }] },
+        "roar": { "sign": "옹이 속이 붉게 빛난다", "pose": "glow", "name": "삼키는 숨결", "note": "대열 전체에 13, 나에게 14", "act": [{ "do": "sweep", "n": 13 }, { "do": "direct", "n": 14 }] },
         "leaf": { "sign": "마른 잎이 우수수 진다", "pose": "ready", "name": "허물 벗기", "note": "불씨를 절반 꺼뜨리고 체력을 6 회복한다", "act": [{ "do": "douse" }, { "do": "mend", "n": 6 }] },
         "seed": { "sign": "가지 끝에 꼬투리가 맺힌다", "pose": "swell", "name": "꼬투리 터뜨리기", "note": "어린 나무 하나가 돋는다. 맨 앞을 4만큼 친다", "act": [{ "do": "summon", "id": "sapling", "count": 1 }, { "do": "strike", "n": 4 }] }
       }
