@@ -215,7 +215,7 @@ func _perform(skill_id: String) -> void:
 
 ## 타이밍 고리 하나를 띄우고 판정을 기다린다.
 func _timing(skill_id: String, targets: Array) -> String:
-	ring = TimingRing.from_config(now_ms(), state.config, state.mods, rng)
+	ring = TimingRing.from_config(now_ms(), state.config, state.mods, rng, state.skill(skill_id).get("ring", {}))
 	EventBus.action_started.emit(actor, skill_id, targets, ring.hit_ms - now_ms(), {})
 	EventBus.timing_started.emit(targets, ring)
 	while not ring.finished(now_ms()):

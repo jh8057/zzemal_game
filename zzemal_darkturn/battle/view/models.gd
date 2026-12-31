@@ -49,13 +49,69 @@ static func _sword(b: Node3D, hand: Vector3, length: float = 0.9) -> void:
 	L.part(b, L.box(0.26, 0.05, 0.06), Color(0.4, 0.3, 0.15), hand + Vector3(0, 0.08, -0.05), Vector3(-20, 0, 0), 0.5)
 
 
+## 직업의 원래 무기를 담는 노드. arm()이 이것을 산 무기로 갈아 끼운다. pair: 두 손이 비어 단검을 한 쌍 들 수 있는지.
+static func _held(b: Node3D, hands: Dictionary, pair := true) -> Node3D:
+	var n := Node3D.new()
+	n.name = "Weapon"
+	n.set_meta("hand", hands["right"])
+	n.set_meta("pair", pair)
+	b.add_child(n)
+	return n
+
+
+## 산 무기를 손에 쥐여 준다. 무기가 없거나 녹슨 검이면 직업의 원래 무기를 그대로 든다.
+static func arm(body: Node3D, weapon: String) -> void:
+	var held := body.get_node_or_null("Weapon")
+	if held != null and _weapon(body, held.get_meta("hand"), weapon, held.get_meta("pair")):
+		held.free()
+
+
+## 상점 무기의 모양. 멀리서도 윤곽으로 구별되게 크게 만든다. 모양이 따로 없는 무기면 false.
+static func _weapon(b: Node3D, hand: Vector3, id: String, pair: bool) -> bool:
+	var w := Node3D.new()
+	w.position = hand + Vector3(0.04, 0, -0.12)
+	w.rotation_degrees = Vector3(-20, 0, -8)
+	var wood := Color(0.36, 0.25, 0.15)
+	var iron := STEEL.darkened(0.25)
+	match id:
+		"war_axe":   # 양날 도끼
+			L.part(w, L.box(0.07, 1.5, 0.07), wood, Vector3(0, 0.45, 0))
+			for s in [-1, 1]:
+				L.part(w, L.prism(0.62, 0.36, 0.06), STEEL.lightened(0.15), Vector3(0.2 * s, 1.0, 0), Vector3(0, 0, 90 * s), 0.7)
+			L.part(w, L.box(0.14, 0.2, 0.1), iron, Vector3(0, 1.0, 0), Vector3.ZERO, 0.6)
+		"ritual_dagger":   # 보랏빛 날의 단검 한 쌍
+			var glow := Color(0.65, 0.25, 0.95)
+			for x in ([0.0, -hand.x * 2.0 - 0.04] if pair else [0.0]):
+				L.part(w, L.prism(0.13, 0.55, 0.04), glow.lightened(0.35), Vector3(x, 0.4, 0), Vector3.ZERO, 0.3, glow * 0.7)
+				L.part(w, L.box(0.24, 0.05, 0.07), Color(0.6, 0.45, 0.2), Vector3(x, 0.12, 0), Vector3.ZERO, 0.7)
+				L.part(w, L.box(0.05, 0.16, 0.05), DARK, Vector3(x, 0.02, 0))
+		"funeral_spear":   # 키를 넘는 창과 검은 조기
+			L.part(w, L.box(0.05, 2.5, 0.05), wood.darkened(0.3), Vector3(0, 0.6, 0))
+			L.part(w, L.prism(0.2, 0.5, 0.05), BONE, Vector3(0, 2.08, 0), Vector3.ZERO, 0.4)
+			L.part(w, L.box(0.32, 0.5, 0.02), Color(0.32, 0.05, 0.08), Vector3(0.18, 1.55, 0.02), Vector3(0, 0, -6))
+		"bell_hammer":   # 긴 자루 끝에 가로로 매단 구리 종
+			L.part(w, L.box(0.08, 1.5, 0.08), wood, Vector3(0, 0.45, 0))
+			L.part(w, L.cyl(0.12, 0.3, 0.5, 8), Color(0.72, 0.45, 0.2), Vector3(0.12, 1.22, 0), Vector3(0, 0, 90), 0.8, Color(0.12, 0.06, 0.015))
+			L.part(w, L.box(0.24, 0.3, 0.3), Color(0.5, 0.32, 0.15), Vector3(-0.2, 1.22, 0), Vector3.ZERO, 0.7)
+		"blood_saw":   # 이빨이 늘어선 넓은 날
+			L.part(w, L.box(0.3, 1.15, 0.05), Color(0.5, 0.34, 0.34), Vector3(0, 0.75, 0), Vector3.ZERO, 0.5)
+			for i in 6:
+				L.part(w, L.prism(0.18, 0.15, 0.05), Color(0.78, 0.1, 0.1), Vector3(0.21, 0.28 + i * 0.18, 0), Vector3(0, 0, -90), 0.3, Color(0.35, 0.02, 0.02))
+			L.part(w, L.box(0.4, 0.07, 0.1), DARK, Vector3(0, 0.14, 0))
+		_:
+			w.free()
+			return false
+	b.add_child(w)
+	return true
+
+
 static func _knight(b: Node3D, c: Color) -> void:
 	var h := _humanoid(b, c, c.darkened(0.3), STEEL, 1.1)
 	L.part(b, L.cyl(0.21, 0.23, 0.32, 7), STEEL, Vector3(0, 1.68, 0), Vector3.ZERO, 0.7)
 	L.part(b, L.box(0.3, 0.04, 0.05), DARK, Vector3(0, 1.7, -0.21))
 	L.part(b, L.box(0.62, 0.95, 0.05), Color(0.35, 0.06, 0.08), Vector3(0, 1.0, 0.24), Vector3(8, 0, 0))
 	L.part(b, L.box(0.75, 0.12, 0.32), STEEL, Vector3(0, 1.42, 0), Vector3.ZERO, 0.7)
-	_sword(b, h["right"], 1.0)
+	_sword(_held(b, h), h["right"], 1.0)
 
 
 static func _shieldbearer(b: Node3D, c: Color) -> void:
@@ -63,17 +119,18 @@ static func _shieldbearer(b: Node3D, c: Color) -> void:
 	L.part(b, L.cyl(0.22, 0.24, 0.26, 6), STEEL, Vector3(0, 1.7, 0), Vector3.ZERO, 0.6)
 	L.part(b, L.box(0.75, 1.15, 0.09), c.darkened(0.1), h["left"] + Vector3(0.1, 0.35, -0.3), Vector3(0, 20, 0))
 	L.part(b, L.ball(0.12, 5, 3), STEEL, h["left"] + Vector3(0.1, 0.4, -0.37), Vector3.ZERO, 0.8)
-	L.part(b, L.cyl(0.04, 0.04, 0.6), Color(0.35, 0.25, 0.15), h["right"] + Vector3(0, 0.2, -0.1))
-	L.part(b, L.ball(0.12, 5, 3), STEEL, h["right"] + Vector3(0, 0.52, -0.1), Vector3.ZERO, 0.8)
+	var held := _held(b, h, false)
+	L.part(held, L.cyl(0.04, 0.04, 0.6), Color(0.35, 0.25, 0.15), h["right"] + Vector3(0, 0.2, -0.1))
+	L.part(held, L.ball(0.12, 5, 3), STEEL, h["right"] + Vector3(0, 0.52, -0.1), Vector3.ZERO, 0.8)
 
 
 static func _archer(b: Node3D, c: Color) -> void:
 	var h := _humanoid(b, c, Color(0.25, 0.2, 0.15), SKIN, 0.9)
 	L.part(b, L.cyl(0.0, 0.26, 0.45, 6), c.darkened(0.2), Vector3(0, 1.78, 0.03))
 	L.part(b, L.box(0.5, 0.9, 0.04), c.darkened(0.35), Vector3(0, 1.05, 0.2), Vector3(6, 0, 0))
-	var bow := L.part(b, L.torus(0.55, 0.6, 12), Color(0.35, 0.22, 0.1), h["left"] + Vector3(-0.05, 0.45, -0.2), Vector3(0, 0, 90))
-	bow.scale = Vector3(1, 1, 0.35)
 	L.part(b, L.cyl(0.08, 0.08, 0.55), Color(0.3, 0.2, 0.12), Vector3(0.12, 1.25, 0.22), Vector3(-15, 0, 10))
+	var bow := L.part(_held(b, h), L.torus(0.55, 0.6, 12), Color(0.35, 0.22, 0.1), h["left"] + Vector3(-0.05, 0.45, -0.2), Vector3(0, 0, 90))
+	bow.scale = Vector3(1, 1, 0.35)
 
 
 static func _eyes(b: Node3D, y: float, z: float, spread: float, col: Color = RED_EYE) -> void:

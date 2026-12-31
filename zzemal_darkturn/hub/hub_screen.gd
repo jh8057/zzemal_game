@@ -138,6 +138,7 @@ func _spawn(units: Dictionary, member: Dictionary, pos: Vector3) -> void:
 	var data: Dictionary = units.get(member["class_id"], {})
 	var c: Array = data.get("color", [0.5, 0.5, 0.5])
 	var m: Node3D = Models.build(data.get("model", "knight"), Color(c[0], c[1], c[2]))
+	Models.arm(m.get_node("Body"), member.get("equip", {}).get("weapon", ""))
 	m.position = pos
 	_models.add_child(m)
 	m.look_at(Vector3(1.2, 0, 1.5), Vector3.UP)

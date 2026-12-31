@@ -97,6 +97,8 @@ func depart() -> void:
 	Rewards.assign_encounters(map["nodes"], DataDB.table("encounters"), int(cfg("map").get("normal2_from", 3)), rng, meta.clears)
 	run = DungeonRun.new(map, meta.party, max_hps, int(cfg("map").get("sight", 1)))
 	run.oaths = active_oaths()
+	for uid in meta.party:
+		run.heal_mult[uid] = UnitFactory.heal_mult_of(meta.members[uid], DataDB.table("items"))
 	goto("map")
 
 

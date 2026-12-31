@@ -54,6 +54,14 @@ static func mods_text(mods: Dictionary) -> String:
 	return ", ".join(parts)
 
 
+## 장비의 수치와, 무기라면 그 무기의 평타 설명.
+static func item_text(it: Dictionary) -> String:
+	var out := mods_text(it["mods"])
+	if it["slot"] == "weapon":
+		out += "\n" + (String(DataDB.skill(it["attack"])["desc"]) if it.has("attack") else "평타는 직업의 기본 공격 그대로다.")
+	return out
+
+
 func _class_line(class_id: String) -> String:
 	var d: Dictionary = DataDB.unit(class_id)
 	var skills: Array = []
@@ -152,7 +160,7 @@ func shop() -> void:
 	for id in table:
 		var it: Dictionary = table[id]
 		items.append({"id": id, "label": "%s  %dG" % [it["name"], int(it["price"])], "disabled": meta.gold < int(it["price"]),
-			"desc": "%s · %s · 보유 %d" % [SLOT_NAMES[it["slot"]], mods_text(it["mods"]), meta.inventory.count(id)]})
+			"desc": "%s · 보유 %d · %s" % [SLOT_NAMES[it["slot"]], meta.inventory.count(id), item_text(it)]})
 	_menu("장비 상점 (골드 %d)" % meta.gold, items, _on_shop_buy, true)
 
 
@@ -195,7 +203,7 @@ func equip_pick(uid: String, slot_name: String) -> void:
 	for id in meta.inventory:
 		if table[id]["slot"] == slot_name and not seen.has(id):
 			seen[id] = true
-			items.append({"id": id, "label": table[id]["name"], "desc": mods_text(table[id]["mods"])})
+			items.append({"id": id, "label": table[id]["name"], "desc": item_text(table[id])})
 	var menu = _menu(SLOT_NAMES[slot_name] + " 선택", items, func(id, _j):
 		if id == "":
 			meta.unequip(uid, slot_name)

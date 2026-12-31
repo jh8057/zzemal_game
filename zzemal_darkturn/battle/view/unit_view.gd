@@ -34,6 +34,7 @@ func setup(u, emerge: bool = false) -> void:
 	add_child(_model)
 	_model.rotation.y = _facing_angle()
 	_body = _model.get_node("Body")
+	Models.arm(_body, u.weapon)
 	_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_flash_mat.albedo_color = Color(1, 1, 1, 0)

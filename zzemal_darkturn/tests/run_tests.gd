@@ -47,6 +47,7 @@ func _init() -> void:
 	test_ambush()
 	test_summon_and_loadout()
 	test_combo()
+	test_weapon_attacks()
 	test_blood_ghoul()
 	test_bloater()
 	test_bell_warden()
@@ -490,10 +491,10 @@ func test_summon_and_loadout() -> void:
 	st.add_enemy(g)
 	check(g in st.enemies and g.pos != c.pos, "소환된 적은 다른 자리에 합류")
 	var member := {"uid": "hero", "class_id": "hero", "loadout": {"q": "whirlwind"}}
-	var skills := UnitFactory.loadout_skills(member, D["units"]["hero"])
+	var skills := UnitFactory.loadout_skills(member, D["units"]["hero"], D["items"])
 	check(skills == ["slash", "whirlwind", "dash"], "스킬 편성 반영 (%s)" % [skills])
 	member["loadout"]["e"] = "nope"
-	check(UnitFactory.loadout_skills(member, D["units"]["hero"])[2] == "dash", "잘못된 편성은 기본값")
+	check(UnitFactory.loadout_skills(member, D["units"]["hero"], D["items"])[2] == "dash", "잘못된 편성은 기본값")
 
 
 func _runit(id: String, table: String, ally: bool):
@@ -540,6 +541,72 @@ func test_combo() -> void:
 	st3.resolve(archer, "shot", [g3], {}, TimingRing.GOOD)
 	st3.resolve(archer, "shot", [g3], {}, TimingRing.GOOD)
 	check(g3.statuses.get("marked") == archer, "사격 마무리 → 표식")
+
+
+## 무기가 평타를 정한다(T-02): 편성, 고리, 관통, 완벽 보너스, 빗나감, 회복 절반.
+func test_weapon_attacks() -> void:
+	for id in R["items"]:
+		var attack: String = R["items"][id].get("attack", "")
+		if attack != "":
+			check(R["items"][id]["slot"] == "weapon" and R["skills"][attack].has("combo") and R["skills"][attack].has("short"), "%s의 평타 %s 존재" % [id, attack])
+	var member := {"uid": "hero", "class_id": "archer", "equip": {"weapon": "war_axe"}}
+	var u = UnitFactory.build_ally(member, R["units"], R["items"], {}, 1, -1)
+	check(u.skills[0] == "axe_chop" and u.weapon == "war_axe" and u.heal_mult == 1.0, "낀 무기의 평타를 쓴다")
+	member["equip"] = {"weapon": "rusty_blade"}
+	check(UnitFactory.build_ally(member, R["units"], R["items"], {}, 1, -1).skills[0] == "shot", "녹슨 검은 직업의 평타 그대로")
+	member["equip"] = {}
+	check(UnitFactory.build_ally(member, R["units"], R["items"], {}, 1, -1).skills[0] == "shot", "무기가 없어도 직업의 평타")
+	var cfg: Dictionary = R["config"]
+	var plain = TimingRing.from_config(0.0, cfg, {}, _rng(4))
+	var axe = TimingRing.from_config(0.0, cfg, {}, _rng(4), R["skills"]["axe_chop"]["ring"])
+	var dagger = TimingRing.from_config(0.0, cfg, {}, _rng(4), R["skills"]["dagger_flurry"]["ring"])
+	check(axe.hit_ms > plain.hit_ms and axe.perfect_ms < plain.perfect_ms, "도끼: 고리가 느리고 판정이 좁다")
+	check(dagger.hit_ms < plain.hit_ms and is_equal_approx(dagger.perfect_ms, plain.perfect_ms), "단검: 고리가 빠르고 판정 폭은 같다")
+
+	var hero = _runit("hero", "units", true)
+	var g1 = _runit("ghoul", "enemies", false)
+	var g2 = _runit("ghoul", "enemies", false)
+	var g3 = _runit("ghoul", "enemies", false)
+	var st = _rstate([hero], [g1, g2, g3])
+	st.begin_turn(hero)
+	var two: Array = st.targets_for(hero, "spear_thrust", g2)
+	check(two.size() == 2 and g2 in two, "창: 고른 적과 다른 적 하나")
+	st.resolve(hero, "spear_thrust", two, {}, TimingRing.GOOD)
+	two = st.targets_for(hero, "spear_thrust", g2)
+	check(st.targets_after_timing(hero, "spear_thrust", two, g2, TimingRing.MISS).size() == 2, "창: 마지막 타를 빗나가도 둘 다 스친다")
+	var last: Array = st.resolve(hero, "spear_thrust", two, {}, TimingRing.GOOD)
+	check(not last[0].get("finisher", false), "마무리가 없는 무기는 마무리로 치지 않는다")
+
+	st.begin_turn(hero)
+	var hp: int = g1.hp
+	st.resolve(hero, "bell_toll", [g1], {}, TimingRing.GOOD)
+	var good: int = hp - g1.hp
+	g1.hp = g1.max_hp
+	st.begin_turn(hero)
+	st.resolve(hero, "bell_toll", [g1], {}, TimingRing.MISS)
+	check(absi((g1.max_hp - g1.hp) - roundi(good * 0.33)) <= 1, "종 망치: 빗나가면 3분의 1 (%d / %d)" % [g1.max_hp - g1.hp, good])
+	g1.hp = g1.max_hp
+	g3.hp = 0
+	var times := [g1.next_time, g2.next_time, g3.next_time, hero.next_time]
+	st.begin_turn(hero)
+	st.resolve(hero, "bell_toll", [g1], {}, TimingRing.PERFECT)
+	var late: float = st.timeline.action_cost / g2.speed * float(R["skills"]["bell_toll"]["perfect_delay"])
+	check(is_equal_approx(g1.next_time, times[0] + late) and is_equal_approx(g2.next_time, times[1] + late) and g3.next_time == times[2] and hero.next_time == times[3], "종 망치 완벽: 살아 있는 적 모두만 늦어진다")
+
+	hero.hp = 50
+	hero.heal_mult = 0.5
+	st.begin_turn(hero)
+	st.resolve(hero, "saw_rip", [g2], {}, TimingRing.PERFECT)
+	check(hero.hp == 53, "톱: 완벽마다 HP 3(절반으로 줄지 않는다)")
+	st.resolve(hero, "saw_rip", [g2], {}, TimingRing.GOOD)
+	check(hero.hp == 53, "톱: 좋음은 회복 없음")
+	check(hero.heal(10) == 5 and hero.hp == 58, "톱: 다른 회복은 절반")
+	var map := MapGenerator.generate(D["config"]["map"], _rng(3))
+	var run = DungeonRun.new(map, ["hero", "m1"], {"hero": 100, "m1": 100}, 1)
+	run.hp = {"hero": 20, "m1": 20}
+	run.heal_mult = {"hero": UnitFactory.heal_mult_of({"equip": {"weapon": "blood_saw"}}, R["items"])}
+	run.heal_pct(0.4)
+	check(int(run.hp["hero"]) == 40 and int(run.hp["m1"]) == 60, "톱: 모닥불 회복도 절반")
 
 
 ## 피 빠는 구울(2026-12-12, 임시): 피 빨기는 깎은 체력의 60%를 되찾는다
@@ -664,7 +731,7 @@ func test_attack_preview() -> void:
 		["자기 표식", "archer", {"marked": "self"}, {}, 1.0], ["방패병", "shieldbearer", {}, {"stagger_bonus": 0.3}, 1.0],
 		["처형", "archer", {}, {"execute_bonus": 0.4}, 0.45], ["박자", "hero", {}, {"perfect_chain": 0.1}, 1.0], ["축복", "archer", {}, {}, 1.0]]
 	for c in cases:
-		for id in R["units"][c[1]]["skills"] + ["heavy_strike", "volley"]:
+		for id in R["units"][c[1]]["skills"] + ["heavy_strike", "volley", "axe_chop", "dagger_flurry", "spear_thrust", "bell_toll", "saw_rip"]:
 			for timing in [TimingRing.GOOD, TimingRing.PERFECT]:
 				var a = _runit(c[1], "units", true)
 				var b = _runit("archer", "units", true)

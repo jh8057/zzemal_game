@@ -14,17 +14,23 @@ static func build_ally(member: Dictionary, units: Dictionary, items: Dictionary,
 		base[stat] = float(base.get(stat, 0)) + float(bonus.get(stat, 0)) + float(mods.get(stat, 0))
 	if member.get("name", "") != "":
 		base["name"] = member["name"]
-	base["skills"] = loadout_skills(member, base)
+	base["skills"] = loadout_skills(member, base, items)
 	var u = Unit.from_data(member.get("class_id", ""), base, true, slot)
 	u.uid = member.get("uid", "")
+	u.weapon = member.get("equip", {}).get("weapon", "")
+	u.heal_mult = heal_mult_of(member, items)
 	if hp_now >= 0:
 		u.hp = clampi(hp_now, 0, u.max_hp)
 	return u
 
 
-## 기본 스킬 + 편성한 Q/E 스킬(없으면 후보 첫 번째). 반환 순서 = [confirm, skill_1, skill_2] 키 순서.
-static func loadout_skills(member: Dictionary, base: Dictionary) -> Array:
+## 평타 + 편성한 Q/E 스킬(없으면 후보 첫 번째). 반환 순서 = [confirm, skill_1, skill_2] 키 순서.
+## 평타는 직업의 기본 공격이고, 낀 무기에 "attack"이 있으면 그 무기의 공격으로 바뀐다.
+static func loadout_skills(member: Dictionary, base: Dictionary, items: Dictionary) -> Array:
 	var out: Array = base.get("skills", []).duplicate()
+	var attack: String = items.get(member.get("equip", {}).get("weapon", ""), {}).get("attack", "")
+	if attack != "":
+		out[0] = attack
 	var pool: Dictionary = base.get("skill_pool", {})
 	var chosen: Dictionary = member.get("loadout", {})
 	for key in ["q", "e"]:
@@ -53,6 +59,15 @@ static func equipment_bonus(equip: Dictionary, items: Dictionary) -> Dictionary:
 		var m: Dictionary = item.get("mods", {})
 		for stat in m:
 			out[stat] = float(out.get(stat, 0)) + float(m[stat])
+	return out
+
+
+## 장비가 정하는 받는 회복 배율. 전투 밖 회복(모닥불 등)에도 쓴다.
+static func heal_mult_of(member: Dictionary, items: Dictionary) -> float:
+	var out := 1.0
+	var equip: Dictionary = member.get("equip", {})
+	for slot_name in equip:
+		out *= float(items.get(equip[slot_name], {}).get("heal_mult", 1.0))
 	return out
 
 

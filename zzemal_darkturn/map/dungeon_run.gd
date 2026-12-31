@@ -11,6 +11,7 @@ var visited: Array = []
 var party: Array = []        # 출정 멤버 uid (슬롯 순서)
 var hp: Dictionary = {}      # uid → 현재 HP
 var max_hp: Dictionary = {}  # uid → 최대 HP
+var heal_mult: Dictionary = {}  # uid → 받는 회복 배율(적지 않으면 1)
 var gold_earned := 0
 var relics_gained: Array = []
 var relic_dry := 0           # 확률 보상(일반 전투 등)에서 연달아 유물을 못 받은 횟수
@@ -70,13 +71,14 @@ func living() -> Array:
 ## 생존자 HP를 amount만큼 회복(음수면 피해, 최소 1). 쓰러진 사람은 그대로.
 func change_hp_all(amount: int) -> void:
 	for uid in living():
-		hp[uid] = clampi(int(hp[uid]) + amount, 1, int(max_hp.get(uid, 1)))
+		var change := roundi(amount * float(heal_mult.get(uid, 1.0))) if amount > 0 else amount
+		hp[uid] = clampi(int(hp[uid]) + change, 1, int(max_hp.get(uid, 1)))
 
 
 func heal_pct(pct: float) -> void:
 	for uid in living():
 		var m := int(max_hp.get(uid, 1))
-		hp[uid] = mini(m, int(hp[uid]) + roundi(m * pct))
+		hp[uid] = mini(m, int(hp[uid]) + roundi(m * pct * float(heal_mult.get(uid, 1.0))))
 
 
 ## 전투 결과 반영. hero_uid는 쓰러져도 승리 시 1 HP로 일어난다(임시 규칙).

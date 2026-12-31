@@ -16,6 +16,99 @@
       "sweep": true
     }
   },
+  "axe_chop": {
+    "name": "도끼 찍기",
+    "power": 1.0,
+    "range": 1.8,
+    "cooldown": 0,
+    "recover_ms": 320,
+    "target": "enemy",
+    "combo": [
+      1.1,
+      2.7
+    ],
+    "finisher": {
+      "stagger": true
+    },
+    "ring": {
+      "lead": 1.25,
+      "window": 0.85
+    },
+    "short": "마무리 비틀거림 · 판정 좁음",
+    "desc": "평타. 2연타. 고리가 느리고 판정이 좁지만, 2타째가 무겁다. 맞히면 비틀거림(받는 피해 +30%)."
+  },
+  "dagger_flurry": {
+    "name": "단검 난무",
+    "power": 1.0,
+    "range": 1.8,
+    "cooldown": 0,
+    "recover_ms": 110,
+    "target": "enemy",
+    "combo": [
+      0.55,
+      0.55,
+      0.55,
+      0.55,
+      1.0
+    ],
+    "finisher": {
+      "mark": true
+    },
+    "ring": {
+      "lead": 0.6
+    },
+    "short": "마무리 표식 · 빠른 고리",
+    "desc": "평타. 빠른 고리로 5연타. 5타째를 맞히면 표식(다른 아군의 다음 공격 +30%). 한 타가 가벼워 방어력이 높은 적에게 약하다."
+  },
+  "spear_thrust": {
+    "name": "꿰뚫기",
+    "power": 1.0,
+    "range": 1.8,
+    "cooldown": 0,
+    "recover_ms": 240,
+    "target": "enemy",
+    "combo": [
+      1.0,
+      1.3
+    ],
+    "pierce": 2,
+    "short": "매번 두 적을 꿰뚫음",
+    "desc": "평타. 2연타. 모든 타격이 고른 적과 다른 적 하나를 함께 꿰뚫는다."
+  },
+  "bell_toll": {
+    "name": "종 울리기",
+    "power": 1.0,
+    "range": 1.8,
+    "cooldown": 0,
+    "recover_ms": 420,
+    "target": "enemy",
+    "combo": [
+      3.2
+    ],
+    "miss_mult": 0.33,
+    "perfect_delay": 0.35,
+    "ring": {
+      "lead": 1.25
+    },
+    "short": "완벽이면 적 모두 늦어짐",
+    "desc": "평타. 무거운 한 방. 완벽하게 맞히면 종소리가 울려 적 모두의 다음 차례가 늦어진다. 빗나가면 피해가 3분의 1이다."
+  },
+  "saw_rip": {
+    "name": "톱질",
+    "power": 1.0,
+    "range": 1.8,
+    "cooldown": 0,
+    "recover_ms": 220,
+    "target": "enemy",
+    "combo": [
+      0.75,
+      0.85,
+      1.2
+    ],
+    "perfect_heal": 3,
+    "short": "완벽마다 HP 3 회복",
+    "desc": "평타. 3연타. 완벽한 타격마다 HP 3을 되찾는다. 이 톱을 든 동안 다른 회복은 절반만 받는다."
+  },
   "heavy_strike": {
     "name": "처형",
     "power": 2.4,
