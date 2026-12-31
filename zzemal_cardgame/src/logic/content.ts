@@ -69,8 +69,9 @@ export interface Content {
 const CARD_DO = new Set(['ember', 'emberDouble', 'emberHit', 'burst', 'draw', 'heal', 'ward', 'buff', 'buffAll', 'buffAdjacent', 'buffAhead', 'buffOthers', 'recall', 'recallAhead', 'returnSelf', 'rushFront', 'toBack', 'reverse', 'harvest']);
 const FOE_DO = new Set(['strike', 'direct', 'sweep', 'snipe', 'mend', 'bind', 'douse', 'dizzy', 'summon', 'ifCrowd', 'ifAttacked']);
 const PASSIVES = new Set(['sparkAdjacent', 'leadAura', 'moveBuff', 'spikes', 'hpAttack', 'coverBehind', 'solo', 'allVanguard', 'growAnyway']);
-const FIERCE_DO = new Set(['cull', 'perHand', 'drag']);
 const RELIC_RULES = new Set(['emberKeep', 'fallEmber', 'backQuick', 'thirdDraw', 'calmWard', 'heir', 'backVanguard', 'lineMax', 'lineAtk']);
+
+const FIERCE_DO = new Set(['cull', 'perHand', 'drag']);
 
 function byId<T extends { id: string }>(what: string, list: T[], errors: string[]): Record<string, T> {
   const out: Record<string, T> = {};
