@@ -28,7 +28,7 @@ describe('전설의 유대', () => {
   });
   it('불티 3단계: 불티가 서 있을 때만 터뜨린 불씨가 절반 남는다', () => {
     const run = (level: number, line: string[]) => { const b = close(level, 'elder', line, ['puff']); b.embers = 9; play(c, b, b.hand[0].uid, 0); return [b.embers, b.foe.hp]; };
-    expect([run(2, ['ember']), run(3, ['ember']), run(3, ['duck'])]).toEqual([[0, 62], [4, 62], [0, 62]]);
+    expect([run(2, ['ember']), run(3, ['ember']), run(3, ['duck'])]).toEqual([[0, c.monsters.elder.hp - 18], [4, c.monsters.elder.hp - 18], [0, c.monsters.elder.hp - 18]]);
   });
   it('그늘 1단계: 바로 앞 동료만 한 번 더 공격한다', () => {
     const b = close(1, 'elder', ['duck', 'cat'], ['shade']);
