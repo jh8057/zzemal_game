@@ -1,8 +1,9 @@
 // 난이도 가늠용 자동 플레이. 봇 규칙은 bots.ts에 있다.
 // 실행: npm run simulate -- [챕터 번호, 생략하면 전부]   VERBOSE=1이면 라운드별 체력·골드 출력
 // BOT=smart|arrow|naive 로 한 봇만 돌릴 수 있다(생략하면 셋 다).
-import { CHAPTERS, ENEMIES } from '../src/config';
-import { BOT_NAME, botDeck, play, type BotKind } from './bots';
+import { CHAPTERS, COMMANDS, ENEMIES } from '../src/config';
+import { COMMAND_ORDER } from '../src/logic/commands';
+import { BOT_NAME, botCommand, botDeck, play, type BotKind } from './bots';
 
 // 실험용 손잡이: GOLD=시작 골드 배율, KILL=처치 골드 배율(설정 파일을 바꾸기 전에 가늠할 때)
 const GOLD_MUL = Number(process.env.GOLD ?? 1);
@@ -18,8 +19,16 @@ for (const ch of CHAPTERS) {
   if (only !== null && ch.id !== only) continue;
   const parts: string[] = [];
   for (const bot of BOTS) {
-    const r = play(ch, bot, botDeck(ch, bot));
-    parts.push(`${BOT_NAME[bot]} ${r.won ? `승리 ${r.hp}/20` : `패배(${r.round}라운드)`}${r.boss.length ? ` [${r.boss.join(', ')}]` : ''}${bot === 'smart' && process.env.DECK ? ` 덱 ${r.deck.join(',')}` : ''}`);
+    const deck = botDeck(ch, bot);
+    // COMMANDS=1이면 공략 봇의 덱으로 지휘 기술 네 가지를 견준다
+    if (process.env.COMMANDS && bot === 'smart')
+      for (const c of COMMAND_ORDER) {
+        const v = play(ch, bot, deck, c);
+        console.log(`  ${ch.id}챕터 ${COMMANDS[c].name}: ${v.won ? `승리 ${v.hp}/20` : `패배(${v.round}라운드)`}`);
+      }
+    const command = botCommand(ch, bot, deck);
+    const r = play(ch, bot, deck, command);
+    parts.push(`${BOT_NAME[bot]} ${r.won ? `승리 ${r.hp}/20` : `패배(${r.round}라운드)`} · ${COMMANDS[command].name}${r.boss.length ? ` [${r.boss.join(', ')}]` : ''}${bot === 'smart' && process.env.DECK ? ` 덱 ${r.deck.join(',')}` : ''}`);
     if (verbose) {
       console.log(`  [${BOT_NAME[bot]}]`);
       for (const l of r.log) console.log(l);

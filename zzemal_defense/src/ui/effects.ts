@@ -11,6 +11,7 @@ export interface Effect {
   points?: { x: number; y: number }[];
   /** poof: 쓰러질 때 튀는 픽셀 파편 */
   bits?: { vx: number; vy: number; size: number }[];
+  /** poof 파편 색, pulse 고리 색 */
   color?: number;
   x: number;
   y: number;
@@ -80,7 +81,7 @@ export function drawEffects(g: Phaser.GameObjects.Graphics, effects: Effect[], d
       g.fillStyle(0x9ad1ff, 0.35 * k);
       for (const q of ef.tiles) g.fillRect(q.x * TILE + 3, TOP + q.y * TILE + 3, TILE - 6, TILE - 6);
     } else {
-      g.lineStyle(3, 0x9ad1ff, 0.8 * k);
+      g.lineStyle(3, ef.color ?? 0x9ad1ff, 0.8 * k);
       g.strokeCircle(ef.x * TILE, TOP + ef.y * TILE, ef.radius * TILE * (1 - k * 0.6));
     }
   }

@@ -46,7 +46,7 @@ describe('타워가 깎은 체력 기록', () => {
   it('화살비 피해는 어느 타워 몫도 아니다', () => {
     const { w, e } = setup(['arrow']);
     w.towers[0].cooldown = 999; // 아처 타워는 쏘지 않게
-    expect(w.castRain({ x: e.x, y: e.y }).ok).toBe(true);
+    expect(w.castCommand({ x: e.x, y: e.y }).ok).toBe(true);
     expect(e.hp).toBeLessThan(1e6);
     expect(w.towers[0].dealt ?? 0).toBe(0);
     expect(w.topTower()).toBeNull();

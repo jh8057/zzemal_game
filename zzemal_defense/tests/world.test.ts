@@ -781,15 +781,15 @@ describe('화살비(액티브 기술, 2026-12-10)', () => {
     const at = { x: 3.5, y: 0.5 };
     expect(w.rainTargets({ x: 9, y: 0.5 })).toEqual([]);
     expect(w.rainTargets(at)).toEqual([base, near]);
-    expect(w.rainCooldownLeft()).toBe(0);
+    expect(w.commandCooldownLeft()).toBe(0);
     expect(w.enemies.map((e) => e.hp)).toEqual([500, 500, 500, 500]);
-    expect(w.castRain(at).ok).toBe(true);
+    expect(w.castCommand(at).ok).toBe(true);
     expect(w.enemies.filter((e) => e.hp < 500)).toEqual([base, near]);
   });
 
   it('전투 중에만 쓸 수 있다', () => {
     const w = W(CH1);
-    expect(w.castRain({ x: 10, y: 5 }).ok).toBe(false);
+    expect(w.castCommand({ x: 10, y: 5 }).ok).toBe(false);
   });
 
   it('반경 안 적에게만 피해를 주고, 재사용 시간 동안 다시 못 쓴다', () => {
@@ -798,14 +798,14 @@ describe('화살비(액티브 기술, 2026-12-10)', () => {
     w.step(0.05);
     const e = w.enemies[0];
     const hp = e.hp;
-    expect(w.castRain({ x: e.x - ARROW_RAIN.radius - 0.5, y: e.y }).ok).toBe(true);
+    expect(w.castCommand({ x: e.x - ARROW_RAIN.radius - 0.5, y: e.y }).ok).toBe(true);
     expect(e.hp).toBe(hp); // 반경 밖
-    expect(w.rainCooldownLeft()).toBe(ARROW_RAIN.cooldown);
-    const again = w.castRain({ x: e.x, y: e.y });
+    expect(w.commandCooldownLeft()).toBe(ARROW_RAIN.cooldown);
+    const again = w.castCommand({ x: e.x, y: e.y });
     expect(again.ok).toBe(false);
     expect(again.reason).toContain('초 뒤');
-    w.rainReadyAt = w.time;
-    expect(w.castRain({ x: e.x, y: e.y }).ok).toBe(true);
+    w.commandReadyAt = w.time;
+    expect(w.castCommand({ x: e.x, y: e.y }).ok).toBe(true);
     expect(e.hp).toBeLessThan(hp);
     expect(w.events.some((ev) => ev.type === 'rain')).toBe(true);
   });
@@ -819,7 +819,7 @@ describe('화살비(액티브 기술, 2026-12-10)', () => {
     const e = w.enemies[0];
     e.hp = 1;
     const gold = w.gold;
-    w.castRain({ x: e.x, y: e.y });
+    w.castCommand({ x: e.x, y: e.y });
     expect(w.enemies.includes(e)).toBe(false);
     expect(w.gold).toBeGreaterThan(gold);
     w.round = 5;
@@ -830,16 +830,18 @@ describe('화살비(액티브 기술, 2026-12-10)', () => {
 describe('얼음 숨결(액티브 기술, 2026-12-12)', () => {
   it('전투 중에만 쓸 수 있다', () => {
     const w = new World(CH1);
-    expect(w.castBreath().ok).toBe(false);
+    w.setCommand('breath');
+    expect(w.castCommand().ok).toBe(false);
   });
 
   it('보이는 적을 멈추고, 재사용 시간 동안 다시 못 쓴다', () => {
     const w = new World(CH1);
+    w.setCommand('breath');
     w.startRound();
     w.step(0.05);
     const e = w.enemies[0];
-    expect(w.castBreath().ok).toBe(true);
-    expect(w.breathCooldownLeft()).toBe(FROST_BREATH.cooldown);
+    expect(w.castCommand().ok).toBe(true);
+    expect(w.commandCooldownLeft()).toBe(FROST_BREATH.cooldown);
     const dist = e.dist;
     w.step(1);
     expect(e.dist).toBe(dist); // 멈춤
@@ -847,7 +849,7 @@ describe('얼음 숨결(액티브 기술, 2026-12-12)', () => {
     w.step(FROST_BREATH.seconds);
     w.step(0.5);
     expect(e.dist).toBeGreaterThan(dist); // 풀리면 다시 걷는다
-    const again = w.castBreath();
+    const again = w.castCommand();
     expect(again.ok).toBe(false);
     expect(again.reason).toContain('초 뒤');
     expect(w.events.some((ev) => ev.type === 'breath')).toBe(true);
@@ -857,6 +859,7 @@ describe('얼음 숨결(액티브 기술, 2026-12-12)', () => {
     const kinds = Object.keys(ENEMIES) as (keyof typeof ENEMIES)[];
     const bossKind = kinds.find((k) => ENEMIES[k].boss)!;
     const w = new World(CH1);
+    w.setCommand('breath');
     w.startRound();
     w.step(0.05);
     const other = w.enemies[0];
@@ -866,12 +869,12 @@ describe('얼음 숨결(액티브 기술, 2026-12-12)', () => {
     other.slowUntil = w.time + 10;
     b.slowFactor = 0.3; // 보스에 이미 더 센 감속
     b.slowUntil = w.time + 10;
-    w.castBreath();
+    w.castCommand();
     expect(other.slowFactor).toBe(0);
     expect(b.slowFactor).toBe(0.3);
     b.slowUntil = w.time; // 감속이 끝난 보스
-    w.breathReadyAt = w.time;
-    w.castBreath();
+    w.commandReadyAt = w.time;
+    w.castCommand();
     expect(b.slowFactor).toBe(FROST_BREATH.bossFactor);
   });
 });

@@ -63,7 +63,7 @@ function deckScreen(filter: DeckFilter, page: number, pointer = { x: -1, y: -1 }
   const world = new World(CH10);
   drawDeckPick(r.ui, r.g, {
     world, pick: world.deck, view: { filter, page }, setView: () => {}, pointer,
-    soldierKey: (id) => id, fitScale: () => 1, toggle: (id) => toggled.push(id), reset: () => {}, confirm: () => {},
+    soldierKey: (id) => id, fitScale: () => 1, toggle: (id) => toggled.push(id), pickCommand: () => {}, reset: () => {}, confirm: () => {},
   });
   return { ...r, toggled };
 }

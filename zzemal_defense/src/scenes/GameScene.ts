@@ -21,6 +21,7 @@ import {
   DECK_SIZE,
   defaultDeck,
   soldierById,
+  type CommandKind,
 } from '../config';
 import type { Point } from '../logic/grid';
 import { Sfx } from '../audio/sfx';
@@ -38,6 +39,7 @@ import { MAP_BOTTOM, MAP_H, MAP_W, PLACE, RIGHT_X, UI, pf } from '../ui/theme';
 import { loadProgress, recordClear, starsFor, type Progress } from '../logic/progress';
 import { loadEndlessBest, recordEndless, type EndlessBest } from '../logic/endless';
 import { challengeId, challengeName, challengeState, chapterChallenges, loadChallenges, recordChallenges, type ChallengeProgress } from '../logic/challenges';
+import { loadCommand, saveCommand } from '../logic/commands';
 import { World } from '../logic/world';
 import { Bgm, type Mood } from '../audio/bgm';
 import { ENEMY_COLOR } from '../pixel/sprites';
@@ -253,6 +255,7 @@ export class GameScene extends Phaser.Scene {
   private newGame(index: number): void {
     this.chapterIndex = index;
     this.world = new World(CHAPTERS[index]);
+    this.world.setCommand(loadCommand());
     this.clearRecorded = false;
     this.endlessNewBest = false;
     this.endlessRecorded = false;
@@ -332,7 +335,7 @@ export class GameScene extends Phaser.Scene {
     const m = this.mode;
     if (m.kind === 'rain') {
       // 화살비는 칸 가운데가 아니라 누른 자리에 떨어진다
-      const res = w.castRain({ x: (p.x - MAP_X) / TILE, y: (p.y - TOP) / TILE });
+      const res = w.castCommand({ x: (p.x - MAP_X) / TILE, y: (p.y - TOP) / TILE });
       if (res.ok) {
         this.sfx.play('rain');
         this.mode = { kind: 'none' };
@@ -381,24 +384,21 @@ export class GameScene extends Phaser.Scene {
     this.selectedTower = null;
   }
 
-  /** 화살비 겨누기를 켜고 끈다(전투 중, 재사용 시간이 끝났을 때만) */
-  private toggleRain(): void {
+  /** 지휘 기술(Q): 화살비는 겨누기를 켜고 끄고, 나머지는 바로 쓴다 */
+  private useCommand(): void {
     const w = this.world;
     if (this.mode.kind === 'rain') {
       this.mode = { kind: 'none' };
       return;
     }
-    if (w.phase !== 'wave') return this.pushMessage('화살비는 전투 중에만 쓸 수 있어요', 'warn');
-    const left = w.rainCooldownLeft();
-    if (left > 0) return this.pushMessage(`화살비는 ${Math.ceil(left)}초 뒤에 다시 쓸 수 있어요`, 'warn');
-    this.toggleMode({ kind: 'rain' });
+    const res = w.command === 'rain' ? w.checkCommand() : w.castCommand();
+    if (!res.ok) return this.pushMessage(res.reason ?? '', 'warn');
+    if (w.command === 'rain') this.toggleMode({ kind: 'rain' });
+    else this.sfx.play(w.command);
   }
 
-  /** 얼음 숨결: 겨누지 않고 바로 맵 위 적 전부를 얼린다 */
-  private castBreath(): void {
-    const res = this.world.castBreath();
-    if (!res.ok) return this.pushMessage(res.reason ?? '', 'warn');
-    this.sfx.play('breath');
+  private pickCommand(kind: CommandKind): void {
+    if (this.world.setCommand(kind).ok) saveCommand(kind);
   }
 
   private upgradeSelected(): void {
@@ -524,10 +524,7 @@ export class GameScene extends Phaser.Scene {
         this.toggleSound();
         break;
       case 'KeyQ':
-        this.toggleRain();
-        break;
-      case 'KeyW':
-        this.castBreath();
+        this.useCommand();
         break;
       case 'KeyE':
         if (w.phase === 'won') this.continueEndless();
@@ -630,6 +627,23 @@ export class GameScene extends Phaser.Scene {
           // 얼린 적마다 하늘색 고리가 번쩍인다(서리 타워 효과 재사용)
           for (const f of ev.frozen) this.effects.push({ kind: 'pulse', x: f.x, y: f.y, radius: 0.6, life: 0.6, max: 0.6 });
           break;
+        case 'drum':
+          // 진지에서 금빛 북소리가 퍼져 나간다
+          for (const k of [1, 2, 3]) {
+            const c = w.map.camps[Math.floor(w.map.camps.length / 2)];
+            this.effects.push({ kind: 'pulse', x: c.x + 0.5, y: c.y + 0.5, radius: k * 1.6, life: 0.4 + k * 0.2, max: 0.4 + k * 0.2, color: 0xffc94d });
+          }
+          break;
+        case 'aid':
+          for (const a of ev.healed) {
+            this.effects.push({ kind: 'pulse', x: a.x, y: a.y, radius: 0.8, life: 0.7, max: 0.7, color: 0x7ee05a });
+            const t = this.add
+              .text(MAP_X + a.x * TILE, TOP + a.y * TILE - 24, `+${Math.round(a.amount)}`, { ...pf(14), color: '#a8f08a', stroke: '#12240c', strokeThickness: 4 })
+              .setOrigin(0.5)
+              .setDepth(4);
+            this.floaters.push({ text: t, life: 1.1 });
+          }
+          break;
         case 'rain':
           this.effects.push({ kind: 'rain', x: ev.x, y: ev.y, radius: ev.radius, life: 0.5, max: 0.5 });
           break;
@@ -719,6 +733,16 @@ export class GameScene extends Phaser.Scene {
     const t = this.time.now / 1000;
     this.sprites.sync(w, this.speed, this.paused || this.menuOpen ? 0 : realDt);
     this.shadowG.clear();
+
+    // 돌격 북소리가 울리는 동안 병사마다 금빛 물결이 솟는다
+    if (w.drumLeft() > 0)
+      for (const tw of w.towers) {
+        const k = (t * 2.2 + tw.id * 0.3) % 1;
+        const cx = tw.x * TILE + TILE / 2;
+        const cy = TOP + (tw.y + 1) * TILE - 6;
+        g.fillStyle(0xffa63d, 0.28).fillEllipse(cx, cy, 46, 18);
+        g.lineStyle(3, 0xffd54a, 1 - k).strokeEllipse(cx, cy - k * 34, 40 + k * 10, 14 + k * 4);
+      }
 
     for (const tw of w.towers) {
       if (tw.kind !== 'drum' && w.buffOf(tw) > 0) {
@@ -949,6 +973,7 @@ export class GameScene extends Phaser.Scene {
         soldierKey: (id, kind, lv) => soldierKey(id, kind, lv),
         fitScale: (key, box, max) => this.fitScale(key, box, max),
         toggle: (id) => this.toggleDeckPick(id),
+        pickCommand: (kind) => this.pickCommand(kind),
         reset: () => (this.deckPick = defaultDeck(this.world.chapter)),
         confirm: () => this.confirmDeck(),
       });
@@ -974,8 +999,7 @@ export class GameScene extends Phaser.Scene {
       fitScale: (key, box, max) => this.fitScale(key, box, max),
       pickSoldier: (id) => this.toggleMode({ kind: 'soldier', id }),
       startRound: () => this.startRound(),
-      toggleRain: () => this.toggleRain(),
-      castBreath: () => this.castBreath(),
+      useCommand: () => this.useCommand(),
     });
   }
 
