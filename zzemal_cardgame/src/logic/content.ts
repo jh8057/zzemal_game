@@ -30,6 +30,7 @@ export interface Relic { id: string; name: string; clan: Clan; rule: RelicRule; 
 export type FoeEffect =
   | { do: 'strike' | 'direct' | 'sweep' | 'snipe' | 'mend'; n: number }
   | { do: 'bind' | 'douse' | 'dizzy' }
+  | { do: 'cull' | 'perHand'; n: number } | { do: 'drag' } // 사나운 괴물만 쓴다
   | { do: 'summon'; id: string; count: number }
   | { do: 'ifCrowd'; min: number; then: FoeEffect[]; else?: FoeEffect[] }
   | { do: 'ifAttacked'; then: FoeEffect[]; else?: FoeEffect[] };
@@ -37,6 +38,7 @@ export type FoeEffect =
 export interface Move { sign: string; pose: string; name: string; note: string; stance?: { thorns?: number }; act: FoeEffect[] }
 export interface Monster {
   id: string; name: string; hp: number; kind: string; boss?: boolean;
+  base?: string; // 사나운 괴물이면 원래 괴물의 id. 물려받은 기술은 도감과 소리도 원래 괴물의 것이다
   pattern: string[]; below?: number; pattern2?: string[]; moves: Record<string, Move>;
 }
 export interface Minion { id: string; name: string; atk: number; hp: number }
@@ -67,6 +69,7 @@ export interface Content {
 const CARD_DO = new Set(['ember', 'emberDouble', 'emberHit', 'burst', 'draw', 'heal', 'ward', 'buff', 'buffAll', 'buffAdjacent', 'buffAhead', 'buffOthers', 'recall', 'recallAhead', 'returnSelf', 'rushFront', 'toBack', 'reverse', 'harvest']);
 const FOE_DO = new Set(['strike', 'direct', 'sweep', 'snipe', 'mend', 'bind', 'douse', 'dizzy', 'summon', 'ifCrowd', 'ifAttacked']);
 const PASSIVES = new Set(['sparkAdjacent', 'leadAura', 'moveBuff', 'spikes', 'hpAttack', 'coverBehind', 'solo', 'allVanguard', 'growAnyway']);
+const FIERCE_DO = new Set(['cull', 'perHand', 'drag']);
 const RELIC_RULES = new Set(['emberKeep', 'fallEmber', 'backQuick', 'thirdDraw', 'calmWard', 'heir', 'backVanguard', 'lineMax', 'lineAtk']);
 
 function byId<T extends { id: string }>(what: string, list: T[], errors: string[]): Record<string, T> {
@@ -82,7 +85,14 @@ export function parseContent(cardsJson: any, monstersJson: any, fieldJson: any):
   const errors: string[] = [];
   const cards = byId<Card>('카드', cardsJson.cards, errors);
   const relics = byId<Relic>('유물', cardsJson.relics, errors);
-  const monsters = byId<Monster>('괴물', monstersJson.monsters, errors);
+  const plain: Monster[] = monstersJson.monsters;
+  const fierce = (monstersJson.fierce as Monster[]).flatMap((f): Monster[] => {
+    const base = plain.find((m) => m.id === f.base);
+    if (!base) { errors.push(`${f.id}: 없는 원래 괴물 ${f.base}`); return []; }
+    for (const k of Object.keys(f.moves)) if (base.moves[k]) errors.push(`${f.id}: 원래 괴물의 기술을 덮어씀 ${k}`);
+    return [{ ...f, kind: f.id, moves: { ...base.moves, ...f.moves } }];
+  });
+  const monsters = byId<Monster>('괴물', [...plain, ...fierce], errors);
   const minions = byId<Minion>('졸개', monstersJson.minions, errors);
   const events = byId<TrailEvent>('길가의 일', fieldJson.events, errors);
   const nodes = byId<MapNode>('지도', fieldJson.nodes, errors);
@@ -108,7 +118,7 @@ export function parseContent(cardsJson: any, monstersJson: any, fieldJson: any):
     if (n !== rules.deckSize - 1) errors.push(`추천 덱 ${r.name}: 전설을 뺀 ${rules.deckSize - 1}장이어야 함 (${n}장)`);
   }
   const checkAct = (where: string, list: FoeEffect[]): void => list.forEach((e) => {
-    if (!FOE_DO.has(e.do)) errors.push(`${where}: 모르는 기술 ${e.do}`);
+    if (!FOE_DO.has(e.do) && !FIERCE_DO.has(e.do)) errors.push(`${where}: 모르는 기술 ${e.do}`);
     if (e.do === 'summon' && !minions[e.id]) errors.push(`${where}: 없는 졸개 ${e.id}`);
     if (e.do === 'ifCrowd' || e.do === 'ifAttacked') { checkAct(where, e.then); checkAct(where, e.else ?? []); }
   });

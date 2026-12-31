@@ -66,6 +66,43 @@
       }
     }
   ],
+  "fierce": [
+    {
+      "id": "wolf-fierce", "base": "wolf", "name": "흉터 난 잿빛 이빨", "hp": 40,
+      "pattern": ["claw", "sniff", "sift", "claw"],
+      "moves": {
+        "sift": { "sign": "눈을 가늘게 뜨고 대열을 하나하나 훑는다", "pose": "odd", "name": "약한 놈 고르기", "note": "어디에 서 있든 체력이 가장 낮은 동료를 9만큼 문다. 막지 못한 피해는 나에게 온다", "act": [{ "do": "cull", "n": 9 }] }
+      }
+    },
+    {
+      "id": "hog-fierce", "base": "hog", "name": "엄니 부러진 멧돼지", "hp": 40,
+      "pattern": ["butt", "bristle", "settle", "charge"],
+      "moves": {
+        "settle": { "sign": "가시를 눕히고 낮게 웅크린다", "pose": "odd", "name": "웅크렸다 들이받기", "note": "이 낌새가 보이는 턴에 아무도 공격하지 않으면 맨 앞을 15만큼 들이받는다. 공격받으면 주춤해 3만 준다", "act": [{ "do": "ifAttacked", "then": [{ "do": "strike", "n": 3 }], "else": [{ "do": "strike", "n": 15 }] }] }
+      }
+    },
+    {
+      "id": "shroom-fierce", "base": "shroom", "name": "이끼 덮인 꾸벅버섯", "hp": 48,
+      "pattern": ["nod", "swell", "nod", "sink", "drip"],
+      "moves": {
+        "sink": { "sign": "갓이 납작하게 내려앉는다", "pose": "odd", "name": "뿌리실 뻗기", "note": "동료가 셋보다 적으면 나에게 12. 셋 이상이면 뿌리실이 흩어져 대열 전체에 2", "act": [{ "do": "ifCrowd", "min": 3, "then": [{ "do": "sweep", "n": 2 }], "else": [{ "do": "direct", "n": 12 }] }] }
+      }
+    },
+    {
+      "id": "spider-fierce", "base": "spider", "name": "흰무늬 그물 어미", "hp": 44,
+      "pattern": ["bite", "thread", "reel", "belly"],
+      "moves": {
+        "reel": { "sign": "실 한 가닥이 대열 너머로 팽팽해진다", "pose": "odd", "name": "낚아채기", "note": "맨 뒤 동료를 맨 앞으로 끌어낸 뒤 8만큼 문다", "act": [{ "do": "drag" }, { "do": "strike", "n": 8 }] }
+      }
+    },
+    {
+      "id": "owl-fierce", "base": "owl", "name": "밤을 새운 올빼미", "hp": 50,
+      "pattern": ["peck", "stare", "tilt", "wing"],
+      "moves": {
+        "tilt": { "sign": "고개를 갸웃하며 한쪽 눈을 감는다", "pose": "odd", "name": "속셈 엿보기", "note": "손에 남긴 카드 한 장마다 나에게 2", "act": [{ "do": "perHand", "n": 2 }] }
+      }
+    }
+  ],
   "minions": [
     { "id": "spiderling", "name": "새끼 거미", "atk": 2, "hp": 2 },
     { "id": "sapling", "name": "어린 나무", "atk": 3, "hp": 5 }

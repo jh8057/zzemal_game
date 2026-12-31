@@ -370,7 +370,7 @@ export function attack(c: Content, b: Battle, uid: number, target: Target, on: O
   }
   const thorns = currentMove(c, b).stance?.thorns;
   if (thorns && target === 'foe') {
-    remember(b, moveKey(c, b));
+    remember(c, b, moveKey(c, b));
     u.hp -= thorns; // 가시는 스스로 찔린 것이라 대신 맞아 줄 수 없다
     on({ t: 'hit', who: u.uid, n: thorns }, b);
   }
@@ -380,8 +380,13 @@ export function attack(c: Content, b: Battle, uid: number, target: Target, on: O
   return true;
 }
 
-function remember(b: Battle, key: string): void {
-  const full = `${b.foe.id}.${key}`;
+/** 기술의 주인. 사나운 괴물이 물려받은 기술은 원래 괴물의 것이라, 도감과 소리가 이어진다 */
+export function moveOwner(c: Content, foe: string, key: string): string {
+  const base = c.monsters[foe]?.base;
+  return base && c.monsters[base].moves[key] ? base : foe;
+}
+function remember(c: Content, b: Battle, key: string): void {
+  const full = `${moveOwner(c, b.foe.id, key)}.${key}`;
   if (!b.seen.includes(full)) b.seen.push(full);
 }
 
@@ -415,7 +420,7 @@ function foeTurn(c: Content, b: Battle, on: OnEvent): void {
   on({ t: 'move', key }, b);
   const name = c.monsters[b.foe.id].moves[key].name;
   for (const e of currentMove(c, b).act) foeAct(c, b, e, name, on);
-  remember(b, key);
+  remember(c, b, key);
   bury(c, b, on);
   for (const m of [...b.minions]) {
     if (b.result || !b.minions.includes(m) || !settled.has(m.uid)) continue;
@@ -463,5 +468,14 @@ function foeAct(c: Content, b: Battle, e: FoeEffect, name: string, on: OnEvent):
     }
     case 'ifCrowd': return (b.line.length >= e.min ? e.then : e.else ?? []).forEach((x) => foeAct(c, b, x, name, on));
     case 'ifAttacked': return (b.attacked ? e.then : e.else ?? []).forEach((x) => foeAct(c, b, x, name, on));
+    case 'cull': {
+      // 체력이 같으면 앞에 선 동료를 문다
+      const weak = b.line.reduce<Unit | undefined>((w, u) => (!w || u.hp < w.hp ? u : w), undefined);
+      const over = weak ? hurtUnit(c, b, weak, e.n, on) : e.n;
+      if (over > 0) hurtMe(b, weak ? over + b.ward : over, name, on);
+      return bury(c, b, on);
+    }
+    case 'drag': if (b.line.length > 1) setLine(c, b, [b.line[b.line.length - 1], ...b.line.slice(0, -1)], on); return;
+    case 'perHand': return hurtMe(b, b.hand.length * e.n, name, on);
   }
 }

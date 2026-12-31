@@ -3,6 +3,7 @@ import { relicArt } from '../art/relics.ts';
 import { forestBack, legendArt, monsterArt, travelerArt } from '../art/gallery.ts';
 import { content as c } from '../data.ts';
 import { campHeal, deckReady, legendsOwned, whyNotAdd, MAX_DECKS, type Adventure } from '../logic/adventure.ts';
+import { moveOwner } from '../logic/battle.ts';
 import { cardHtml, detailHtml, rich } from './card-view.ts';
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (ch) => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[ch]!));
@@ -48,7 +49,7 @@ export const camp = (a: Adventure): string => `<section class="pick camp"><div c
   <div class="resting">${travelerArt()}${legendArt(a.lead!)}</div><h1>야영지</h1>
   <p>불가에 앉아 체력을 ${Math.min(campHeal(c, a), a.maxHp - a.hp)} 회복해요. 지금 ${a.hp} / ${a.maxHp}${a.lead === 'stump' ? '<br>그루가 바람을 막아 줘서 더 푹 쉬어요.' : ''}</p><div class="go"><button data-act="leave-camp">나중에 쉬기</button><button class="primary" data-act="rest">쉬고 떠나기</button></div></section>`;
 
-const notes = (a: Adventure, foe: string): string => Object.entries(c.monsters[foe].moves).map(([k, v]) => (a.known.includes(`${foe}.${k}`)
+const notes = (a: Adventure, foe: string): string => Object.entries(c.monsters[foe].moves).map(([k, v]) => (a.known.includes(`${moveOwner(c, foe, k)}.${k}`)
   ? `<li><b>${v.sign}</b><span>${v.name}: ${v.note}</span></li>` : '<li class="blank"><b>아직 모르는 낌새</b><span>겪어 보면 적혀요</span></li>')).join('');
 
 export const defeat = (a: Adventure): string => `<section class="pick defeat"><div class="back">${forestBack()}</div>
@@ -72,7 +73,7 @@ export const rulesModal = (): string => `<div class="sheet"><h1>걷고 싸우는
   <h2>카드에 적힌 말</h2><dl>${Object.entries(c.keywords).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
   <div class="foot"><small>스페이스 살펴보기 · E 턴 끝내기 · A 모두 공격 · Esc 취소</small><button data-act="reset">처음부터 새로 시작</button><button class="primary" data-act="close">알겠어요</button></div></div>`;
 
-export const codexModal = (a: Adventure): string => `<div class="sheet codex"><h1>괴물 도감</h1><div>${Object.values(c.monsters).map((m) => (a.met.includes(m.id)
+export const codexModal = (a: Adventure): string => `<div class="sheet codex"><h1>괴물 도감</h1><div>${Object.values(c.monsters).filter((m) => !m.base || a.met.includes(m.id)).map((m) => (a.met.includes(m.id)
   ? `<article><i>${monsterArt(m.kind)}</i><div><h2>${m.name} <small>체력 ${m.hp}</small></h2><ul class="notes">${notes(a, m.id)}</ul></div></article>`
   : `<article class="unmet"><i>${monsterArt(m.kind)}</i><div><h2>???</h2><p>아직 만나지 못했어요.</p></div></article>`)).join('')}</div>
   <div class="foot"><button class="primary" data-act="close">닫기</button></div></div>`;
