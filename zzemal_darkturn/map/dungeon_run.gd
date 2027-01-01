@@ -17,6 +17,7 @@ var relic_dry := 0           # 확률 보상(일반 전투 등)에서 연달아 
 var fallen: Array = []       # 이번 런에서 쓰러진 동료 uid
 var curse := 0               # 이벤트 저주 횟수(적 공격력 증가)
 var oaths: Array = []        # 이번 출정에 걸고 온 맹세 id
+var forged: Array = []       # 모닥불에서 벼린 스킬 [{uid, skill}]. 출정이 끝나면 사라진다
 var revealed := {}           # 방 종류가 보이는 방 id
 var note := ""               # 맵 화면에 한 번 띄울 알림
 var sight := 1
@@ -61,6 +62,14 @@ func move_to(id: String) -> Dictionary:
 	for r in MapGen.within(map["nodes"], current, sight):
 		revealed[r] = true
 	return {"node": node(id), "fresh": fresh}
+
+
+## 지금 방에서 steps칸 안의 방을 모두 보이게 한다(불침번). 새로 보인 방 수를 돌려준다.
+func scout(steps: int) -> int:
+	var before := revealed.size()
+	for r in MapGen.within(map["nodes"], current, steps):
+		revealed[r] = true
+	return revealed.size() - before
 
 
 func living() -> Array:

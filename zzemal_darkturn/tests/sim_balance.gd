@@ -1,6 +1,7 @@
 extends SceneTree
 ## 난이도 가늠용 전투 시뮬레이션(화면 없음, 테스트 묶음에는 넣지 않는다).
-## 실행: godot --headless --path . -s res://tests/sim_balance.gd [-- --n=300 --perfect=0.3 --miss=0.25 --oaths=blood_oath,stone_oath]
+## 실행: godot --headless --path . -s res://tests/sim_balance.gd [-- --n=300 --perfect=0.3 --miss=0.25 --oaths=blood_oath,stone_oath --forge=heavy_strike]
+## --forge: 벼린 스킬로 싸운다. 출정 흉내에서는 첫 모닥불에서 벼린 것으로 친다.
 ## 맹세는 적 HP·공격과 모닥불 회복만 반영한다(판정 구간은 --perfect·--miss로 흉내 낸다).
 ## 봇: 고른 대상 = HP가 가장 낮은 적. Q 스킬이 준비되면 쓰고, 아니면 평타.
 ##     방패병은 기사 HP가 절반 아래면 도발, 아군 HP가 30% 아래이고 노림받으면 방어.
@@ -13,6 +14,7 @@ const Combo = preload("res://battle/logic/combo.gd")
 const Ambush = preload("res://battle/logic/ambush.gd")
 const Rewards = preload("res://map/rewards.gd")
 const RelicEffects = preload("res://battle/logic/relic_effects.gd")
+const Forge = preload("res://battle/logic/forge.gd")
 const DataDBScript = preload("res://core/data_db.gd")
 
 var T := {}
@@ -20,6 +22,8 @@ var rng := RandomNumberGenerator.new()
 var p_perfect := 0.3
 var p_miss := 0.25
 var n := 300
+var forged: Array = []   # 벼린 스킬 id
+var skills := {}         # 지금 전투에 쓰는 스킬 표
 var oath := {}   # 걸어 둔 맹세의 효과 합계
 
 
@@ -36,6 +40,9 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--oaths="):
 			oath = RelicEffects.compute(Array(a.trim_prefix("--oaths=").split(",")), T["oaths"])
+		elif a.begins_with("--forge="):
+			forged = Array(a.trim_prefix("--forge=").split(","))
+	skills = Forge.apply(T["skills"], T["forge"], forged)
 	rng.seed = 11
 	print("timing: perfect %.0f%% miss %.0f%%" % [p_perfect * 100, p_miss * 100])
 	for kind_depth in [["battle", 0], ["battle", 1], ["battle", 3], ["elite", 2], ["elite", 4], ["mimic", 1], ["ambush", 2], ["boss", 5], ["boss", 5, 1]]:
@@ -73,7 +80,7 @@ func battle(kind: String, depth: int, hp: Dictionary = {}, clears: int = 0) -> D
 	if kind in ["ambush", "mimic"]:
 		mods["enemy_first"] = 1.0
 	var allies := _party(hp)
-	var st = BattleState.new(allies, _enemies(kind, depth, mods, clears), T["skills"], T["config"], mods)
+	var st = BattleState.new(allies, _enemies(kind, depth, mods, clears), skills, T["config"], mods)
 	var ambush := Ambush.roll(kind, depth, T["config"], T["encounters"], rng)
 	var turns := 0
 	while st.outcome() == null and turns < 400:
@@ -167,6 +174,12 @@ func _report(kind: String, depth: int, clears: int = 0) -> void:
 	print("%-7s 깊이 %d: 승률 %3.0f%%  파티 HP 손실 평균 %3.0f%%  차례 %.0f" % [kind, depth, 100.0 * wins / n, 100.0 * loss / n, float(turns) / n])
 
 
+func _heal(hp: Dictionary, key: String) -> void:
+	for u in _party():
+		if int(hp.get(u.uid, u.max_hp)) > 0:
+			hp[u.uid] = mini(u.max_hp, int(hp.get(u.uid, u.max_hp)) + roundi(u.max_hp * float(T["config"]["rest"][key]) * (1.0 - float(oath.get("rest_heal_cut", 0)))))
+
+
 ## 최단 경로 출정 흉내: 전투 3 → 휴식 → 정예 → 전투 → 보스 앞 모닥불 → 보스. 전투 사이 회복 없음(휴식 30%만).
 func _run_report() -> void:
 	var clears := 0
@@ -175,11 +188,15 @@ func _run_report() -> void:
 	for i in n:
 		var hp := {}
 		var ok := true
+		skills = T["skills"]
 		var si := 0
 		for step in [["battle", 0], ["battle", 1], ["battle", 2], ["rest", 0], ["elite", 3], ["battle", 4], ["rest", 0], ["boss", 5]]:
+			if step[0] == "rest" and skills != Forge.apply(T["skills"], T["forge"], forged):
+				skills = Forge.apply(T["skills"], T["forge"], forged)
+				_heal(hp, "forge_heal_pct")
+				continue
 			if step[0] == "rest":
-				for u in _party():
-					hp[u.uid] = mini(u.max_hp, int(hp.get(u.uid, u.max_hp)) + roundi(u.max_hp * float(T["config"]["rest"]["heal_pct"]) * (1.0 - float(oath.get("rest_heal_cut", 0)))))
+				_heal(hp, "heal_pct")
 				continue
 			if step[0] == "boss":
 				reach_boss += 1

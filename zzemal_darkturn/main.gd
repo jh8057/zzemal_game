@@ -7,6 +7,7 @@ const SCREENS := {
 	"battle": "res://battle/view/battle_scene.gd",
 	"reward": "res://map/reward_screen.gd",
 	"event": "res://map/event_screen.gd",
+	"rest": "res://map/rest_screen.gd",
 	"message": "res://ui/message_screen.gd",
 }
 
@@ -17,6 +18,7 @@ const HINTS := {
 	"battle": "",
 	"reward": "←→ 고르기   {confirm} 결정   (마우스 클릭도 가능)",
 	"event": "↑↓ 고르기   {confirm} 결정",
+	"rest": "←→ 고르기   {confirm} 결정   (마우스 클릭도 가능)",
 	"message": "{confirm} 계속",
 }
 

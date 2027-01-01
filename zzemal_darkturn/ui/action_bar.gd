@@ -11,6 +11,7 @@ const TimingRing = preload("res://battle/logic/timing_ring.gd")
 const SLOT_KEYS := ["confirm", "skill_1", "skill_2"]
 const DAMAGE := Color(0.95, 0.85, 0.7)
 const KILL := Color(1, 0.55, 0.15)   # 쓰러뜨릴 수 있음(처형 눈금과 같은 주황)
+const FORGED := Color(1, 0.72, 0.3)  # 모닥불에서 벼린 스킬
 
 var flow
 var _name := ThemeSetup.label("", 17, ThemeSetup.ACCENT)
@@ -76,7 +77,7 @@ func _slot(action: String, skill_id: String, reason: String) -> PanelContainer:
 	var key := KeyHelp.keys(action).split(" / ")[0]
 	var s: Dictionary = flow.state.skill(skill_id)
 	for l in [ThemeSetup.label(key, 12, Color(1, 1, 1, 0.5)),
-			ThemeSetup.label(String(s.get("name", skill_id)), 16, ThemeSetup.TEXT if ok else Color(0.5, 0.48, 0.45)),
+			ThemeSetup.label(String(s.get("name", skill_id)), 16, (FORGED if s.get("forged", false) else ThemeSetup.TEXT) if ok else Color(0.5, 0.48, 0.45)),
 			ThemeSetup.label(_sub_text(s) if ok else reason, 11, Color(1, 1, 1, 0.45) if ok else Color(0.9, 0.45, 0.35, 0.8))]:
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		col.add_child(l)
@@ -114,4 +115,6 @@ func _sub_text(s: Dictionary) -> String:
 		parts.append("%d명" % int(s["pierce"]))
 	if int(s.get("cooldown", 0)) > 0:
 		parts.append("대기 %d턴" % int(s["cooldown"]))
+	if s.get("forged", false):
+		parts.append(String(s.get("short", "")))
 	return " · ".join(parts) if not parts.is_empty() else String(s.get("short", ""))

@@ -31,7 +31,7 @@ func setup(params: Dictionary) -> void:
 func _ready() -> void:
 	_camera = DungeonSet.build_battle(self)
 	var data := GameState.build_battle(_kind)
-	var state = BattleState.new(data["allies"], data["enemies"], DataDB.table("skills"), DataDB.config(), data["mods"])
+	var state = BattleState.new(data["allies"], data["enemies"], GameState.battle_skills(), DataDB.config(), data["mods"])
 	_flow = BattleFlow.new()
 	_flow.name = "BattleFlow"
 	add_child(_flow)
