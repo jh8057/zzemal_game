@@ -31,6 +31,7 @@ import { placementHints } from '../ui/infoText';
 import { drawBanner, drawBossBars, drawToasts, type Banner, type Toast, type Tone } from '../ui/mapOverlays';
 import { drawEffects, type Effect } from '../ui/effects';
 import { drawTerrainFx } from '../ui/terrainFx';
+import { LanternView } from '../ui/lanternView';
 import { drawRouteDots } from '../ui/routeDots';
 import { drawHerald, type HeraldIntro } from '../ui/herald';
 import { drawEnemyPanel } from '../ui/enemyPanel';
@@ -110,6 +111,7 @@ export class GameScene extends Phaser.Scene {
   private deckView: DeckView = { filter: 'all', page: 0 };
   // 픽셀 아트 챕터용
   private sprites!: UnitSprites;
+  private lanterns!: LanternView;
   // 챕터 시작 연출(컨셉 방향 18차): 전령이 달려와 외치고 야영지로 들어간다
   private fxG!: Phaser.GameObjects.Graphics;
   private intro: HeraldIntro | null = null;
@@ -175,6 +177,7 @@ export class GameScene extends Phaser.Scene {
     this.fxG = this.add.graphics().setDepth(1.92).setPosition(MAP_X, TOP);
     this.createVignette();
     this.sprites = new UnitSprites(this);
+    this.lanterns = new LanternView(this);
 
     this.input.mouse?.disableContextMenu();
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
@@ -271,6 +274,7 @@ export class GameScene extends Phaser.Scene {
     this.codexSel = { enemy: 0, tower: 0 };
     this.codexFilter = '전체';
     this.sprites.reset(this.world);
+    this.lanterns.reset(this.world);
     const ch = this.world.chapter;
     // 챕터 시작 띠: 1챕터는 전제부터
     this.banner = null;
@@ -610,7 +614,7 @@ export class GameScene extends Phaser.Scene {
     for (const ev of w.events) {
       switch (ev.type) {
         case 'message': {
-          const tone: Tone = ev.text.includes('쓰러졌다') ? 'warn' : ev.text.includes('합류') || ev.text.includes('달려왔다') || ev.text.includes(': "') || ev.text.includes('물리쳤다') || ev.text.includes('막아 냈다') ? 'good' : ev.text.includes('나타났다') || ev.text.includes('무너졌다') ? 'warn' : 'info';
+          const tone: Tone = ev.text.includes('쓰러졌다') ? 'warn' : ev.text.includes('켜졌다') || ev.text.includes('합류') || ev.text.includes('달려왔다') || ev.text.includes(': "') || ev.text.includes('물리쳤다') || ev.text.includes('막아 냈다') ? 'good' : ev.text.includes('나타났다') || ev.text.includes('무너졌다') ? 'warn' : 'info';
           this.pushMessage(ev.text.replace('🤝 ', ''), tone);
           break;
         }
@@ -649,6 +653,9 @@ export class GameScene extends Phaser.Scene {
           this.floaters.push({ text: t, life: 0.8 });
           break;
         }
+        case 'lantern':
+          this.sfx.play(ev.what === 'lit' ? 'lanternLit' : 'lanternWake');
+          break;
         case 'leak':
           this.sfx.play('leak');
           this.cameras.main.shake(140, 0.005);
@@ -719,6 +726,7 @@ export class GameScene extends Phaser.Scene {
     const t = this.time.now / 1000;
     this.sprites.sync(w, this.speed, this.paused || this.menuOpen ? 0 : realDt);
     this.shadowG.clear();
+    this.lanterns.draw(w, this.time.now);
 
     for (const tw of w.towers) {
       if (tw.kind !== 'drum' && w.buffOf(tw) > 0) {
@@ -913,6 +921,7 @@ export class GameScene extends Phaser.Scene {
       hasTexture: (key) => this.textures.exists(key),
       fitScale: (key, box, max) => this.fitScale(key, box, max),
     });
+    this.lanterns.drawLabels(this.ui, g, this.world);
     drawBossBars(this.ui, g, this.world);
     this.drawBottomBar(g);
     drawTowerPopup(this.ui, g, {

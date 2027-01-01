@@ -9,6 +9,7 @@
 // 봇은 매 정비 시간에 "길을 덮는 정도 × 화력 ÷ 비용"이 가장 큰 행동(새로 짓기 또는 강화)을 고른다. 무작위 요소는 없다.
 import { DECK_SIZE, defaultDeck, rosterFor, BRIDGE_SLOW, CRYSTAL_DAMAGE_BONUS, ICE_FAST, SWAMP_SLOW, ENEMIES, PEDESTAL_DAMAGE_BONUS, SPRING_COOLDOWN, GROUND_ONLY, MAX_LEVEL, TOWERS, type Chapter, type EnemyKind, type TowerKind } from '../src/config';
 import { key, type Point } from '../src/logic/grid';
+import { besideLantern, lanternState } from '../src/logic/lanterns';
 import { deckWorth } from '../src/logic/matchup';
 import { World } from '../src/logic/world';
 
@@ -69,6 +70,14 @@ function spotFactor(bot: BotKind, w: World, p: Point): number {
   const dmg = t === 'crystal' ? 1 + CRYSTAL_DAMAGE_BONUS : t === 'pedestal' ? 1 + PEDESTAL_DAMAGE_BONUS : 1;
   return dmg * (w.nearSpring(p) ? 1 / SPRING_COOLDOWN : 1);
 }
+
+/** 공략 봇은 아직 켤 수 있는데 지키는 병사가 없는 등불 옆자리를 더 좋게 본다(D-06) */
+function lanternPull(bot: BotKind, w: World, p: Point): number {
+  if (bot !== 'smart') return 1;
+  const wanted = w.lanterns.some((l) => besideLantern(l, p) && !['lit', 'missed'].includes(lanternState(l, w.round)) && !w.towers.some((t) => besideLantern(l, t)));
+  return wanted ? LANTERN_PULL : 1;
+}
+const LANTERN_PULL = Number(process.env.PULL ?? 1.35);
 
 function coverage(bot: BotKind, w: World, weight: Map<string, number>, kind: TowerKind, level: number, p: Point): number {
   // 칸 모양 범위(23차): 모양 안의 길 칸 가치를 더한다
@@ -160,7 +169,7 @@ function buildPhase(bot: BotKind, w: World, _base: Map<string, number>): void {
           const p = { x, y };
           if (lane?.has(key(p))) continue;
           if (!w.checkTower(kind, p).ok) continue;
-          const c = kind === 'drum' ? drumValue(bot, w, weight, th, 1, p) : coverage(bot, w, weight, kind, 1, p) * spotFactor(bot, w, p);
+          const c = lanternPull(bot, w, p) * (kind === 'drum' ? drumValue(bot, w, weight, th, 1, p) : coverage(bot, w, weight, kind, 1, p) * spotFactor(bot, w, p));
           if (c > cov) {
             cov = c;
             spot = p;
@@ -274,7 +283,8 @@ export function play(ch: Chapter, bot: BotKind, deck: string[] = botDeck(ch, bot
     }
     const leaks = w.events.filter((e) => e.type === 'leak').map((e) => (e as { kind: string }).kind);
     w.events = [];
-    log.push(`    ${w.round}라운드: 체력 ${hpBefore}→${w.campHp}, 골드 ${w.gold}, 샌 적 ${leaks.join(',') || '없음'}, 타워 ${w.towers.map((x) => x.kind[0] + x.level).join(' ')}${bossNote.length ? ' | 보스: ' + bossNote.join(', ') : ''}`);
+    const lamps = w.lanterns.length ? `, 등불 ${w.lanterns.filter((l) => l.lit).length}/${w.lanterns.length}` : '';
+    log.push(`    ${w.round}라운드: 체력 ${hpBefore}→${w.campHp}, 골드 ${w.gold}, 샌 적 ${leaks.join(',') || '없음'}${lamps}, 타워 ${w.towers.map((x) => x.kind[0] + x.level).join(' ')}${bossNote.length ? ' | 보스: ' + bossNote.join(', ') : ''}`);
   }
   return { won: w.phase === 'won', round: w.round, hp: w.campHp, log, boss, deck: w.deck };
 }

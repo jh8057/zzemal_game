@@ -1,5 +1,6 @@
 // 모든 밸런스 수치와 챕터 데이터. 조정은 여기서 한다.
 // 이름·수치·맵은 AI 가안이다 (보관함 03-Projects/인디 디펜스 게임/ 결정 기록 11차).
+import type { LanternSpot } from './logic/lanterns';
 import type { SoldierParts } from './art/soldierParts';
 
 export const TILE = 48;
@@ -484,6 +485,8 @@ export interface Chapter {
   heroLimit?: number;
   /** 타워 공격 범위를 모양(칸 묶음)으로 쓰는지(2026-11-29 컨셉 방향 23차 시험). 모양이 정해진 타워만 해당 */
   shapes?: boolean;
+  /** 곁에서 지켜 켜는 등불(D-06). 적도 병사도 밟지 않는 길가 칸에 둔다. 규칙은 logic/lanterns.ts */
+  lanterns?: LanternSpot[];
 }
 
 // 맵 기호
@@ -594,13 +597,18 @@ export const CHAPTERS: Chapter[] = [
       '.==================C',
       '.==================C',
       '.==================C',
-      '_====##T##T##T##T##T',
+      '_====##T##T.#T##T##T',
       '_====-.^^..---..^^..',
       '.===========////===S',
       '.===========////===S',
       '.===========////===S',
       '.===========////===S',
       '_....^^....T.SSSST__',
+    ],
+    lanterns: [
+      { x: 14, y: 6, round: 2 },
+      { x: 6, y: 6, round: 4 },
+      { x: 11, y: 5, round: 6 },
     ],
     startGold: 250,
     finalRound: 7,
@@ -612,7 +620,7 @@ export const CHAPTERS: Chapter[] = [
       firstInterval: 0.9,
       intervalStep: 0.05,
       minInterval: 0.38,
-      hpScale: 1.14, // 2026-12-21 넓은 길 맵에 맞춰 다시 맞춤(tune.ts)
+      hpScale: 1.26, // 등불(D-06)로 쉬워진 만큼 1.14에서 올림
       hpGrowth: 0.5,
     },
     bosses: [
@@ -766,6 +774,11 @@ export const CHAPTERS: Chapter[] = [
       'C======HH===HH=====.',
       'C======HH===HH=====.',
       '____...~~...~~....._',
+    ],
+    lanterns: [
+      { x: 10, y: 5, round: 2 },
+      { x: 14, y: 5, round: 4 },
+      { x: 10, y: 11, round: 6 },
     ],
     startGold: 400,
     finalRound: 7,

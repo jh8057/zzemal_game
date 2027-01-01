@@ -20,6 +20,7 @@ import {
   type TowerKind,
 } from '../config';
 import type { Point, Terrain } from '../logic/grid';
+import { LANTERN, besideLantern, inLanternLight, lanternState } from '../logic/lanterns';
 import type { BlockPreview, World } from '../logic/world';
 
 const TERRAIN_INFO: Partial<Record<Terrain, string>> = {
@@ -37,6 +38,8 @@ const TERRAIN_INFO: Partial<Record<Terrain, string>> = {
   rock: '바위: 지을 수 없다.',
   void: '절벽 아래: 지을 수 없다.',
 };
+
+const LANTERN_INFO = `옛 등불: 깨어난 뒤 ${LANTERN.window}라운드 안에 바로 옆 칸에서 병사가 ${LANTERN.hold}초 지키면 켜진다. 적이 옆에 있으면 멈춘다. 켜지면 ${LANTERN.radius}칸 안의 병사는 초마다 체력 ${LANTERN.heal * 100}%를 되찾고 적은 ${Math.round((1 - LANTERN.slow) * 100)}% 느려진다.`;
 
 /** 단계 수치 한 줄(창·도감 공용) */
 export function levelLine(kind: TowerKind, L: ReturnType<typeof towerLevel>): string {
@@ -86,6 +89,7 @@ export function enemyCounterInfo(kind: EnemyKind): string {
 }
 
 export function terrainInfo(w: World, h: Point): string {
+  if (w.lanternAt(h)) return LANTERN_INFO;
   const ht = w.terrainAt(h);
   if (w.isPath(h)) {
     if (ht === 'swamp') return `늪길: 지나는 적이 ${Math.round((1 - SWAMP_SLOW) * 100)}% 느려진다.`;
@@ -117,6 +121,8 @@ export function placementHints(w: World, kind: TowerKind, p: Point, soldier = ''
   if (ground === 'hill') out.push(`언덕 사거리 +${HILL_RANGE_BONUS}`);
   if (ground === 'pedestal') out.push(`받침돌 사거리 +${PEDESTAL_RANGE_BONUS}·피해 +${Math.round(PEDESTAL_DAMAGE_BONUS * 100)}%`);
   if (ground === 'crystal') out.push(`수정 피해 +${Math.round(CRYSTAL_DAMAGE_BONUS * 100)}%`);
+  if (w.lanterns.some((l) => besideLantern(l, p) && !['lit', 'missed'].includes(lanternState(l, w.round)))) out.push('등불을 켤 수 있음');
+  if (inLanternLight(w.lanterns, p)) out.push('등불빛 회복');
   if (kind !== 'drum' && w.nearSpring(p)) out.push('샘 옆 빨리 쏨');
   if (kind === 'drum') {
     const range = w.rangeAt(kind, 1, p, soldier);

@@ -53,6 +53,7 @@ import {
   type TowerLevel,
 } from '../config';
 import { DIRS, key, parseMap, type ParsedMap, type Point } from './grid';
+import { LANTERN, inLanternLight, lanternState, lanternWatch, makeLanterns, type Lantern, type LanternWatch } from './lanterns';
 import { buildWave, type Spawn } from './waves';
 
 export type Phase = 'build' | 'wave' | 'won' | 'lost';
@@ -150,6 +151,7 @@ export type GameEvent =
   | { type: 'breath'; frozen: { x: number; y: number }[] }
   | { type: 'kill'; x: number; y: number; gold: number; kind: EnemyKind }
   | { type: 'leak'; amount: number; kind: EnemyKind }
+  | { type: 'lantern'; x: number; y: number; what: 'wake' | 'lit' }
   | { type: 'fall'; x: number; y: number; name: string };
 
 export interface Result {
@@ -222,6 +224,8 @@ export class World {
   breathReadyAt = 0;
   /** 적을 하나도 흘리지 않고 막은 라운드가 몇 번 이어졌나(CLEAN_STREAK 보너스) */
   cleanStreak = 0;
+  /** 곁에서 지켜 켜는 등불(D-06). 챕터에 없으면 빈 목록 */
+  lanterns: Lantern[] = [];
   /** 지난 라운드 끝 뒤로 적이 샌 적이 있나 */
   private leakedSinceClear = false;
 
@@ -241,6 +245,7 @@ export class World {
     this.gold = chapter.startGold;
     this.deck = deck ? World.validDeck(chapter, deck) : defaultDeck(chapter);
     this.map = parseMap(rows);
+    if (rows === chapter.map) this.lanterns = makeLanterns(chapter.lanterns);
     this.pathKeys = new Set(this.map.pathTiles.map(key));
     this.campKeys = new Set(this.map.camps.map(key));
     this.refreshFlow();
@@ -259,7 +264,7 @@ export class World {
     const t = this.terrainAt(p);
     if (t === 'tree' || t === 'rock' || t === 'void' || t === 'lava' || t === 'spring') return false;
     if (t === 'water' && !this.isPath(p)) return false;
-    return true;
+    return !this.lanternAt(p);
   }
 
   private idx(p: Point): number {
@@ -690,6 +695,7 @@ export class World {
     if (t === 'nest') return fail('둥지 위에는 세울 수 없어요');
     if (t === 'tunnel') return fail('동굴 안에는 세울 수 없어요');
     if (t === 'water' && this.isPath(p)) return fail('다리 위에는 세울 수 없어요');
+    if (this.lanternAt(p)) return fail('등불 자리예요. 바로 옆 칸에 세워 지켜 주세요');
     if (!this.walkable(p)) return fail(t === 'water' ? '물 위에는 세울 수 없어요' : '여기에는 세울 수 없어요');
     if (this.towerAt(p)) return fail('이미 병사가 있어요');
     if (this.enemies.some((e) => !ENEMIES[e.kind].flying && Math.floor(e.x) === p.x && Math.floor(e.y) === p.y)) return fail('적이 있는 칸에는 세울 수 없어요');
@@ -742,6 +748,36 @@ export class World {
       if (e.heldBy === t.id) e.heldBy = 0;
     }
     this.refreshFlow();
+  }
+
+  // ---------- 등불 지키기(D-06, logic/lanterns.ts) ----------
+
+  lanternAt(p: Point): Lantern | undefined {
+    return this.lanterns.find((l) => l.x === p.x && l.y === p.y);
+  }
+
+  /** 깨어난 등불 곁의 상황(병사가 지키는지, 적이 막는지) */
+  watchOf(l: Lantern): LanternWatch {
+    const foes = this.enemies.filter((e) => e.hp > 0 && !this.burrowed(e));
+    return lanternWatch(l, this.towers, foes.map((e) => ({ x: Math.floor(e.x), y: Math.floor(e.y) })));
+  }
+
+  /** 켜진 등불빛 안의 적인지 */
+  enemyLit(e: Enemy): boolean {
+    return inLanternLight(this.lanterns, { x: e.x - 0.5, y: e.y - 0.5 });
+  }
+
+  private tickLanterns(dt: number): void {
+    for (const l of this.lanterns) {
+      if (lanternState(l, this.round) !== 'open' || this.watchOf(l) !== 'burning') continue;
+      l.charge += dt;
+      if (l.charge < LANTERN.hold) continue;
+      l.charge = LANTERN.hold;
+      l.lit = true;
+      this.events.push({ type: 'lantern', x: l.x + 0.5, y: l.y + 0.5, what: 'lit' });
+      this.emit('등불이 켜졌다! 빛 안의 병사는 회복하고 적은 느려진다');
+    }
+    for (const t of this.towers) if (inLanternLight(this.lanterns, t)) t.hp = Math.min(t.maxHp, t.hp + t.maxHp * LANTERN.heal * dt);
   }
 
   // ---------- 넓은 길 저지(2026-12-21 맵 개편, AI 가안) ----------
@@ -962,6 +998,11 @@ export class World {
     this.spawnQueue = [...this.spawnQueue, ...wave].sort((a, b) => a.at - b.at);
     this.lastSpawnAt = Math.max(this.time, ...wave.map((s) => s.at));
     this.event = roundEvent(this.chapter, this.round);
+    for (const l of this.lanterns)
+      if (l.round === this.round) {
+        this.events.push({ type: 'lantern', x: l.x + 0.5, y: l.y + 0.5, what: 'wake' });
+        this.emit(`꺼진 등불이 깨어났다! 바로 옆에서 ${LANTERN.hold}초 지키면 켜진다`);
+      }
     if (this.event) this.emit(`사건 — ${ROUND_EVENTS[this.event].name}! ${ROUND_EVENTS[this.event].desc}`);
     return OK;
   }
@@ -996,6 +1037,7 @@ export class World {
 
     this.moveEnemies(dt);
     if (this.phase !== 'wave') return; // 패배
+    this.tickLanterns(dt);
     this.fireTowers(dt);
     this.moveProjectiles(dt);
     this.collectDead();
@@ -1067,6 +1109,7 @@ export class World {
 
   private speedFactor(e: Enemy): number {
     let f = e.slowUntil > this.time ? e.slowFactor : 1;
+    if (this.enemyLit(e)) f *= LANTERN.slow;
     if (this.event === 'rush' && !ENEMIES[e.kind].boss) f *= RUSH_SPEED;
     const tile = { x: Math.floor(e.x), y: Math.floor(e.y) };
     if (this.inBounds(tile) && !ENEMIES[e.kind].flying) {

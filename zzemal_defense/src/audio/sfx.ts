@@ -1,7 +1,7 @@
 // 효과음: 파일 없이 WebAudio로 짧은 소리를 만들어 낸다(그림처럼 코드로 만드는 방식).
 // 소리 끄기 상태는 localStorage에 남는다. 처치처럼 자주 나는 소리는 너무 겹치지 않게 간격을 둔다.
 
-export type SfxName = 'build' | 'upgrade' | 'sell' | 'kill' | 'leak' | 'round' | 'boss' | 'win' | 'lose' | 'warn' | 'rain' | 'breath';
+export type SfxName = 'build' | 'upgrade' | 'sell' | 'kill' | 'leak' | 'round' | 'boss' | 'win' | 'lose' | 'warn' | 'rain' | 'breath' | 'lanternWake' | 'lanternLit';
 
 type Note = { freq: number; to?: number; at: number; dur: number; wave?: OscillatorType; vol?: number };
 
@@ -28,6 +28,17 @@ export const SOUNDS: Record<SfxName, Note[]> = {
     { freq: 1250, to: 450, at: 0.06, dur: 0.12, wave: 'triangle', vol: 0.08 },
     { freq: 1500, to: 520, at: 0.12, dur: 0.12, wave: 'triangle', vol: 0.08 },
     { freq: 140, to: 70, at: 0.2, dur: 0.14, wave: 'square', vol: 0.08 },
+  ],
+  // 등불이 깨어남: 낮게 두 번 울린다 / 켜짐: 불이 확 붙고 맑은 종소리가 이어진다
+  lanternWake: [
+    { freq: 294, at: 0, dur: 0.3, wave: 'sine', vol: 0.12 },
+    { freq: 440, at: 0.18, dur: 0.45, wave: 'sine', vol: 0.1 },
+  ],
+  lanternLit: [
+    { freq: 180, to: 520, at: 0, dur: 0.18, wave: 'sawtooth', vol: 0.06 },
+    { freq: 659, at: 0.12, dur: 0.5, wave: 'triangle', vol: 0.12 },
+    { freq: 988, at: 0.2, dur: 0.6, wave: 'sine', vol: 0.11 },
+    { freq: 1319, at: 0.3, dur: 0.9, wave: 'sine', vol: 0.09 },
   ],
   sell: [{ freq: 880, to: 660, at: 0, dur: 0.12, wave: 'triangle' }],
   kill: [{ freq: 520, to: 180, at: 0, dur: 0.08, wave: 'square', vol: 0.06 }],
