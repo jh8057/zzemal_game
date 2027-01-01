@@ -77,7 +77,7 @@ function lanternPull(bot: BotKind, w: World, p: Point): number {
   const wanted = w.lanterns.some((l) => besideLantern(l, p) && !['lit', 'missed'].includes(lanternState(l, w.round)) && !w.towers.some((t) => besideLantern(l, t)));
   return wanted ? LANTERN_PULL : 1;
 }
-const LANTERN_PULL = Number(process.env.PULL ?? 1.35);
+const LANTERN_PULL = 1.35;
 
 function coverage(bot: BotKind, w: World, weight: Map<string, number>, kind: TowerKind, level: number, p: Point): number {
   // 칸 모양 범위(23차): 모양 안의 길 칸 가치를 더한다
