@@ -17,8 +17,10 @@ func set_items(items: Array) -> void:
 	alignment = BoxContainer.ALIGNMENT_CENTER
 	for it in items:
 		var card := PanelContainer.new()
-		card.custom_minimum_size = Vector2(120 if it.get("small", false) else int(it.get("width", 220)), 150)
+		card.custom_minimum_size = Vector2(120 if it.get("small", false) else 220, 150)
 		card.mouse_filter = Control.MOUSE_FILTER_STOP
+		if it.has("width"):
+			card.custom_minimum_size.x = it["width"]
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 10)
 		card.add_child(box)

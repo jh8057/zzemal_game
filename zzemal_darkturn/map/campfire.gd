@@ -9,7 +9,7 @@ static func options(run, members: Dictionary, units: Dictionary, table: Dictiona
 	var out: Array = []
 	for uid in run.living():
 		var m: Dictionary = members[uid]
-		for id in UnitFactory.loadout_skills(m, units.get(m["class_id"], {})).slice(1):
+		for id in UnitFactory.build_ally(m, units, {}, {}, 0).skills.slice(1):
 			if table.has(id) and not is_forged(run, uid, id):
 				out.append({"uid": uid, "skill": id})
 	return out

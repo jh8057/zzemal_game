@@ -148,10 +148,10 @@ export type GameEvent =
   | { type: 'bolt'; points: { x: number; y: number }[] }
   | { type: 'cloud'; x: number; y: number; radius: number }
   | { type: 'rain'; x: number; y: number; radius: number }
+  | { type: 'lantern'; x: number; y: number; what: 'wake' | 'lit' }
   | { type: 'breath'; frozen: { x: number; y: number }[] }
   | { type: 'kill'; x: number; y: number; gold: number; kind: EnemyKind }
   | { type: 'leak'; amount: number; kind: EnemyKind }
-  | { type: 'lantern'; x: number; y: number; what: 'wake' | 'lit' }
   | { type: 'fall'; x: number; y: number; name: string };
 
 export interface Result {

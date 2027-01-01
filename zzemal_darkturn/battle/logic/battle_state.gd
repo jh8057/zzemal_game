@@ -212,8 +212,10 @@ func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}, ti
 				r.merge(prep["tags"])
 			if actor.is_ally and float(mods.get("kill_again", 0)) > 0 and _killed_enemy(results):
 				cost_mult = 0.0
+			Forge.after(self, actor, skill_id, s, targets, results)
 		"status":
 			results = FX.add_status_all(self, targets, String(s.get("status", "")), Forge.status_value(s))
+			Forge.after(self, actor, skill_id, s, targets, results)
 			# 망자의 기도문(guard_heal): 방어를 고른 아군이 HP를 회복한다
 			if s.get("status", "") == "guard" and actor.is_ally and float(mods.get("guard_heal", 0)) > 0:
 				var prayed: int = actor.heal(int(mods["guard_heal"]))
@@ -221,12 +223,13 @@ func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}, ti
 					unit_healed.emit(actor, prayed)
 		"taunt":
 			results = FX.add_status_all(self, [actor], "taunt", true)
+			Forge.after(self, actor, skill_id, s, targets, results)
 		"haste":
 			cost_mult = float(s.get("cost_mult", 0.4))
 			results.append({"unit": actor, "amount": 0, "kind": "haste", "crit": false})
+			Forge.after(self, actor, skill_id, s, targets, results)
 		"summon":
 			results.append({"unit": actor, "amount": 0, "kind": "summon", "id": s.get("summon", "ghoul"), "crit": false})
-	Forge.after(self, actor, skill_id, s, targets, results)
 	return results
 
 

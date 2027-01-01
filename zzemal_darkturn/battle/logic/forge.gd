@@ -24,7 +24,7 @@ static func apply(skills: Dictionary, table: Dictionary, forged: Array) -> Dicti
 	return out
 
 
-## 스킬을 쓴 직후(battle_state.resolve 끝). results = 이번에 생긴 결과.
+## 스킬을 쓴 직후(battle_state.resolve의 효과별 갈래). results = 이번에 생긴 결과.
 static func after(st, actor, skill_id: String, s: Dictionary, targets: Array, results: Array) -> void:
 	if not s.get("forged", false):
 		return
