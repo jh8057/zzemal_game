@@ -2,6 +2,7 @@
 import { content as c } from '../data.ts';
 import { smallArt as smallSketch } from './animals.ts';
 import * as big from './big.ts';
+import { monsterSketch, oddPose } from './fierce.ts';
 import { INK, PAD, paint, type PaintOptions, type Rgb } from './paint.ts';
 import { darkness, FLORA, flora, forestScene, gloom, softShadow, type Flora } from './scenery.ts';
 
@@ -10,7 +11,7 @@ const FACES: big.Facing[] = ['down', 'up', 'side'];
 const POSE: Record<string, string> = {
   ready: '', low: '.head{transform:translate(-8px,14px) rotate(-5deg)}',
   swell: '.bulk,.spines,.wings,.claws,.cap{transform-box:fill-box;transform-origin:50% 100%;transform:scale(1.07)}',
-  glow: '.eye{fill:#ff3b2b}.maw{fill:#ff5a26}',
+  glow: '.eye{fill:#ff3b2b}.maw{fill:#ff5a26}', odd: '',
 };
 /** 뒤에서 치는 빛. 속성마다 색이 달라 멀리서도 누구인지 보인다 */
 const RIM: Record<string, Rgb> = { fire: [255, 196, 72], wind: [96, 220, 255], root: [190, 240, 90], road: [255, 170, 96], foe: [255, 84, 60] };
@@ -19,9 +20,10 @@ const dress = (svg: string, css: string) => svg.replace('>', `><style>${css}</st
 
 /** 눈빛이 그늘에 묻히지 않게 눈만 한 번 더 그린다. dark면 눈만 남은 그림자다 */
 async function monster(kind: string, pose: string, o: PaintOptions, dark = false): Promise<HTMLCanvasElement> {
-  const el = await paint(dress(big.monsterArt(kind), POSE[pose]), { ...o, rim: RIM.foe }), ctx = el.getContext('2d')!;
+  const css = pose === 'odd' ? oddPose(kind) : POSE[pose];
+  const el = await paint(dress(monsterSketch(kind, pose), css), { ...o, rim: RIM.foe }), ctx = el.getContext('2d')!;
   if (dark) { ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = `rgba(${INK},.93)`; ctx.fillRect(0, 0, el.width, el.height); ctx.globalCompositeOperation = 'source-over'; }
-  const eyes = await paint(dress(big.monsterArt(kind), `${POSE[pose]} svg *{visibility:hidden} .eye${pose === 'glow' ? ',.maw' : ''}{visibility:visible!important}`), { ...o, raw: true });
+  const eyes = await paint(dress(monsterSketch(kind, pose), `${css} svg *{visibility:hidden} .eye${pose === 'glow' ? ',.maw' : ''}{visibility:visible!important}`), { ...o, raw: true });
   ctx.shadowColor = pose === 'glow' ? '#ff4020' : '#ffb340'; ctx.shadowBlur = pose === 'glow' ? 28 : 9;
   ctx.drawImage(eyes, 0, 0); if (pose === 'glow') ctx.drawImage(eyes, 0, 0);
   ctx.shadowBlur = 0;
@@ -47,7 +49,9 @@ export async function loadArt(progress: (done: number, all: number) => void): Pr
     } else show(`small:${k.id}`, () => paint(smallSketch(k.id), { w: 120, h: 100, rim, scale: 2 }));
   }
   for (const id of Object.keys(c.minions)) show(`minion:${id}`, () => paint(big.minionArt(id), { w: 100, h: 80, rim: RIM.foe }));
+  const placed = new Set(Object.values(c.nodes).map((n) => n.foe));
   for (const m of Object.values(c.monsters)) {
+    if (m.base && !placed.has(m.id)) continue; // 맵에 없는 사나운 괴물은 칠하지 않는다
     for (const pose of Object.keys(POSE)) if (pose === 'ready' || Object.values(m.moves).some((v) => v.pose === pose)) show(`monster:${m.kind}:${pose}`, () => monster(m.kind, pose, { w: 330, h: 300 }));
     const s = m.boss ? { w: 330, h: 300 } : { w: 176, h: 160 };
     put(`monster:${m.kind}`, () => monster(m.kind, 'ready', s));

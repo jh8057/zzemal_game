@@ -2,7 +2,7 @@ import { relicArt } from '../art/relics.ts';
 // 싸움 화면. 규칙은 logic/battle.ts가 풀고, 여기서는 사건을 한 장면씩 보여 준다.
 import { bushArt, forestBack, legendArt, minionArt, monsterArt, smallArt } from '../art/gallery.ts';
 import { content as c } from '../data.ts';
-import { attack, attackOf, canAttack, canPlay, costOf, currentMove, endTurn, isHidden, monsterOf, moveKey, mulligan, play, previewPlay, rageOf, type Battle, type Event, type OnEvent, type Target } from '../logic/battle.ts';
+import { attack, attackOf, canAttack, canPlay, costOf, currentMove, endTurn, isHidden, monsterOf, moveKey, moveOwner, mulligan, play, previewPlay, rageOf, type Battle, type Event, type OnEvent, type Target } from '../logic/battle.ts';
 import { cardHtml, detailHtml, emberIcon } from './card-view.ts';
 
 interface Frame { e: Event; b: Battle }
@@ -43,7 +43,7 @@ export class BattleView {
     const scene = this.root.querySelector<HTMLElement>('.scene')!;
     const old = new Map<string, DOMRect>();
     scene.querySelectorAll<HTMLElement>('[data-uid]').forEach((el) => old.set(el.dataset.uid!, el.getBoundingClientRect()));
-    const m = monsterOf(c, b), mv = currentMove(c, b), known = this.h.known().includes(`${m.id}.${moveKey(c, b)}`);
+    const m = monsterOf(c, b), mv = currentMove(c, b), known = this.h.known().includes(`${moveOwner(c, m.id, moveKey(c, b))}.${moveKey(c, b)}`);
     const mine = !this.busy && !b.result;
     const rage = rageOf(c, b);
     const n = b.hand.length, gap = Math.min(130, 660 / Math.max(1, n - 1));
@@ -269,7 +269,7 @@ export class BattleView {
     return this.root.querySelector(who === 'me' ? '[data-me]' : who === 'foe' ? '.foe' : `.scene [data-uid="${who}"]`);
   }
   private show({ e, b }: Frame): void {
-    this.h.sound(e,b.foe.id);
+    this.h.sound(e, e.t === 'move' ? moveOwner(c, b.foe.id, e.key) : b.foe.id);
     if (e.t !== 'legend') this.draw(b);
     const fx = this.root.querySelector<HTMLElement>('.fx')!;
     const add = (html: string, ms: number) => { const d = document.createElement('div'); d.innerHTML = html; const x = d.firstElementChild as HTMLElement; fx.append(x); setTimeout(() => x.remove(), ms); return x; };

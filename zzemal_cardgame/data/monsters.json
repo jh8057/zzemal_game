@@ -44,7 +44,7 @@
       }
     },
     {
-      "id": "owl", "name": "붉은눈 올빼미", "hp": 38, "kind": "owl",
+      "id": "owl", "name": "붉은눈 올빼미", "hp": 42, "kind": "owl",
       "pattern": ["peck", "stare", "wing", "stare"],
       "moves": {
         "peck": { "sign": "부리를 딱딱거린다", "pose": "ready", "name": "쪼기", "note": "맨 앞을 6만큼 쫀다", "act": [{ "do": "strike", "n": 6 }] },
@@ -53,16 +53,53 @@
       }
     },
     {
-      "id": "elder", "name": "숲을 삼킨 고목", "hp": 80, "kind": "tree", "boss": true,
+      "id": "elder", "name": "숲을 삼킨 고목", "hp": 84, "kind": "tree", "boss": true,
       "pattern": ["branch", "tremble", "inhale", "roar", "branch", "leaf"],
       "below": 0.5, "pattern2": ["seed", "inhale", "roar", "tremble", "branch"],
       "moves": {
         "branch": { "sign": "가지가 삐걱거린다", "pose": "ready", "name": "가지 내려치기", "note": "맨 앞을 8만큼 내려친다", "act": [{ "do": "strike", "n": 8 }] },
         "tremble": { "sign": "땅이 살짝 떨린다", "pose": "low", "name": "뿌리 창", "note": "맨 뒤 동료를 10만큼 찌른다. 수풀도 소용없다", "act": [{ "do": "snipe", "n": 10 }] },
         "inhale": { "sign": "숨을 크게 들이쉰다", "pose": "swell", "name": "들숨", "note": "이번 차례에는 아무 일도 없다. 다음 차례에 큰 숨결이 온다", "act": [] },
-        "roar": { "sign": "옹이 속이 붉게 빛난다", "pose": "glow", "name": "삼키는 숨결", "note": "대열 전체와 나에게 11", "act": [{ "do": "sweep", "n": 11 }, { "do": "direct", "n": 11 }] },
+        "roar": { "sign": "옹이 속이 붉게 빛난다", "pose": "glow", "name": "삼키는 숨결", "note": "대열 전체에 13, 나에게 14", "act": [{ "do": "sweep", "n": 13 }, { "do": "direct", "n": 14 }] },
         "leaf": { "sign": "마른 잎이 우수수 진다", "pose": "ready", "name": "허물 벗기", "note": "불씨를 절반 꺼뜨리고 체력을 6 회복한다", "act": [{ "do": "douse" }, { "do": "mend", "n": 6 }] },
         "seed": { "sign": "가지 끝에 꼬투리가 맺힌다", "pose": "swell", "name": "꼬투리 터뜨리기", "note": "어린 나무 하나가 돋는다. 맨 앞을 4만큼 친다", "act": [{ "do": "summon", "id": "sapling", "count": 1 }, { "do": "strike", "n": 4 }] }
+      }
+    }
+  ],
+  "fierce": [
+    {
+      "id": "wolf-fierce", "base": "wolf", "name": "흉터 난 잿빛 이빨", "hp": 40,
+      "pattern": ["claw", "sniff", "sift", "claw"],
+      "moves": {
+        "sift": { "sign": "눈을 가늘게 뜨고 대열을 하나하나 훑는다", "pose": "odd", "name": "약한 놈 고르기", "note": "어디에 서 있든 체력이 가장 낮은 동료를 9만큼 문다. 막지 못한 피해는 나에게 온다", "act": [{ "do": "cull", "n": 9 }] }
+      }
+    },
+    {
+      "id": "hog-fierce", "base": "hog", "name": "엄니 부러진 멧돼지", "hp": 40,
+      "pattern": ["butt", "bristle", "settle", "charge"],
+      "moves": {
+        "settle": { "sign": "가시를 눕히고 낮게 웅크린다", "pose": "odd", "name": "웅크렸다 들이받기", "note": "이 낌새가 보이는 턴에 아무도 공격하지 않으면 맨 앞을 15만큼 들이받는다. 공격받으면 주춤해 3만 준다", "act": [{ "do": "ifAttacked", "then": [{ "do": "strike", "n": 3 }], "else": [{ "do": "strike", "n": 15 }] }] }
+      }
+    },
+    {
+      "id": "shroom-fierce", "base": "shroom", "name": "이끼 덮인 꾸벅버섯", "hp": 48,
+      "pattern": ["nod", "swell", "nod", "sink", "drip"],
+      "moves": {
+        "sink": { "sign": "갓이 납작하게 내려앉는다", "pose": "odd", "name": "뿌리실 뻗기", "note": "동료가 셋보다 적으면 나에게 12. 셋 이상이면 뿌리실이 흩어져 대열 전체에 2", "act": [{ "do": "ifCrowd", "min": 3, "then": [{ "do": "sweep", "n": 2 }], "else": [{ "do": "direct", "n": 12 }] }] }
+      }
+    },
+    {
+      "id": "spider-fierce", "base": "spider", "name": "흰무늬 그물 어미", "hp": 44,
+      "pattern": ["bite", "thread", "reel", "belly"],
+      "moves": {
+        "reel": { "sign": "실 한 가닥이 대열 너머로 팽팽해진다", "pose": "odd", "name": "낚아채기", "note": "맨 뒤 동료를 맨 앞으로 끌어낸 뒤 8만큼 문다", "act": [{ "do": "drag" }, { "do": "strike", "n": 8 }] }
+      }
+    },
+    {
+      "id": "owl-fierce", "base": "owl", "name": "밤을 새운 올빼미", "hp": 50,
+      "pattern": ["peck", "stare", "tilt", "wing"],
+      "moves": {
+        "tilt": { "sign": "고개를 갸웃하며 한쪽 눈을 감는다", "pose": "odd", "name": "속셈 엿보기", "note": "손에 남긴 카드 한 장마다 나에게 2", "act": [{ "do": "perHand", "n": 2 }] }
       }
     }
   ],

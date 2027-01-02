@@ -43,13 +43,13 @@
     { "id": "parade", "name": "뒤로 돌아", "clan": "wind", "type": "spell", "tier": "find", "cost": 4, "play": [{ "do": "reverse" }], "text": "대열의 순서를 뒤집어요. 모든 동료가 한 번 더 공격할 수 있어요." },
 
     { "id": "squirrel", "name": "도토리 다람쥐", "clan": "root", "type": "ally", "tier": "start", "cost": 1, "atk": 0, "hp": 1, "grow": 1, "text": "자람 1." },
-    { "id": "rain", "name": "단비", "clan": "root", "type": "spell", "tier": "start", "cost": 1, "target": true, "play": [{ "do": "buff", "atk": 1, "hp": 2 }], "text": "동료 하나의 공격력 +1, 체력 +2." },
+    { "id": "rain", "name": "단비", "clan": "root", "type": "spell", "tier": "start", "cost": 1, "target": true, "play": [{ "do": "buff", "atk": 1, "hp": 1 }], "text": "동료 하나의 공격력과 체력 +1." },
     { "id": "hedgehog", "name": "밤송이 고슴도치", "clan": "root", "type": "ally", "tier": "start", "cost": 2, "atk": 1, "hp": 3, "passive": { "spikes": 2 }, "text": "맨 앞에서 맞을 때마다 괴물에게 피해 2." },
     { "id": "rabbit", "name": "새싹 토끼", "clan": "root", "type": "ally", "tier": "start", "cost": 2, "atk": 0, "hp": 2, "rest": [{ "do": "buffAhead", "atk": 1, "hp": 1 }], "text": "공격하지 않고 턴을 끝내면 바로 앞 동료의 공격력과 체력 +1." },
-    { "id": "toad", "name": "이끼 두꺼비", "clan": "root", "type": "ally", "tier": "start", "cost": 3, "atk": 1, "hp": 3, "rest": [{ "do": "heal", "n": 2 }], "text": "공격하지 않고 턴을 끝내면 내 체력 2 회복." },
+    { "id": "toad", "name": "이끼 두꺼비", "clan": "root", "type": "ally", "tier": "start", "cost": 3, "atk": 1, "hp": 3, "rest": [{ "do": "heal", "n": 1 }], "text": "공격하지 않고 턴을 끝내면 내 체력 1 회복." },
     { "id": "turtle", "name": "느림보 거북", "clan": "root", "type": "ally", "tier": "find", "cost": 4, "atk": 1, "hp": 5, "grow": 2, "text": "자람 2." },
     { "id": "bison", "name": "힘겨루기 들소", "clan": "root", "type": "ally", "tier": "find", "cost": 4, "atk": 0, "hp": 5, "passive": { "hpAttack": 1 }, "text": "공격력이 언제나 지금 체력과 같아요." },
-    { "id": "roots", "name": "뿌리 내리기", "clan": "root", "type": "spell", "tier": "find", "cost": 3, "play": [{ "do": "buffAll", "atk": 1, "hp": 2 }], "text": "모든 동료의 공격력 +1, 체력 +2." },
+    { "id": "roots", "name": "뿌리 내리기", "clan": "root", "type": "spell", "tier": "find", "cost": 3, "play": [{ "do": "buffAll", "atk": 1, "hp": 1 }], "text": "모든 동료의 공격력과 체력 +1." },
     { "id": "harvest", "name": "거둬들이기", "clan": "root", "type": "spell", "tier": "find", "cost": 3, "play": [{ "do": "harvest" }], "text": "가장 센 동료의 공격력만큼 괴물에게 피해를 줘요." },
 
     { "id": "pup", "name": "길동무 강아지", "clan": "road", "type": "ally", "tier": "start", "cost": 1, "atk": 1, "hp": 2, "play": [{ "do": "buffAdjacent", "atk": 1, "hp": 0 }], "text": "낼 때: 양옆 동료의 공격력 +1." },

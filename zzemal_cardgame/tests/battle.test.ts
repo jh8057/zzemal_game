@@ -75,9 +75,9 @@ describe('카드', () => {
     const b = setup('elder', [], ['spark', 'spread', 'puff']);
     const [a, s, p] = b.hand.map((i) => i.uid);
     play(c, b, a, 0); play(c, b, s, 0);
-    expect([b.embers, b.foe.hp]).toEqual([8, 80]);
+    expect([b.embers, b.foe.hp]).toEqual([8, c.monsters.elder.hp]);
     play(c, b, p, 0);
-    expect([b.embers, b.foe.hp]).toEqual([0, 64]);
+    expect([b.embers, b.foe.hp]).toEqual([0, c.monsters.elder.hp - 16]);
   });
   it('화로지기 오소리는 옆 동료가 공격할 때만 불씨를 쌓는다', () => {
     const b = setup('elder', ['duck', 'badger', 'duck', 'duck']);
@@ -130,7 +130,7 @@ describe('카드', () => {
     const b = about(setup('elder', ['duck', 'rabbit', 'toad']), 'inhale');
     b.hp = 20;
     endTurn(c, b);
-    expect([b.line[0].atk, b.line[0].hp, b.hp]).toEqual([k('duck').atk! + 1, k('duck').hp! + 1, 22]);
+    expect([b.line[0].atk, b.line[0].hp, b.hp]).toEqual([k('duck').atk! + 1, k('duck').hp! + 1, 21]);
     const s = about(setup('elder', ['duck', 'rabbit', 'toad']), 'inhale');
     s.hp = 20;
     for (const u of [...s.line].slice(1)) attack(c, s, u.uid, 'foe');
@@ -159,9 +159,9 @@ describe('카드', () => {
     play(c, b, p, 1);
     expect(b.line.map((u) => u.atk)).toEqual([2, 1, 2, 1]);
     play(c, b, r, 0);
-    expect(b.line.map((u) => u.hp)).toEqual([7, 4, 7, 7]);
+    expect(b.line.map((u) => u.hp)).toEqual([6, 3, 6, 6]);
     play(c, b, h, 0);
-    expect(b.foe.hp).toBe(80 - 3);
+    expect(b.foe.hp).toBe(c.monsters.elder.hp - 3);
     play(c, b, cat, 0); play(c, b, map, 0);
     expect(b.hand.length).toBe(4);
     expect(b.hp).toBe(22);
@@ -170,7 +170,7 @@ describe('카드', () => {
     const b = about(setup('elder', [], ['ember']), 'inhale');
     play(c, b, b.hand[0].uid, 0);
     endTurn(c, b);
-    expect([b.embers, b.foe.hp]).toEqual([5, 75]);
+    expect([b.embers, b.foe.hp]).toEqual([5, c.monsters.elder.hp - 5]);
     const s = setup('elder', ['duck'], ['shade', 'cat'], 9);
     const [x, y] = s.hand.map((i) => i.uid);
     play(c, s, x, 1); play(c, s, y, 2);
@@ -194,7 +194,7 @@ describe('괴물 기술', () => {
     endTurn(c, wait);
     expect(wait.hp).toBe(30);
     attack(c, wait, wait.line[0].uid, 'foe');
-    expect(wait.foe.hp).toBe(38 - 5);
+    expect(wait.foe.hp).toBe(c.monsters.owl.hp - 5);
     endTurn(c, wait);
     expect(wait.foe.dizzy).toBe(false);
   });

@@ -3,7 +3,8 @@ import cards from '../data/cards.json';
 import field from '../data/forest-field.json';
 import monsters from '../data/monsters.json';
 import { hasSmallArt } from '../src/art/animals.ts';
-import { legendArt, minionArt, monsterArt } from '../src/art/big.ts';
+import { legendArt, minionArt } from '../src/art/big.ts';
+import { monsterSketch } from '../src/art/fierce.ts';
 import { parseContent, type FoeEffect } from '../src/logic/content.ts';
 import { c } from './helpers.ts';
 
@@ -33,7 +34,7 @@ describe('데이터', () => {
   });
   it('모든 카드와 괴물에 그림이 있다', () => {
     for (const k of Object.values(c.cards)) expect(k.type === 'legend' ? !legendArt(k.id).includes('undefined') : hasSmallArt(k.id), k.id).toBe(true);
-    for (const m of Object.values(c.monsters)) expect(monsterArt(m.kind)).not.toContain('undefined');
+    for (const m of Object.values(c.monsters)) for (const v of Object.values(m.moves)) expect(monsterSketch(m.kind, v.pose)).not.toContain('undefined');
     for (const m of Object.keys(c.minions)) expect(minionArt(m)).toContain('<svg');
   });
 });
