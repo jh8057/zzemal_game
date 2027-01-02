@@ -48,6 +48,11 @@ func delay(units: Array, mult: float) -> void:
 		u.next_time *= mult
 
 
+## 이미 예약된 다음 차례를 차례 간격의 ratio만큼 늦춘다(종 망치).
+func push_back(unit, ratio: float) -> void:
+	unit.next_time += action_cost / unit.speed * ratio
+
+
 ## 다음 count번의 행동 순서를 시뮬레이션해 돌려준다(상태 변경 없음).
 func preview(count: int) -> Array:
 	var times := {}

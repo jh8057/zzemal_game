@@ -1,6 +1,9 @@
 // Phaser 없이 돌아가는 게임 규칙 전체. 화면(GameScene)은 이 상태를 그리기만 한다.
 import {
   ARROW_RAIN,
+  COMMANDS,
+  FIRST_AID,
+  WAR_DRUM,
   FROST_BREATH,
   DECK_SIZE,
   NEXT_ROUND,
@@ -38,6 +41,7 @@ import {
   HERO_LEVEL,
   HERO_LIMIT_DEFAULT,
   towerLevel,
+  josaEunNeun,
   josaIGa,
   SELL_RATE,
   SWAMP_SLOW,
@@ -49,6 +53,7 @@ import {
   TOWERS,
   type Chapter,
   type EnemyKind,
+  type CommandKind,
   type TowerKind,
   type TowerLevel,
 } from '../config';
@@ -153,6 +158,8 @@ export type GameEvent =
   | { type: 'cloud'; x: number; y: number; radius: number }
   | { type: 'rain'; x: number; y: number; radius: number }
   | { type: 'breath'; frozen: { x: number; y: number }[] }
+  | { type: 'drum' }
+  | { type: 'aid'; healed: { x: number; y: number; amount: number }[] }
   | { type: 'kill'; x: number; y: number; gold: number; kind: EnemyKind }
   | { type: 'leak'; amount: number; kind: EnemyKind }
   | { type: 'fall'; x: number; y: number; name: string }
@@ -224,9 +231,10 @@ export class World {
   /** 도전과제 판정용 기록: 동시에 서 있던 타워 수의 최고치, 판 타워 수, 부른 영웅 수, 적이 샌 라운드.
    *  leaks는 샌 적 하나하나(종류·나온 둥지·깎은 체력). 진 판의 결과 창에서 어디가 뚫렸는지 보여 준다 */
   record = { peakTowers: 0, sold: 0, heroes: 0, leakedRounds: [] as number[], leaks: [] as Leak[] };
-  /** 화살비를 다시 쓸 수 있는 시각(time 기준, 전투 중에만 흐른다) */
-  rainReadyAt = 0;
-  breathReadyAt = 0;
+  /** 이번 판에 고른 지휘 기술과, 다시 쓸 수 있는 시각(time 기준, 전투 중에만 흐른다) */
+  command: CommandKind = 'rain';
+  commandReadyAt = 0;
+  private drumUntil = 0;
   /** 적을 하나도 흘리지 않고 막은 라운드가 몇 번 이어졌나(CLEAN_STREAK 보너스) */
   cleanStreak = 0;
   /** 지난 라운드 끝 뒤로 적이 샌 적이 있나 */
@@ -875,11 +883,44 @@ export class World {
     return [...list].sort(near);
   }
 
-  // ---------- 화살비(액티브 기술) ----------
+  // ---------- 지휘 기술(D-04): 출전할 때 고른 하나만 쓴다 ----------
 
-  /** 화살비를 다시 쓸 때까지 남은 전투 시간(초) */
-  rainCooldownLeft(): number {
-    return Math.max(0, this.rainReadyAt - this.time);
+  /** 1라운드 전에만 바꿀 수 있다 */
+  setCommand(kind: CommandKind): Result {
+    if (this.round > 0) return fail('전투가 시작된 뒤에는 지휘 기술을 바꿀 수 없어요');
+    this.command = kind;
+    return OK;
+  }
+
+  /** 지휘 기술을 다시 쓸 때까지 남은 전투 시간(초) */
+  commandCooldownLeft(): number {
+    return Math.max(0, this.commandReadyAt - this.time);
+  }
+
+  /** 지금 지휘 기술을 쓸 수 있는지(화살비는 겨누기 전에도 이것으로 확인한다) */
+  checkCommand(): Result {
+    const name = COMMANDS[this.command].name;
+    if (this.phase !== 'wave') return fail(`${name}${josaEunNeun(name)} 전투 중에만 쓸 수 있어요`);
+    const left = this.commandCooldownLeft();
+    if (left > 0) return fail(`${name}${josaEunNeun(name)} ${Math.ceil(left)}초 뒤에 다시 쓸 수 있어요`);
+    return OK;
+  }
+
+  /** 고른 지휘 기술을 쓴다. at은 화살비를 떨어뜨릴 자리(타일 단위 실수) */
+  castCommand(at?: { x: number; y: number }): Result {
+    const c = this.checkCommand();
+    if (!c.ok) return c;
+    if (this.command === 'rain') {
+      if (!at || !this.inBounds({ x: Math.floor(at.x), y: Math.floor(at.y) })) return fail('맵 밖이에요');
+      this.castRain(at);
+    } else if (this.command === 'breath') this.castBreath();
+    else if (this.command === 'drum') this.castDrum();
+    else {
+      const r = this.castAid();
+      if (!r.ok) return r;
+    }
+    this.commandReadyAt = this.time + COMMANDS[this.command].cooldown;
+    return OK;
   }
 
   /** 지금 라운드의 화살비 한 번 피해(일반 적 체력 배율만큼 세진다) */
@@ -892,32 +933,16 @@ export class World {
     return this.enemies.filter((e) => this.targetable(e) && Math.hypot(e.x - at.x, e.y - at.y) <= ARROW_RAIN.radius);
   }
 
-  /** 맵 좌표(타일 단위 실수) 둘레에 화살비를 내린다. 동굴 안·땅속 적은 못 맞힌다 */
-  castRain(at: { x: number; y: number }): Result {
-    if (this.phase !== 'wave') return fail('화살비는 전투 중에만 쓸 수 있어요');
-    const left = this.rainCooldownLeft();
-    if (left > 0) return fail(`화살비는 ${Math.ceil(left)}초 뒤에 다시 쓸 수 있어요`);
-    if (!this.inBounds({ x: Math.floor(at.x), y: Math.floor(at.y) })) return fail('맵 밖이에요');
+  /** 맵 좌표 둘레에 화살비를 내린다. 동굴 안·땅속 적은 못 맞힌다 */
+  private castRain(at: { x: number; y: number }): void {
     const damage = this.rainDamage();
     for (const e of this.rainTargets(at)) this.hit(e, damage);
-    this.rainReadyAt = this.time + ARROW_RAIN.cooldown;
     this.events.push({ type: 'rain', x: at.x, y: at.y, radius: ARROW_RAIN.radius });
     this.collectDead();
-    return OK;
-  }
-
-  // ---------- 얼음 숨결(액티브 기술) ----------
-
-  /** 얼음 숨결을 다시 쓸 때까지 남은 전투 시간(초) */
-  breathCooldownLeft(): number {
-    return Math.max(0, this.breathReadyAt - this.time);
   }
 
   /** 맵 위 보이는 적 전부를 잠깐 얼린다(보스는 느려지기만). 동굴 안·땅속 적은 못 얼린다 */
-  castBreath(): Result {
-    if (this.phase !== 'wave') return fail('얼음 숨결은 전투 중에만 쓸 수 있어요');
-    const left = this.breathCooldownLeft();
-    if (left > 0) return fail(`얼음 숨결은 ${Math.ceil(left)}초 뒤에 다시 쓸 수 있어요`);
+  private castBreath(): void {
     const frozen: { x: number; y: number }[] = [];
     for (const e of this.enemies) {
       if (!this.targetable(e)) continue;
@@ -927,8 +952,30 @@ export class World {
       e.slowUntil = Math.max(e.slowUntil, this.time + FROST_BREATH.seconds);
       frozen.push({ x: e.x, y: e.y });
     }
-    this.breathReadyAt = this.time + FROST_BREATH.cooldown;
     this.events.push({ type: 'breath', frozen });
+  }
+
+  private castDrum(): void {
+    this.drumUntil = this.time + WAR_DRUM.seconds;
+    this.events.push({ type: 'drum' });
+  }
+
+  /** 돌격 북소리가 울리는 남은 시간(초) */
+  drumLeft(): number {
+    return Math.max(0, this.drumUntil - this.time);
+  }
+
+  /** 다친 병사가 없으면 쓰지 않는다(재사용 시간을 헛되이 쓰지 않게) */
+  private castAid(): Result {
+    const healed: { x: number; y: number; amount: number }[] = [];
+    for (const t of this.towers) {
+      const amount = Math.min(t.maxHp - t.hp, t.maxHp * FIRST_AID.heal);
+      if (amount <= 0) continue;
+      t.hp += amount;
+      healed.push({ x: t.x + 0.5, y: t.y + 0.5, amount });
+    }
+    if (!healed.length) return fail('다친 병사가 없어요');
+    this.events.push({ type: 'aid', healed });
     return OK;
   }
 
@@ -1205,7 +1252,7 @@ export class World {
   private fireTowers(dt: number): void {
     for (const t of this.towers) {
       if (t.kind === 'drum') continue; // 북 타워는 쏘지 않는다
-      t.cooldown -= dt;
+      t.cooldown -= this.drumLeft() > 0 ? dt / WAR_DRUM.cooldownMul : dt;
       if (t.cooldown > 0) continue;
       const def = TOWERS[t.kind];
       const lv = this.stats(t);

@@ -1,7 +1,7 @@
-// 아래 막대: 조작 안내 · 병사 카드 줄 · 전투 시작/다음 라운드(전투 중에는 미리 부르기·화살비·얼음 숨결 버튼).
+// 아래 막대: 조작 안내 · 병사 카드 줄 · 전투 시작/다음 라운드(전투 중에는 미리 부르기·지휘 기술 버튼).
 // GameScene에서 떼어 냈다. 그리기는 UiKit으로 하고, 장면 상태·동작은 BottomBarHost로 받는다.
 import type Phaser from 'phaser';
-import { ARROW_RAIN, FROST_BREATH, HEIGHT, MAP_X, NEXT_ROUND, TOWERS, WIDTH, type TowerKind } from '../config';
+import { COMMANDS, HEIGHT, MAP_X, NEXT_ROUND, TOWERS, WIDTH, type TowerKind } from '../config';
 import type { World } from '../logic/world';
 import type { UiKit } from './kit';
 import { nextRoundLabel } from './nextRound';
@@ -27,8 +27,8 @@ export interface BottomBarHost {
   pickSoldier: (id: string) => void;
   /** 전투 시작 또는 다음 라운드 부르기 */
   startRound: () => void;
-  toggleRain: () => void;
-  castBreath: () => void;
+  /** 지휘 기술 쓰기(화살비는 겨누기 켜고 끄기) */
+  useCommand: () => void;
 }
 
 /** 아래 막대를 그리고, 이번 프레임의 병사 카드 자리를 돌려준다 */
@@ -40,7 +40,7 @@ export function drawBottomBar(ui: UiKit, g: Phaser.GameObjects.Graphics, h: Bott
   g.fillStyle(UI.panel, 1).fillRect(0, y0 + 3, WIDTH, HEIGHT - y0 - 3);
 
   // 왼쪽: 조작 안내
-  ui.label(16, y0 + 14, 'U 강화 · S 철수 · T 노림\nQ 화살비 · W 얼음 숨결 · F 배속\nP 정지 · N 소리 · Esc 취소 · M 메뉴', { color: UI.faint });
+  ui.label(16, y0 + 14, 'U 강화 · S 철수 · T 노림\nQ 지휘 기술 · F 배속 · P 정지\nN 소리 · Esc 취소 · M 메뉴', { color: UI.faint });
 
   // 가운데: 병사 카드(덱). 이미 선 병사는 흐리게 '배치됨' (2026-12-13)
   const deck = w.deckSoldiers();
@@ -101,18 +101,18 @@ export function drawBottomBar(ui: UiKit, g: Phaser.GameObjects.Graphics, h: Bott
       ui.label(nx + nw / 2, cy + 24, nextRoundLabel(w.chapter, w.round), { size: 14, ox: 0.5, oy: 0.5, color: can ? UI.bone : UI.dim, fit: nw - 14 });
       ui.label(nx + nw / 2, cy + 50, can ? `미리 +${w.earlyBonus()}G` : `${Math.ceil(w.callOpensIn())}초 뒤 가능`, { ox: 0.5, oy: 0.5, color: can ? '#ffd9c8' : UI.faint });
     }
-    // 위 화살비·아래 얼음 숨결 버튼(남은 재사용 시간은 왼쪽에서 차오르는 막대)
-    const bh = (ch - 12) / 2;
-    const skill = (y: number, title: string, left: number, cooldown: number, ready: string, on: boolean, fn: () => void) => {
-      ui.button(g, bx, y, bw, bh, '', fn, { state: left > 0 ? 'off' : on ? 'on' : 'normal' });
-      if (left > 0) g.fillStyle(UI.bronze, 0.35).fillRect(bx + 4, y + 4, (bw - 8) * (1 - left / cooldown), bh - 8);
-      const name = ui.label(bx + 10, y + bh / 2, title, { oy: 0.5, color: left > 0 ? UI.dim : UI.goldText });
-      // 오른쪽 글자는 이름 뒤에 남은 자리 안에만 쓴다
-      ui.label(bx + bw - 10, y + bh / 2, left > 0 ? `${Math.ceil(left)}초` : ready, { ox: 1, oy: 0.5, color: UI.faint, fit: bw - 28 - name.width });
-    };
-    const aiming = h.aimingRain;
-    skill(cy + 4, aiming ? '맵을 누르세요' : 'Q 화살비', w.rainCooldownLeft(), ARROW_RAIN.cooldown, aiming ? '' : `피해 ${w.rainDamage()}`, aiming, h.toggleRain);
-    skill(cy + 8 + bh, 'W 얼음 숨결', w.breathCooldownLeft(), FROST_BREATH.cooldown, `${FROST_BREATH.seconds}초 멈춤`, false, h.castBreath);
+    // 지휘 기술: 그림과 이름, 재사용 중에는 왼쪽에서 차오르는 막대
+    const cmd = COMMANDS[w.command];
+    const left = w.commandCooldownLeft();
+    const drum = w.drumLeft();
+    const bh = ch - 8;
+    ui.button(g, bx, cy + 4, bw, bh, '', h.useCommand, { state: left > 0 ? 'off' : 'on' });
+    if (left > 0) g.fillStyle(UI.bronze, 0.35).fillRect(bx + 4, cy + 8, (bw - 8) * (1 - left / cmd.cooldown), bh - 9);
+    if (h.aimingRain || drum > 0) g.lineStyle(3, UI.gold, 1).strokeRoundedRect(bx, cy + 4, bw, bh - 1, 5);
+    ui.icon(bx + 34, cy + ch / 2, `command-${w.command}`, { scale: 0.38, alpha: left > 0 && drum <= 0 ? 0.45 : 1 });
+    const state = h.aimingRain ? '맵을 누르세요' : drum > 0 ? `${drum.toFixed(1)}초 동안!` : left > 0 ? `${Math.ceil(left)}초 뒤` : w.command === 'rain' ? `피해 ${w.rainDamage()}` : cmd.short;
+    ui.label(bx + 64, cy + 30, `Q ${cmd.name}`, { oy: 0.5, color: left > 0 && drum <= 0 ? UI.dim : UI.goldText, fit: bw - 72 });
+    ui.label(bx + 64, cy + 50, state, { oy: 0.5, color: h.aimingRain || drum > 0 ? UI.bone : UI.faint, fit: bw - 72 });
   }
   return cards;
 }

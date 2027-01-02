@@ -50,6 +50,8 @@ func _on_resolved(actor, _skill_id: String, results: Array) -> void:
 	for r in results:
 		if r.get("guard", false):
 			_float(r["unit"], "막았다", Color(0.55, 0.8, 1), 20)
+		elif r["kind"] == "delay":
+			_float(r["unit"], "늦어짐", Color(0.95, 0.75, 0.4), 20)
 		elif r["kind"] == "dodge":
 			_float(r["unit"], "피했다!", Color(0.6, 0.9, 1), 22)
 		elif r["kind"] == "crown":

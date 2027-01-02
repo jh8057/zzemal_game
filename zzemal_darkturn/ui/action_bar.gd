@@ -106,6 +106,8 @@ func _sub_text(s: Dictionary) -> String:
 	if s.has("combo"):
 		var fin: Dictionary = s.get("finisher", {})
 		var word: String = {"sweep": "전체 베기", "stagger": "비틀거림", "mark": "표식"}.get(fin.keys()[0] if not fin.is_empty() else "", "")
+		if s.has("short"):
+			return "%d타 · %s" % [s["combo"].size(), s["short"]]
 		return "%d연타 · 마무리 %s" % [s["combo"].size(), word]
 	var parts: Array = []
 	if s.get("aoe", false) or s.has("area"):

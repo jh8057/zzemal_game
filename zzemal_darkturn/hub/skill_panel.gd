@@ -27,7 +27,7 @@ func members() -> void:
 	var items: Array = []
 	for uid in [MetaState.HERO_UID] + meta.companions():
 		var m: Dictionary = meta.members[uid]
-		var names: Array = UnitFactory.loadout_skills(m, DataDB.unit(m["class_id"])).map(func(id): return DataDB.skill(id).get("name", id))
+		var names: Array = UnitFactory.loadout_skills(m, DataDB.unit(m["class_id"]), DataDB.table("items")).map(func(id): return DataDB.skill(id).get("name", id))
 		items.append({"id": uid, "label": m["name"], "desc": " / ".join(names)})
 	_menu("스킬 편성", items, func(uid, _j): slots(uid))
 
@@ -35,8 +35,8 @@ func members() -> void:
 func slots(uid: String) -> void:
 	var m: Dictionary = GameState.meta.members[uid]
 	var base: Dictionary = DataDB.unit(m["class_id"])
-	var current: Array = UnitFactory.loadout_skills(m, base)
-	var items: Array = [{"id": null, "label": "기본: " + DataDB.skill(current[0]).get("name", ""), "desc": DataDB.skill(current[0]).get("desc", "")}]
+	var current: Array = UnitFactory.loadout_skills(m, base, DataDB.table("items"))
+	var items: Array = [{"id": null, "label": "평타: " + DataDB.skill(current[0]).get("name", ""), "desc": DataDB.skill(current[0]).get("desc", "")}]
 	var i := 1
 	for key in ["q", "e"]:
 		if base.get("skill_pool", {}).get(key, []).is_empty():

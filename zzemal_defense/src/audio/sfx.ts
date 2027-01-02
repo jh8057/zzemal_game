@@ -1,7 +1,7 @@
 // 효과음: 파일 없이 WebAudio로 짧은 소리를 만들어 낸다(그림처럼 코드로 만드는 방식).
 // 소리 끄기 상태는 localStorage에 남는다. 처치처럼 자주 나는 소리는 너무 겹치지 않게 간격을 둔다.
 
-export type SfxName = 'build' | 'upgrade' | 'sell' | 'kill' | 'leak' | 'round' | 'boss' | 'win' | 'lose' | 'warn' | 'rain' | 'breath';
+export type SfxName = 'build' | 'upgrade' | 'sell' | 'kill' | 'leak' | 'round' | 'boss' | 'win' | 'lose' | 'warn' | 'rain' | 'breath' | 'drum' | 'aid';
 
 type Note = { freq: number; to?: number; at: number; dur: number; wave?: OscillatorType; vol?: number };
 
@@ -21,6 +21,14 @@ export const SOUNDS: Record<SfxName, Note[]> = {
     { freq: 1760, to: 880, at: 0, dur: 0.25, wave: 'sine', vol: 0.07 },
     { freq: 2350, to: 1175, at: 0.05, dur: 0.25, wave: 'sine', vol: 0.05 },
     { freq: 2640, at: 0.18, dur: 0.12, wave: 'triangle', vol: 0.04 },
+  ],
+  // 돌격 북소리: 낮은 북을 둥, 둥, 둥둥 친다
+  drum: [0, 0.22, 0.44, 0.56].map((at) => ({ freq: 150, to: 55, at, dur: 0.2, wave: 'triangle' as const, vol: 0.3 })),
+  // 응급 처치: 따뜻한 화음이 차례로 올라간다
+  aid: [
+    { freq: 392, at: 0, dur: 0.3, wave: 'sine', vol: 0.09 },
+    { freq: 494, at: 0.08, dur: 0.3, wave: 'sine', vol: 0.09 },
+    { freq: 587, at: 0.16, dur: 0.4, wave: 'sine', vol: 0.09 },
   ],
   // 화살비: 높은 휘파람 소리가 여러 번 떨어진다
   rain: [

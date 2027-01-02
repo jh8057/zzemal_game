@@ -28,12 +28,13 @@ func _init(now_ms: float, lead_ms: float, perfect: float, good: float) -> void:
 	good_ms = maxf(good, perfect)
 
 
-## config.timing + 유물(timing_window_pct: 판정 창 배율, ring_slow_ms: 고리가 좁혀지는 시간 추가)으로 만든다.
-static func from_config(now_ms: float, cfg: Dictionary, mods: Dictionary, rng: RandomNumberGenerator):
+## config.timing + 유물(timing_window_pct: 판정 창 배율, ring_slow_ms: 고리가 좁혀지는 시간 추가)로 만든다.
+## shape: 스킬의 "ring" {lead: 좁혀지는 시간 배율, window: 판정 창 배율}.
+static func from_config(now_ms: float, cfg: Dictionary, mods: Dictionary, rng: RandomNumberGenerator, shape: Dictionary = {}):
 	var t: Dictionary = cfg.get("timing", {})
 	var lead: Array = t.get("lead_ms", [650, 900])
-	var pct := maxf(0.2, 1.0 + float(mods.get("timing_window_pct", 0)))
-	var ms := rng.randf_range(float(lead[0]), float(lead[1])) + float(mods.get("ring_slow_ms", 0))
+	var pct := maxf(0.2, 1.0 + float(mods.get("timing_window_pct", 0))) * float(shape.get("window", 1.0))
+	var ms := rng.randf_range(float(lead[0]), float(lead[1])) * float(shape.get("lead", 1.0)) + float(mods.get("ring_slow_ms", 0))
 	return new(now_ms, ms, float(t.get("perfect_ms", 70)) * pct, float(t.get("good_ms", 160)) * pct)
 
 
@@ -67,7 +68,7 @@ func progress(now_ms: float) -> float:
 
 
 ## 판정별 피해 배율(치명타는 battle_state.crit_mult가 따로 곱한다).
-static func power_mult(result_name: String, cfg: Dictionary, mods: Dictionary) -> float:
+static func power_mult(result_name: String, cfg: Dictionary, mods: Dictionary, s: Dictionary = {}) -> float:
 	if result_name == MISS and float(mods.get("miss_forgive", 0)) <= 0:
-		return float(cfg.get("timing", {}).get("miss_mult", 0.5))
+		return float(s.get("miss_mult", cfg.get("timing", {}).get("miss_mult", 0.5)))
 	return 1.0

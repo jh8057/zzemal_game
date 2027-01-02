@@ -7,7 +7,8 @@
 //   - arrow(아처 타워만 봇): 자리는 잘 고르지만 아처 타워만 짓는다 → 져야 한다(특정 타워가 필요).
 //   - naive(단순 봇): 모든 타워를 쓰지만 지형·상성을 모르고 기본 사거리로 길을 많이 덮는 곳에 짓는다 → 져야 한다.
 // 봇은 매 정비 시간에 "길을 덮는 정도 × 화력 ÷ 비용"이 가장 큰 행동(새로 짓기 또는 강화)을 고른다. 무작위 요소는 없다.
-import { DECK_SIZE, defaultDeck, rosterFor, BRIDGE_SLOW, CRYSTAL_DAMAGE_BONUS, ICE_FAST, SWAMP_SLOW, ENEMIES, PEDESTAL_DAMAGE_BONUS, SPRING_COOLDOWN, GROUND_ONLY, MAX_LEVEL, TOWERS, type Chapter, type EnemyKind, type TowerKind } from '../src/config';
+import { DECK_SIZE, defaultDeck, rosterFor, BRIDGE_SLOW, CRYSTAL_DAMAGE_BONUS, ICE_FAST, SWAMP_SLOW, ENEMIES, PEDESTAL_DAMAGE_BONUS, SPRING_COOLDOWN, GROUND_ONLY, MAX_LEVEL, TOWERS, type Chapter, type CommandKind, type EnemyKind, type TowerKind } from '../src/config';
+import { COMMAND_ORDER } from '../src/logic/commands';
 import { key, type Point } from '../src/logic/grid';
 import { deckWorth } from '../src/logic/matchup';
 import { World } from '../src/logic/world';
@@ -187,6 +188,39 @@ function buildPhase(bot: BotKind, w: World, _base: Map<string, number>): void {
   }
 }
 
+/** 지휘 기술을 쓰는 간단한 규칙(D-04). 화살비는 적이 뭉쳤을 때, 얼음 숨결은 진지 코앞까지 왔을 때,
+ *  북소리는 적이 몰리거나 보스가 왔을 때, 응급 처치는 병사가 많이 다쳤을 때 쓴다 */
+function useCommand(w: World): void {
+  if (!w.checkCommand().ok) return;
+  const seen = w.enemies.filter((e) => w.targetable(e));
+  if (w.command === 'rain') {
+    let best: { at: { x: number; y: number }; n: number } | null = null;
+    for (const e of seen) {
+      const n = w.rainTargets(e).length;
+      if (!best || n > best.n) best = { at: { x: e.x, y: e.y }, n };
+    }
+    if (best && best.n >= 5) w.castCommand(best.at);
+  } else if (w.command === 'breath') {
+    if (seen.some((e) => w.distanceLeft(e) <= 4)) w.castCommand();
+  } else if (w.command === 'drum') {
+    if (seen.length >= 8 || seen.some((e) => ENEMIES[e.kind].boss)) w.castCommand();
+  } else {
+    const hurt = w.towers.map((t) => t.hp / t.maxHp);
+    if (hurt.filter((r) => r < 0.6).length >= 2 || hurt.some((r) => r < 0.3)) w.castCommand();
+  }
+}
+
+/** 이 덱으로 네 기술을 다 써 보고 가장 잘 막은 기술(같으면 앞의 것) */
+export function botCommand(ch: Chapter, bot: BotKind, deck: string[]): CommandKind {
+  if (bot !== 'smart') return 'rain';
+  const score = (c: CommandKind) => {
+    const r = play(ch, bot, deck, c);
+    return r.won ? 100 + r.hp : r.round;
+  };
+  const scores = COMMAND_ORDER.map(score);
+  return COMMAND_ORDER[scores.indexOf(Math.max(...scores))];
+}
+
 /** 봇이 들고 갈 덱(2026-12-13 덱 규칙). 아처 타워만 봇은 궁수만, 단순 봇은 처음 덱, 공략 봇은 덱 후보를 다 해 보고 가장 잘 막은 덱 */
 export function botDeck(ch: Chapter, bot: BotKind): string[] {
   if (bot === 'arrow') return rosterFor(ch).filter((s) => s.cls === 'arrow' && s.starter).map((s) => s.id);
@@ -241,8 +275,9 @@ export function deckCandidates(ch: Chapter): string[][] {
   return out;
 }
 
-export function play(ch: Chapter, bot: BotKind, deck: string[] = botDeck(ch, bot)): { won: boolean; round: number; hp: number; log: string[]; boss: string[]; deck: string[] } {
+export function play(ch: Chapter, bot: BotKind, deck: string[] = botDeck(ch, bot), command: CommandKind = 'rain'): { won: boolean; round: number; hp: number; log: string[]; boss: string[]; deck: string[] } {
   const w = new World(ch, ch.map, deck);
+  w.setCommand(command);
   const log: string[] = [];
   const boss: string[] = [];
   // 여러 둥지의 길이 겹치는 칸은 그만큼 가치가 크다
@@ -258,6 +293,7 @@ export function play(ch: Chapter, bot: BotKind, deck: string[] = botDeck(ch, bot
       const before = new Set(w.enemies.map((e) => e.id));
       w.step(1 / 30);
       t += 1 / 30;
+      if (Math.round(t * 30) % 15 === 0) useCommand(w);
       // 27차: 쓰러졌다 다 쉰 병사는 전투 중에도 곧바로 다시 세운다(1초마다 확인)
       if (Math.round(t * 30) % 30 === 0 && w.resting.some((r) => r.left <= 0)) buildPhase(bot, w, weight);
       for (const e of w.enemies) if (ENEMIES[e.kind].boss) bossHp.set(e.id, `${e.kind} ${Math.round((100 * e.hp) / e.maxHp)}%`);

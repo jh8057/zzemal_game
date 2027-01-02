@@ -181,13 +181,13 @@ func targets_for(actor, skill_id: String, focus = null) -> Array:
 ## 평타 마무리(전체 베기)를 빗나가면 마무리가 없으므로 고른 적 한 명만 친다.
 func targets_after_timing(actor, skill_id: String, targets: Array, focus, timing: String) -> Array:
 	var s := skill(skill_id)
-	if timing != TimingRing.MISS or targets.size() <= 1 or not Combo.next_is_finisher(self, s) or s.get("aoe", false):
+	if timing != TimingRing.MISS or targets.size() <= 1 or not Combo.next_is_finisher(self, s) or not s.get("finisher", {}).get("sweep", false):
 		return targets
 	return [focus if focus != null and focus in targets else targets[0]]
 
 
 ## 스킬 실행. crits: {unit: true} 치명타 대상. timing: 타이밍 판정(아군 타격, "" = 판정 없음).
-## 반환: [{unit, amount, kind, crit}]  kind = damage/dodge/reflect/taunt/barrier/guard/evade/haste/summon
+## 반환: [{unit, amount, kind, crit}]  kind = damage/dodge/reflect/taunt/barrier/guard/evade/haste/summon/delay
 func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}, timing: String = "") -> Array:
 	var prep := Combo.prepare(self, actor, skill(skill_id), timing)
 	var s: Dictionary = prep["skill"]
@@ -201,7 +201,7 @@ func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}, ti
 				status_changed.emit(actor)
 				for t in targets:
 					crits[t] = true
-			var mult := TimingRing.power_mult(timing, config, mods) if actor.is_ally else 1.0
+			var mult := TimingRing.power_mult(timing, config, mods, s) if actor.is_ally else 1.0
 			var chain := _chain_mult(actor, timing)
 			mult *= chain
 			if crowned:
@@ -213,6 +213,8 @@ func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}, ti
 				prep["tags"]["chain"] = perfect_chain
 			for r in results:
 				r.merge(prep["tags"])
+			if timing == TimingRing.PERFECT:
+				_perfect_bonus(actor, s, results)
 			if actor.is_ally and float(mods.get("kill_again", 0)) > 0 and _killed_enemy(results):
 				cost_mult = 0.0
 		"status":
@@ -252,6 +254,19 @@ func _chain_mult(actor, timing: String) -> float:
 	if step <= 0.0 or perfect_chain == 0:
 		return 1.0
 	return 1.0 + minf(step * perfect_chain, float(config.get("timing", {}).get("perfect_chain_max", 0.4)))
+
+
+## 무기 공격의 완벽 판정 보너스. perfect_heal: 때린 아군이 HP를 되찾는다(받는 회복 배율은 걸리지 않는다).
+## perfect_delay: 살아 있는 적 모두의 다음 차례를 차례 간격의 이 비율만큼 늦춘다(결과 kind = "delay").
+func _perfect_bonus(actor, s: Dictionary, results: Array) -> void:
+	if int(s.get("perfect_heal", 0)) > 0:
+		var healed: int = actor.heal(int(s["perfect_heal"]), true)
+		if healed > 0:
+			unit_healed.emit(actor, healed)
+	if float(s.get("perfect_delay", 0)) > 0:
+		for e in alive(opponents_of(actor)):
+			timeline.push_back(e, float(s["perfect_delay"]))
+			results.append({"unit": e, "amount": 0, "kind": "delay", "crit": false})
 
 
 func _killed_enemy(results: Array) -> bool:

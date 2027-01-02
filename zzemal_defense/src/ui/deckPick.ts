@@ -2,7 +2,8 @@
 // GameScene에서 떼어 냈다(아래 막대 bottomBar.ts와 같은 방식). 장면 상태·동작은 DeckPickHost로 받는다.
 // 병사 100명, 병과 25개까지 화면에 들어가게 만들었다(D-02).
 import type Phaser from 'phaser';
-import { BLOCK, CLASS_NAME, DECK_SIZE, HEIGHT, TOWERS, WIDTH, soldierById, soldierMaxHp, soldierTitle, type Soldier, type TowerKind } from '../config';
+import { BLOCK, CLASS_NAME, COMMANDS, DECK_SIZE, HEIGHT, TOWERS, WIDTH, soldierById, soldierMaxHp, soldierTitle, type CommandKind, type Soldier, type TowerKind } from '../config';
+import { COMMAND_ORDER } from '../logic/commands';
 import { matchupOf } from '../logic/matchup';
 import type { World } from '../logic/world';
 import { DECK_COLS, DECK_PAGE, deckFilters, deckPages, filterSoldiers, turnPage, type DeckView } from './deckList';
@@ -22,6 +23,8 @@ export interface DeckPickHost {
   fitScale: (key: string, box: number, max?: number) => number;
   /** 병사 칸을 눌렀을 때(넣거나 빼기) */
   toggle: (id: string) => void;
+  /** 지휘 기술 고르기(하나만) */
+  pickCommand: (kind: CommandKind) => void;
   /** 처음 덱으로 되돌리기 */
   reset: () => void;
   /** 출전 */
@@ -42,6 +45,9 @@ const GRID_Y = 246;
 const CELL_H = 138;
 const INFO_Y = 536;
 const FOOT_Y = 652;
+/** 지휘 기술 네 칸이 차지하는 너비(병사 설명 오른쪽) */
+const CMD_W = 440;
+const INFO_W = IW - CMD_W - 12;
 
 export function drawDeckPick(ui: UiKit, g: Phaser.GameObjects.Graphics, h: DeckPickHost): void {
   const ch = h.world.chapter;
@@ -117,9 +123,14 @@ export function drawDeckPick(ui: UiKit, g: Phaser.GameObjects.Graphics, h: DeckP
   });
 
   // 올린 병사의 능력
-  g.fillStyle(UI.inset, 1).fillRoundedRect(IN, INFO_Y, IW, 106, 8);
+  g.fillStyle(UI.inset, 1).fillRoundedRect(IN, INFO_Y, INFO_W, 106, 8);
+  const cmd = drawCommands(ui, g, h, over);
   if (hovered) drawInfo(ui, h, hovered);
-  else ui.label(WIDTH / 2, INFO_Y + 53, '병사에 마우스를 올리면 능력이 보입니다.  병사는 길을 막고 버티며, 쓰러지면 잠시 쉬었다가 다시 설 수 있어요.', { ox: 0.5, oy: 0.5, color: UI.faint, depth: 11 });
+  else if (cmd) {
+    ui.label(IN + 16, INFO_Y + 10, COMMANDS[cmd].name, { size: 14, color: UI.goldText, depth: 11 });
+    ui.label(IN + 16, INFO_Y + 38, COMMANDS[cmd].desc, { color: UI.bone, depth: 11, wrap: INFO_W - 32 });
+    ui.label(IN + 16, INFO_Y + 80, `다시 쓰기까지 ${COMMANDS[cmd].cooldown}초`, { color: UI.dim, depth: 11 });
+  } else ui.label(IN + INFO_W / 2, INFO_Y + 53, '병사나 지휘 기술에 마우스를 올리면 능력이 보입니다.\n병사는 길을 막고 버티며, 쓰러지면 잠시 쉬었다가 다시 설 수 있어요.', { ox: 0.5, oy: 0.5, color: UI.faint, depth: 11, align: 'center' });
 
   // 쪽 넘기기와 출전
   if (pages > 1) {
@@ -132,13 +143,35 @@ export function drawDeckPick(ui: UiKit, g: Phaser.GameObjects.Graphics, h: DeckP
   ui.button(g, IN + IW - 300, FOOT_Y, 300, 36, '출전! (Space)', h.confirm, { state: h.pick.length ? 'danger' : 'off', size: 14, depth: 11 });
 }
 
+/** 지휘 기술 네 칸. 마우스를 올린 기술을 돌려준다 */
+function drawCommands(ui: UiKit, g: Phaser.GameObjects.Graphics, h: DeckPickHost, over: (x: number, y: number, w: number, ht: number) => boolean): CommandKind | null {
+  const x0 = IN + IW - CMD_W;
+  const w = (CMD_W - 3 * 6) / 4;
+  let hot: CommandKind | null = null;
+  ui.label(x0 + CMD_W / 2, INFO_Y - 1, '지휘 기술 하나 고르기 · 전투 중 Q', { ox: 0.5, color: UI.goldText, depth: 11 });
+  COMMAND_ORDER.forEach((kind, i) => {
+    const x = x0 + i * (w + 6);
+    const y = INFO_Y + 16;
+    const on = h.world.command === kind;
+    if (over(x, y, w, 90)) hot = kind;
+    g.fillStyle(UI.frameDark, 1).fillRoundedRect(x, y, w, 90, 10);
+    g.fillStyle(on ? UI.panel2 : UI.inset, 1).fillRoundedRect(x + 3, y + 3, w - 6, 84, 8);
+    if (on || hot === kind) g.lineStyle(on ? 3 : 2, on ? UI.gold : UI.bronzeLight, 1).strokeRoundedRect(x, y, w, 90, 10);
+    ui.icon(x + w / 2, y + 29, `command-${kind}`, { scale: 0.36, depth: 11, alpha: on || hot === kind ? 1 : 0.6 });
+    ui.label(x + w / 2, y + 54, COMMANDS[kind].name, { ox: 0.5, color: on ? UI.goldText : UI.bone, depth: 11, fit: w - 10 });
+    ui.label(x + w / 2, y + 70, COMMANDS[kind].short, { ox: 0.5, color: UI.dim, depth: 11, fit: w - 10 });
+    ui.hit(x, y, w, 90, () => h.pickCommand(kind));
+  });
+  return hot;
+}
+
 function drawInfo(ui: UiKit, h: DeckPickHost, sd: Soldier): void {
   const x = IN + 16;
   const lv = TOWERS[sd.cls].levels[0];
   const match = matchupOf(h.world.chapter, sd.cls);
   ui.label(x, INFO_Y + 10, soldierTitle(sd), { size: 14, color: UI.goldText, depth: 11 });
-  ui.label(x + 170, INFO_Y + 13, `${sd.trait}: ${sd.traitDesc}`, { color: UI.bone, depth: 11, fit: IW - 200 });
-  ui.label(x, INFO_Y + 34, `${lv.cost}G · 체력 ${soldierMaxHp(sd.cls, 1)} · 붙잡기 ${BLOCK.hold[sd.cls]} · ${levelLine(sd.cls, lv)}`, { color: UI.dim, depth: 11, fit: IW - 32 });
-  ui.label(x, INFO_Y + 52, towerBlurb(sd.cls), { color: UI.dim, depth: 11, wrap: IW - 32 });
-  if (match.score > 0) ui.label(x, INFO_Y + 87, `★ 이번 챕터에서: ${match.reasons.join(' · ')}`, { color: UI.goldText, depth: 11, fit: IW - 32 });
+  ui.label(x + 170, INFO_Y + 13, `${sd.trait}: ${sd.traitDesc}`, { color: UI.bone, depth: 11, fit: INFO_W - 200 });
+  ui.label(x, INFO_Y + 34, `${lv.cost}G · 체력 ${soldierMaxHp(sd.cls, 1)} · 붙잡기 ${BLOCK.hold[sd.cls]} · ${levelLine(sd.cls, lv)}`, { color: UI.dim, depth: 11, fit: INFO_W - 32 });
+  ui.label(x, INFO_Y + 52, towerBlurb(sd.cls), { color: UI.dim, depth: 11, wrap: INFO_W - 32 });
+  if (match.score > 0) ui.label(x, INFO_Y + 87, `★ 이번 챕터에서: ${match.reasons.join(' · ')}`, { color: UI.goldText, depth: 11, fit: INFO_W - 32 });
 }

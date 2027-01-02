@@ -192,7 +192,72 @@ export const TOON_ICONS: [string, () => HTMLCanvasElement][] = [
         paint(ctx, soft([[5, 10], [19, 10], [19, 21], [5, 21]], 3), '#ffcc3a', 2);
       }),
   ],
+  ['command-rain', () => commandIcon(drawRainIcon)],
+  ['command-breath', () => commandIcon(drawBreathIcon)],
+  ['command-drum', () => commandIcon(drawDrumIcon)],
+  ['command-aid', () => commandIcon(drawAidIcon)],
 ];
+
+// ---------- 지휘 기술 그림(64×64 좌표) ----------
+
+function commandIcon(draw: (ctx: Ctx) => void): HTMLCanvasElement {
+  const { cv, ctx } = canvas(128, 128);
+  ctx.scale(2, 2);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  draw(ctx);
+  return cv;
+}
+
+function line(ctx: Ctx, pts: [number, number][], color: string, width: number): void {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+}
+
+/** 화살비: 비스듬히 쏟아지는 화살 세 대 */
+function drawRainIcon(ctx: Ctx): void {
+  paint(ctx, ellipse(32, 55, 24, 6), '#6a4a24', 0);
+  for (const [x, y] of [[20, 34], [48, 38], [33, 50]] as const) {
+    line(ctx, [[x + 10, y - 28], [x, y - 4]], LINE, 6);
+    line(ctx, [[x + 10, y - 28], [x, y - 4]], '#e8c088', 3);
+    paint(ctx, soft([[x - 4, y + 5], [x - 5, y - 8], [x + 6, y - 4]], 1), '#dfe6ee', 2);
+    paint(ctx, soft([[x + 7, y - 27], [x + 8, y - 35], [x + 16, y - 32], [x + 13, y - 23]], 1), '#e05a4a', 2);
+  }
+}
+
+/** 얼음 숨결: 여섯 갈래 눈꽃 */
+function drawBreathIcon(ctx: Ctx): void {
+  for (const [color, width] of [[LINE, 9], ['#a8e4ff', 5]] as const)
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3 - Math.PI / 2;
+      const at = (r: number, turn = 0): [number, number] => [32 + Math.cos(a + turn) * r, 32 + Math.sin(a + turn) * r];
+      line(ctx, [[32, 32], at(26)], color, width);
+      line(ctx, [at(24, 0.38), at(15), at(24, -0.38)], color, width - 1);
+    }
+  paint(ctx, ellipse(32, 32, 6, 6), '#ffffff', 2);
+}
+
+/** 돌격 북소리: 붉은 북과 북채 두 개 */
+function drawDrumIcon(ctx: Ctx): void {
+  paint(ctx, soft([[10, 28], [54, 28], [50, 56], [14, 56]], 8), vgrad(ctx, 26, 58, '#c8402f', 0.2, -0.2), 3);
+  line(ctx, [[13, 34], [21, 52], [29, 35], [37, 52], [45, 35], [51, 50]], '#ffd56a', 3);
+  paint(ctx, ellipse(32, 28, 23, 9), '#ffe9c0', 3);
+  for (const s of [-1, 1]) {
+    line(ctx, [[32 + s * 26, 6], [32 + s * 9, 24]], LINE, 7);
+    line(ctx, [[32 + s * 26, 6], [32 + s * 9, 24]], '#c98a4a', 4);
+    paint(ctx, ellipse(32 + s * 8, 25, 5, 5), '#fff6dc', 2);
+  }
+}
+
+/** 응급 처치: 초록 십자가 붙은 약주머니 */
+function drawAidIcon(ctx: Ctx): void {
+  paint(ctx, soft([[22, 8], [42, 8], [44, 24], [20, 24]], 5), '#8a5a34', 3);
+  paint(ctx, soft([[8, 20], [56, 20], [58, 58], [6, 58]], 10), vgrad(ctx, 18, 60, '#e8d4ae', 0.2, -0.15), 3);
+  paint(ctx, new Path2D('M27 27 H37 V34 H44 V44 H37 V51 H27 V44 H20 V34 H27Z'), '#5cb85a', 2.5);
+}
 
 // ---------- 모든 텍스처 ----------
 

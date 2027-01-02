@@ -2,6 +2,7 @@ extends SceneTree
 ## 난이도 가늠용 전투 시뮬레이션(화면 없음, 테스트 묶음에는 넣지 않는다).
 ## 실행: godot --headless --path . -s res://tests/sim_balance.gd [-- --n=300 --perfect=0.3 --miss=0.25 --oaths=blood_oath,stone_oath] [--relics=hollow_crown,queens_tear]
 ## 맹세는 적 HP·공격과 모닥불 회복만 반영한다(판정 구간은 --perfect·--miss로 흉내 낸다).
+## --weapon=war_axe처럼 기사의 무기를 바꾼다(기본 녹슨 검). 무기의 판정 폭만큼 완벽 비율이 줄고 빗나감이 는다. 고리 빠르기는 반영하지 않는다.
 ## 봇: 고른 대상 = HP가 가장 낮은 적. Q 스킬이 준비되면 쓰고, 아니면 평타.
 ##     방패병은 기사 HP가 절반 아래면 도발, 아군 HP가 30% 아래이고 노림받으면 방어.
 ## 타이밍 판정은 perfect / miss 비율로 무작위(나머지 good). 매복도 실제 규칙대로 넣는다.
@@ -20,6 +21,7 @@ var rng := RandomNumberGenerator.new()
 var p_perfect := 0.3
 var p_miss := 0.25
 var n := 300
+var weapon := "rusty_blade"
 var oath := {}   # 걸어 둔 맹세의 효과 합계
 var relic := {}  # 가진 유물의 효과 합계
 
@@ -28,6 +30,8 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--n="):
 			n = int(a.trim_prefix("--n="))
+		elif a.begins_with("--weapon="):
+			weapon = a.trim_prefix("--weapon=")
 		elif a.begins_with("--perfect="):
 			p_perfect = float(a.trim_prefix("--perfect="))
 		elif a.begins_with("--miss="):
@@ -48,7 +52,7 @@ func _init() -> void:
 
 
 func _party(hp: Dictionary = {}) -> Array:
-	var members := [{"uid": "hero", "class_id": "hero", "equip": {"weapon": "rusty_blade"}},
+	var members := [{"uid": "hero", "class_id": "hero", "equip": {"weapon": weapon}},
 		{"uid": "m1", "class_id": "shieldbearer", "equip": {}}]
 	var out: Array = []
 	for i in members.size():
@@ -100,9 +104,11 @@ func battle(kind: String, depth: int, hp: Dictionary = {}, clears: int = 0) -> D
 	return {"win": st.outcome() == true, "hp": out, "turns": turns}
 
 
-func _judge() -> String:
+func _judge(window: float) -> String:
 	var r := rng.randf()
-	return "perfect" if r < p_perfect else ("miss" if r < p_perfect + p_miss else "good")
+	var perfect := p_perfect * window
+	var miss := p_miss + (1.0 - p_miss) * (1.0 - window) * 0.5
+	return "perfect" if r < perfect else ("miss" if r < perfect + miss else "good")
 
 
 func _ally_turn(st, a) -> void:
@@ -131,7 +137,7 @@ func _ally_turn(st, a) -> void:
 			focus = left[0]
 		var targets: Array = st.targets_for(a, pick, focus)
 		var timed: bool = s.get("effect", "damage") == "damage"
-		var j := _judge() if timed else ""
+		var j := _judge(float(s.get("ring", {}).get("window", 1.0))) if timed else ""
 		var crits := {}
 		if j == "perfect":
 			for t in targets:
@@ -182,7 +188,7 @@ func _run_report() -> void:
 		for step in [["battle", 0], ["battle", 1], ["battle", 2], ["rest", 0], ["elite", 3], ["battle", 4], ["rest", 0], ["boss", 5]]:
 			if step[0] == "rest":
 				for u in _party():
-					hp[u.uid] = mini(u.max_hp, int(hp.get(u.uid, u.max_hp)) + roundi(u.max_hp * float(T["config"]["rest"]["heal_pct"]) * (1.0 - float(oath.get("rest_heal_cut", 0)))))
+					hp[u.uid] = mini(u.max_hp, int(hp.get(u.uid, u.max_hp)) + roundi(u.max_hp * float(T["config"]["rest"]["heal_pct"]) * (1.0 - float(oath.get("rest_heal_cut", 0))) * u.heal_mult))
 				continue
 			if step[0] == "boss":
 				reach_boss += 1

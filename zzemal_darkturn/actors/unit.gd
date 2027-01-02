@@ -25,6 +25,8 @@ var intent: Dictionary = {}    # 적: 다음 차례에 할 행동 {skill, target
 var enrage := false            # 적: HP가 config.enrage.hp_pct 아래로 떨어지면 공격력이 오른다
 var burst_damage: int = 0     # 쓰러질 때 터져 burst_radius 안 모두에게 주는 피해(부푼 시체)
 var burst_radius: float = 0.0
+var weapon: String = ""        # 손에 든 무기 id(모델 모양용, 없으면 직업 기본 무기)
+var heal_mult: float = 1.0     # 받는 회복 배율(피 묻은 톱)
 var ward: float = 0.0          # 살아 있는 동안 다른 적이 받는 피해를 이 비율만큼 줄인다(장례 종지기)
 var desc: String = ""
 var trophies: Array = []       # 몸에 지닌 보스 유물 id(모습만, models.adorn)
@@ -77,10 +79,12 @@ func take_damage(amount: int) -> int:
 	return dealt
 
 
-## 실제로 회복된 양을 돌려준다.
-func heal(amount: int) -> int:
+## 실제로 회복된 양을 돌려준다. full이면 받는 회복 배율(heal_mult)을 무시한다.
+func heal(amount: int, full := false) -> int:
 	if not is_alive():
 		return 0
+	if not full:
+		amount = roundi(amount * heal_mult)
 	var healed := clampi(amount, 0, max_hp - hp)
 	hp += healed
 	return healed

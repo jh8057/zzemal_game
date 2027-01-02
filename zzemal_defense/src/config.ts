@@ -36,16 +36,38 @@ export const WET_SECONDS = 4;
 export const WET_FROST_MUL = 0.7;
 /** 불탄 길(h) 위 적이 초마다 받는 피해 */
 export const SCORCH_DPS = 12;
+// ---------- 지휘 기술(2027-01-01 D-04, 수치는 AI 가안) ----------
+// 출전할 때 하나만 골라 전투 중 `Q`로 쓴다. 재사용 시간은 모두 전투 시간 기준이고, 무작위 요소는 없다.
+
+export type CommandKind = 'rain' | 'breath' | 'drum' | 'aid';
 /**
- * 화살비(액티브 기술, 2026-12-10): 전투 중 `Q` → 맵 클릭으로 그 자리에 화살을 쏟아붓는다.
+ * 화살비(2026-12-10): `Q` → 맵 클릭으로 그 자리에 화살을 쏟아붓는다.
  * 피해는 이번 라운드 일반 적 체력 배율을 곱한다(라운드가 갈수록 세짐). 날개 적도 맞는다. 재사용 시간은 전투 시간 기준.
  */
-export const ARROW_RAIN = { damage: 40, radius: 1.3, cooldown: 30 };
+export const ARROW_RAIN = { damage: 34, radius: 1.3, cooldown: 30 };
 /**
- * 얼음 숨결(두 번째 액티브 기술, 2026-12-12 가안): 전투 중 `W`로 맵 위 보이는 적 전부를 잠깐 얼린다(멈춤).
+ * 얼음 숨결(2026-12-12 가안): 맵 위 보이는 적 전부를 잠깐 얼린다(멈춤).
  * 보스는 완전히 멈추지 않고 bossFactor만큼 느려진다. 피해는 없다. 재사용 시간은 전투 시간 기준.
  */
-export const FROST_BREATH = { seconds: 2.5, bossFactor: 0.5, cooldown: 45 };
+export const FROST_BREATH = { seconds: 3, bossFactor: 0.5, cooldown: 40 };
+/** 돌격 북소리: seconds초 동안 모든 병사의 재사용 시간이 cooldownMul배가 된다(이미 기다리던 시간도 그만큼 빨리 흐른다) */
+export const WAR_DRUM = { seconds: 8, cooldownMul: 0.5, cooldown: 35 };
+/** 응급 처치: 서 있는 모든 병사가 최대 체력의 heal만큼 회복한다. 쓰러져 쉬는 병사에게는 듣지 않는다 */
+export const FIRST_AID = { heal: 0.5, cooldown: 35 };
+
+export interface CommandDef {
+  name: string;
+  /** 카드와 버튼에 쓰는 한마디 */
+  short: string;
+  desc: string;
+  cooldown: number;
+}
+export const COMMANDS: Record<CommandKind, CommandDef> = {
+  rain: { name: '화살비', short: '한곳에 큰 피해', desc: `맵을 누른 자리에 화살을 쏟아붓는다. 라운드가 갈수록 세지고, 날개 달린 적도 맞는다.`, cooldown: ARROW_RAIN.cooldown },
+  breath: { name: '얼음 숨결', short: '모든 적 멈춤', desc: `보이는 적을 모두 ${FROST_BREATH.seconds}초 멈춘다. 보스는 절반 속도로 느려진다.`, cooldown: FROST_BREATH.cooldown },
+  drum: { name: '돌격 북소리', short: '모두 빠르게 공격', desc: `${WAR_DRUM.seconds}초 동안 모든 병사의 재사용 시간이 ${Math.round((1 - WAR_DRUM.cooldownMul) * 100)}% 줄어든다.`, cooldown: WAR_DRUM.cooldown },
+  aid: { name: '응급 처치', short: '병사 체력 회복', desc: `서 있는 모든 병사가 최대 체력의 ${FIRST_AID.heal * 100}%를 회복한다. 쓰러져 쉬는 병사는 낫지 않는다.`, cooldown: FIRST_AID.cooldown },
+};
 
 // ---------- 타워와 강화 ----------
 
@@ -234,6 +256,11 @@ export const HERO_LIMIT_DEFAULT = 1;
 export function towerLevel(kind: TowerKind, level: number): TowerLevel {
   const def = TOWERS[kind];
   return level >= HERO_LEVEL && def.hero ? def.hero.level : def.levels[Math.min(level, MAX_LEVEL) - 1];
+}
+
+/** 받침 있으면 '은', 없으면 '는' */
+export function josaEunNeun(word: string): string {
+  return josaIGa(word) === '이' ? '은' : '는';
 }
 
 /** 받침 있으면 '이', 없으면 '가' */
