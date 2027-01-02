@@ -7,6 +7,7 @@ interface Look {
   nose?: 'dog' | 'short' | 'pig'; build?: 'small' | 'long' | 'big' | 'round'; over?: string; face?: string; bird?: string;
 }
 const INK = '#2a2320';
+import { WIND_FRIENDS } from './friends-wind.ts';
 const FRAME = { small: [24, 19, 19], long: [35, 16, 17], big: [36, 26, 20], round: [29, 25, 19] } as const;
 
 function beast(l: Look): string {
@@ -54,11 +55,6 @@ const leaf = (x: number, y: number, a = 0, c = '#6fa84a'): string => `<path tran
 
 const LOOKS: Record<string, () => string> = {
   mouse: () => beast({ fur: '#a89786', belly: '#f0dccb', tail: 'thin', nose: 'dog', over: '<path d="M52 60q12 8 22 -4l3 7q-13 11 -26 4Z" fill="#3f7f93"/><path d="M52 62l-16 -3 6 10Z" fill="#3f7f93"/>' }),
-  weasel: () => beast({ fur: '#b0703c', belly: '#fff0d3', tail: 'thin', build: 'long', nose: 'dog', over: '<path d="M88 60L112 24" stroke="#d7dfe2" stroke-width="4.5" stroke-linecap="round"/><path d="M84 54l12 9" stroke="#6b4526" stroke-width="5" stroke-linecap="round"/>' }),
-  crow: () => bird('#39374a', '#55536b', '#c6a24a', '<path d="M94 44q8 8 14 0" fill="none" stroke="#efe6cf" stroke-width="3"/><circle cx="101" cy="51" r="5" fill="#e6c55c"/>'),
-  swallow: () => bird('#2f6d92', '#f8ead4', '#d98d3b', '<path d="M66 50q14 8 26 0l2 6q-15 9 -29 1Z" fill="#c9503e"/>'),
-  marten: () => beast({ fur: '#6d4b37', belly: '#f3cf83', tail: 'bushy', build: 'long', nose: 'dog', over: '<path d="M26 32l12 -5 -3 13ZM40 18l9 7 -11 4Z" fill="#8fc7cf"/>' }),
-  nightwolf: () => beast({ fur: '#434a66', belly: '#a9b2cc', ear: 'point', tail: 'bushy', build: 'big', over: '<path d="M20 44Q46 20 72 40L62 74Q36 84 16 70Z" fill="#262a40"/><path d="M58 44a9 9 0 1 0 6 14a11 11 0 0 1 -6 -14Z" fill="#e9d98f"/>' }),
   squirrel: () => beast({ fur: '#b5652f', belly: '#fbe2bd', ear: 'point', tail: 'bushy', nose: 'short', over: '<path d="M80 62q8 -6 14 1q0 14 -8 17q-8 -4 -6 -18Z" fill="#c99a4e"/><path d="M77 63q9 -9 20 0l-2 4h-16Z" fill="#6b4526"/>' }),
   hedgehog: () => beast({ fur: '#c29a6c', belly: '#f3dfbe', tail: 'none', nose: 'dog', build: 'round', over: '<path d="M70 26L62 14 54 25 44 12 38 27 24 20 26 36 10 36 18 48 6 56 20 62 12 74 28 72 40 60 58 52Z" fill="#6b5a2c"/><path d="M58 24l-6 14M42 24l0 16M28 34l10 12M20 52l14 4" stroke="#b9a75a" stroke-width="3"/>' }),
   rabbit: () => beast({ fur: '#e3d6c4', belly: '#fffaf0', ear: 'long', tail: 'stub', nose: 'short', over: leaf(70, 32, -30) + leaf(70, 32, -100, '#8fc05c') }),
@@ -70,6 +66,9 @@ const LOOKS: Record<string, () => string> = {
   cat: () => beast({ fur: '#5b5a72', belly: '#efe6d6', ear: 'point', tail: 'thin', nose: 'short', over: '<ellipse cx="60" cy="72" rx="12" ry="10" fill="#c58a45"/><circle cx="60" cy="72" r="4" fill="#4e3420"/><path d="M68 66l22 -14" stroke="#7a5432" stroke-width="5" stroke-linecap="round"/><path d="M58 32q16 -14 36 -5l-3 -14q-16 -8 -26 2Z" fill="#a04438"/>' }),
   boar: () => beast({ fur: '#6a5a52', belly: '#b9998a', ear: 'point', tail: 'thin', nose: 'pig', build: 'big', over: '<path d="M22 32l8 -12 6 9 8 -12 7 10 9 -9 4 12" fill="none" stroke="#3b302c" stroke-width="5" stroke-linejoin="round"/><path d="M92 50q9 -2 8 -12" fill="none" stroke="#f6eed9" stroke-width="5" stroke-linecap="round"/>' }),
 };
+
+// 새로 그린 바람 동료로 덮는다. mouse 줄은 PR 89와 겹치지 않게 남겨 둔 옛 그림이고, 병합된 뒤 지운다
+for (const [id, svg] of Object.entries(WIND_FRIENDS)) LOOKS[id] = () => svg;
 
 const SPELLS: Record<string, string> = {
   spark: flame(38, 74, 1.1) + flame(66, 52, 0.9) + flame(86, 78, 0.8),

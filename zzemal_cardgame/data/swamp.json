@@ -1,0 +1,98 @@
+{
+  "chapter": {
+    "id": "swamp", "name": "가라앉은 늪",
+    "rule": "수렁: 공격할 수 있는데 공격하지 않고 차례를 넘기면 진흙에 잠겨요. 잠긴 쪽은 받는 피해가 2 줄고, 다음에 공격할 때 피해도 2 줄어요. 공격하고 나면 진흙에서 나와요. 동료와 괴물에게 똑같이 걸려요.",
+    "mud": 2
+  },
+  "newEffects": {
+    "pierce": "맨 앞부터 뚫고 지나간다. 동료마다 그 체력만큼 막고, 남은 피해가 바로 뒤로 넘어간다. 끝까지 남으면 내가 맞는다",
+    "latch": "맨 앞 동료에게 거머리를 붙인다. 붙은 동료는 괴물 차례가 끝날 때마다 피해 n, 괴물은 n 회복. 대열에서 자리가 바뀌거나 되돌아가면 떨어진다",
+    "strikeTop": "공격력이 가장 높은 동료를 때린다. 같으면 더 앞에 있는 동료. 동료가 없으면 내가 맞는다",
+    "devour": "맨 앞 동료의 체력이 max 이하면 통째로 삼킨다. 되돌아오지 않는다. 더 크거나 동료가 없으면 else를 한다",
+    "flip": "대열의 순서를 뒤집는다",
+    "ifPlayed": "이 낌새가 보이는 턴에 낸 카드가 min장 이상이면 then, 아니면 else",
+    "ifHurt": "이 낌새가 보이는 턴에 괴물이 잃은 체력이 min 이상이면 then, 아니면 else"
+  },
+  "newStances": {
+    "firstMiss": "이 낌새가 보이는 턴의 첫 공격은 빗나간다. 공격한 것으로는 친다",
+    "shell": "이 낌새가 보이는 턴에는 한 번에 이 수치 이하인 피해가 통하지 않는다"
+  },
+  "monsters": [
+    {
+      "id": "catfish", "name": "수염 늘인 메기", "hp": 36, "kind": "catfish",
+      "pattern": ["slap", "sink", "gulp"],
+      "moves": {
+        "slap": { "sign": "꼬리로 물을 찰박인다", "pose": "ready", "name": "꼬리치기", "note": "맨 앞을 7만큼 친다", "act": [{ "do": "strike", "n": 7 }] },
+        "sink": { "sign": "수염만 남기고 스르르 내려앉는다", "pose": "low", "name": "가라앉기", "note": "체력을 3 회복하고 진흙에 잠긴다. 다음 차례까지 작은 공격은 잘 통하지 않는다", "act": [{ "do": "mend", "n": 3 }] },
+        "gulp": { "sign": "물 위로 거품이 올라온다", "pose": "swell", "name": "솟구쳐 물기", "note": "맨 앞을 15만큼 문다", "act": [{ "do": "strike", "n": 15 }] }
+      }
+    },
+    {
+      "id": "leech", "name": "물주머니 거머리", "hp": 40, "kind": "leech",
+      "pattern": ["nip", "drool", "nip", "round"],
+      "moves": {
+        "nip": { "sign": "몸을 길게 늘인다", "pose": "ready", "name": "빨기", "note": "맨 앞을 5만큼 문다", "act": [{ "do": "strike", "n": 5 }] },
+        "drool": { "sign": "끈적한 물이 뚝뚝 떨어진다", "pose": "low", "name": "새끼 붙이기", "note": "맨 앞에 거머리를 붙인다. 괴물 차례가 끝날 때마다 그 동료가 3의 피해를 입고 괴물이 3 회복한다. 자리가 바뀌거나 되돌아가면 떨어진다", "act": [{ "do": "latch", "n": 3 }] },
+        "round": { "sign": "몸이 둥글게 부푼다", "pose": "swell", "name": "짓누르기", "note": "대열 전체에 4", "act": [{ "do": "sweep", "n": 4 }] }
+      }
+    },
+    {
+      "id": "wisp", "name": "뿔 쓴 도깨비불", "hp": 34, "kind": "wisp",
+      "pattern": ["thin", "gather", "blink", "gather"],
+      "moves": {
+        "thin": { "sign": "불꽃이 가늘게 떤다", "pose": "ready", "name": "파란 불똥", "note": "나에게 4", "act": [{ "do": "direct", "n": 4 }] },
+        "gather": { "sign": "둘레에 작은 불이 하나씩 켜진다", "pose": "swell", "name": "불꽃 세기", "note": "이 낌새가 보이는 턴에 카드를 2장 이상 내면 대열 전체와 나에게 7. 아니면 맨 앞에 3", "act": [{ "do": "ifPlayed", "min": 2, "then": [{ "do": "sweep", "n": 7 }, { "do": "direct", "n": 7 }], "else": [{ "do": "strike", "n": 3 }] }] },
+        "blink": { "sign": "불빛이 물에 비쳐 둘로 보인다", "pose": "low", "name": "헛그림자", "note": "이 낌새가 보이는 턴의 첫 공격은 빗나간다. 차례에는 맨 뒤를 5만큼 태운다", "stance": { "firstMiss": 1 }, "act": [{ "do": "snipe", "n": 5 }] }
+      }
+    },
+    {
+      "id": "mantis", "name": "갈대낫 사마귀", "hp": 42, "kind": "mantis",
+      "pattern": ["sway", "fold", "raise"],
+      "moves": {
+        "sway": { "sign": "갈대처럼 천천히 흔들린다", "pose": "ready", "name": "베기", "note": "맨 앞을 7만큼 벤다", "act": [{ "do": "strike", "n": 7 }] },
+        "fold": { "sign": "두 낫을 가슴 앞에 모은다", "pose": "low", "name": "두 번 베기", "note": "맨 앞을 5만큼 두 번 벤다. 맨 앞이 쓰러지면 그다음 동료가 맞는다", "act": [{ "do": "strike", "n": 5 }, { "do": "strike", "n": 5 }] },
+        "raise": { "sign": "낫 하나를 높이 치켜든다", "pose": "swell", "name": "웃자란 것 베기", "note": "공격력이 가장 높은 동료를 11만큼 벤다", "act": [{ "do": "strikeTop", "n": 11 }] }
+      }
+    },
+    {
+      "id": "snapper", "name": "바위등 자라", "hp": 44, "kind": "snapper",
+      "pattern": ["press", "gape", "tuck", "gape"],
+      "moves": {
+        "press": { "sign": "앞발로 진흙을 꾹 누른다", "pose": "ready", "name": "진흙 물결", "note": "대열 전체에 5", "act": [{ "do": "sweep", "n": 5 }] },
+        "gape": { "sign": "입을 벌린 채 꼼짝하지 않는다", "pose": "glow", "name": "통째로 삼키기", "note": "맨 앞 동료의 체력이 5 이하면 삼켜 버린다. 더 크면 8만큼 문다", "act": [{ "do": "devour", "max": 5, "else": [{ "do": "strike", "n": 8 }] }] },
+        "tuck": { "sign": "목을 등딱지 쪽으로 당긴다", "pose": "low", "name": "움츠리기", "note": "이 낌새가 보이는 턴에는 한 번에 4 이하인 피해가 통하지 않는다. 차례에는 체력을 5 회복한다", "stance": { "shell": 4 }, "act": [{ "do": "mend", "n": 5 }] }
+      }
+    },
+    {
+      "id": "imugi", "name": "가라앉은 이무기", "hp": 110, "kind": "imugi", "boss": true,
+      "pattern": ["tongue", "coil", "throat", "tongue", "ripple"],
+      "below": 0.5, "pattern2": ["scale", "throat", "ripple", "coil", "tongue"],
+      "moves": {
+        "tongue": { "sign": "혀를 날름거린다", "pose": "ready", "name": "물어뜯기", "note": "맨 앞을 10만큼 문다", "act": [{ "do": "strike", "n": 10 }] },
+        "coil": { "sign": "긴 몸이 대열 둘레를 돈다", "pose": "low", "name": "조이기", "note": "맨 앞과 맨 뒤를 7씩 조인다. 맨 앞은 다음 턴에 공격할 수 없다", "act": [{ "do": "bind" }, { "do": "snipe", "n": 7 }, { "do": "strike", "n": 7 }] },
+        "throat": { "sign": "목이 불룩하게 부푼다", "pose": "swell", "name": "물줄기", "note": "맨 앞부터 18만큼 뚫고 지나간다. 동료마다 체력만큼 막고, 남으면 내가 맞는다", "act": [{ "do": "pierce", "n": 18 }] },
+        "ripple": { "sign": "물에 비친 모습이 거꾸로 선다", "pose": "low", "name": "물 뒤집기", "note": "대열의 순서를 뒤집은 뒤 맨 앞을 9만큼 친다", "act": [{ "do": "flip" }, { "do": "strike", "n": 9 }] },
+        "scale": { "sign": "비늘 하나가 하늘빛으로 빛난다", "pose": "glow", "name": "솟아오르기", "note": "이 낌새가 보이는 턴에 체력을 12 이상 잃으면 떨어져서 다음 턴에 받는 피해가 1.5배가 된다. 아니면 체력을 12 회복하고 대열 전체에 8", "act": [{ "do": "ifHurt", "min": 12, "then": [{ "do": "dizzy" }], "else": [{ "do": "mend", "n": 12 }, { "do": "sweep", "n": 8 }] }] }
+      }
+    }
+  ],
+  "legend": {
+    "id": "heron", "name": "긴다리 왜가리 여울", "clan": "road", "type": "legend", "tier": "legend", "cost": 5, "atk": 3, "hp": 6, "judge": "되돌리기",
+    "text": "여울이 대열에 있는 동안, 턴마다 처음으로 쓰러질 다른 동료를 쓰러뜨리지 않고 되돌려요. 넘친 피해는 그대로 내가 받아요.",
+    "entrance": "물안개가 걷히고 등불 하나가 내려섭니다", "trail": "깊은 물에서 얕은 길을 찾아 건너요."
+  },
+  "cards": [
+    { "id": "wickfrog", "name": "심지 문 개구리", "clan": "fire", "type": "ally", "cost": 2, "atk": 1, "hp": 4, "judge": "순서", "text": "불씨를 터뜨릴 때마다 바로 앞 동료의 공격력 +2." },
+    { "id": "ashdig", "name": "잿더미 뒤지기", "clan": "fire", "type": "spell", "cost": 1, "judge": "참기", "text": "불씨 4개를 없애고 카드 2장을 뽑아요. 불씨가 4개보다 적으면 낼 수 없어요." },
+    { "id": "lure", "name": "도깨비불 꾀기", "clan": "fire", "type": "spell", "cost": 2, "judge": "자리", "text": "이번 괴물 차례에 피해를 입은 동료 하나마다 불씨 4개를 쌓아요." },
+    { "id": "kingfisher", "name": "내리꽂는 물총새", "clan": "wind", "type": "ally", "cost": 3, "atk": 2, "hp": 3, "judge": "자리", "text": "맨 뒤에서 공격하면 공격력 +3. 공격한 뒤 맨 앞으로 가요." },
+    { "id": "otter", "name": "뱃사공 수달", "clan": "wind", "type": "ally", "cost": 3, "atk": 2, "hp": 4, "judge": "자리", "text": "내 턴이 끝날 때마다 맨 앞 동료와 맨 뒤 동료가 자리를 바꿔요." },
+    { "id": "skim", "name": "물수제비", "clan": "wind", "type": "spell", "cost": 3, "judge": "되돌리기", "text": "이번 턴에 공격한 동료를 모두 되돌려요. 되돌린 동료 하나마다 괴물에게 피해 2." },
+    { "id": "crake", "name": "알 품는 뜸부기", "clan": "root", "type": "ally", "cost": 2, "atk": 0, "hp": 4, "judge": "참기", "text": "공격하지 않고 턴을 끝낸 것이 두 번째가 되면 공격력 +5. 한 번만 일어나요." },
+    { "id": "tangle", "name": "뿌리로 얽기", "clan": "root", "type": "spell", "cost": 2, "judge": "참기", "text": "아직 공격하지 않은 동료 하나마다 괴물에게 피해 3. 그 동료들은 이번 턴에 공격할 수 없어요." },
+    { "id": "beaver", "name": "둑 쌓는 비버", "clan": "root", "type": "ally", "cost": 3, "atk": 1, "hp": 5, "judge": "자리", "text": "바로 뒤 동료는 공격해도 공격하지 않은 것으로 쳐요." },
+    { "id": "snail", "name": "봇짐 진 달팽이", "clan": "road", "type": "ally", "cost": 1, "atk": 0, "hp": 3, "judge": "자리", "text": "괴물 차례에 쓰러지면 카드 2장을 뽑아요." },
+    { "id": "raft", "name": "뗏목 엮기", "clan": "road", "type": "spell", "cost": 1, "judge": "순서", "text": "맨 앞 동료를 맨 뒤로 보내고 체력 +3." },
+    { "id": "mist", "name": "안개 속 발소리", "clan": "road", "type": "spell", "cost": 2, "judge": "자리", "text": "이번 괴물 차례에 맨 앞이 맞을 공격을 맨 뒤 동료가 대신 맞아요." }
+  ]
+}
