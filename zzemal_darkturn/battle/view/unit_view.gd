@@ -30,6 +30,7 @@ func setup(u, emerge: bool = false) -> void:
 	add_to_group("unit_view_%d" % u.get_instance_id())
 	position = _target_pos()
 	_model = Models.build(u.model, u.color)
+	Models.adorn(_model.get_node("Body"), u.trophies)
 	_model.scale = Vector3.ONE * u.scale
 	add_child(_model)
 	_model.rotation.y = _facing_angle()

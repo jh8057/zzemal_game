@@ -52,6 +52,7 @@ import {
   type TowerKind,
   type TowerLevel,
 } from '../config';
+import { abilityOf } from './abilities';
 import { DIRS, key, parseMap, type ParsedMap, type Point } from './grid';
 import { buildWave, type Spawn } from './waves';
 
@@ -74,6 +75,8 @@ export interface Tower {
   /** 길막 체력(27차). 적에게 맞아 0이 되면 쓰러져 쉬러 간다 */
   hp: number;
   maxHp: number;
+  /** 병사 능력이 세어 두는 값(abilities.ts). 다시 세우면 비어 있다 */
+  memo: Record<string, number>;
 }
 
 /** 쓰러져 쉬는 병사(27차): left초 뒤 같은 단계로 다시 세울 수 있다(골드 없이) */
@@ -117,6 +120,8 @@ export interface Enemy {
   poisonUntil: number;
   /** 지금 걸린 독을 건 타워 id(0이면 없음). 독 피해를 그 타워 몫으로 센다 */
   poisonBy: number;
+  /** 체력을 0으로 만든 병사(화살비·불탄 길이면 없음) */
+  slainBy?: Tower;
   /** 사건 '정예 무리'의 정예 */
   elite: boolean;
   /** 사건 '갑옷 무리'로 더한 단단함 */
@@ -136,8 +141,8 @@ export interface Projectile {
   speed: number;
   damage: number;
   splash: number;
-  /** 쏜 타워 id */
-  from: number;
+  /** 쏜 타워 */
+  by: Tower;
 }
 
 export type GameEvent =
@@ -150,7 +155,9 @@ export type GameEvent =
   | { type: 'breath'; frozen: { x: number; y: number }[] }
   | { type: 'kill'; x: number; y: number; gold: number; kind: EnemyKind }
   | { type: 'leak'; amount: number; kind: EnemyKind }
-  | { type: 'fall'; x: number; y: number; name: string };
+  | { type: 'fall'; x: number; y: number; name: string }
+  /** 병사 능력이 터진 자리에 띄울 짧은 글자 */
+  | { type: 'skill'; x: number; y: number; text: string };
 
 export interface Result {
   ok: boolean;
@@ -612,24 +619,33 @@ export class World {
     return false;
   }
 
-  /** 샘까지 반영한 재사용 시간 */
+  /** 샘과 병사 능력(자기 것·곁의 병사가 주는 것)까지 반영한 재사용 시간 */
   cooldownOf(t: Tower): number {
-    return this.stats(t).cooldown * (this.nearSpring(t) ? SPRING_COOLDOWN : 1);
+    const own = abilityOf(t);
+    let aura = 1;
+    for (const o of this.towers) {
+      const ab = o === t ? null : abilityOf(o);
+      if (ab?.rule.auraCooldown && Math.hypot(o.x - t.x, o.y - t.y) <= this.towerRange(o)) aura = Math.min(aura, ab.rule.auraCooldown(ab.a, o, this));
+    }
+    return this.stats(t).cooldown * (this.nearSpring(t) ? SPRING_COOLDOWN : 1) * (own?.rule.cooldown?.(own.a, t, this) ?? 1) * aura;
   }
 
-  /** 방어(armor)를 반영해 피해를 준다. from(타워 id)을 주면 그 타워가 깎은 체력으로 센다 */
-  private hit(e: Enemy, damage: number, from?: number): void {
+  /** 방어(armor)를 반영해 피해를 준다. by를 주면 그 타워의 능력을 걸고, 그 타워가 깎은 체력으로 센다 */
+  private hit(e: Enemy, damage: number, by?: Tower): void {
+    const ab = by ? abilityOf(by) : null;
+    const dealt = damage * (ab?.rule.damage?.(ab.a, by!, e, this) ?? 1);
     const armor = (ENEMIES[e.kind].armor ?? 0) + e.armorBonus;
-    this.wound(e, armor ? Math.max(1, damage - armor) : damage, from);
+    this.wound(e, armor ? Math.max(1, dealt - armor) : dealt, by);
+    ab?.rule.hit?.(ab.a, by!, e, this);
   }
 
   /** 체력을 깎고, 실제로 깎인 양(남은 체력까지만)을 타워 기록에 더한다 */
-  private wound(e: Enemy, amount: number, from?: number): void {
+  private wound(e: Enemy, amount: number, by?: Tower): void {
     const real = Math.max(0, Math.min(e.hp, amount));
     e.hp -= amount;
-    if (!from || real <= 0) return;
-    const t = this.towers.find((x) => x.id === from);
-    if (t) t.dealt = (t.dealt ?? 0) + real;
+    if (!by || real <= 0) return;
+    by.dealt = (by.dealt ?? 0) + real;
+    if (e.hp <= 0) e.slainBy = by;
   }
 
   /** 지금 서 있는 타워 중 가장 많이 깎은 타워(아무도 못 깎았으면 null) */
@@ -724,7 +740,7 @@ export class World {
   private addTower(soldier: string, kind: TowerKind, p: Point, level = 1, cost = TOWERS[kind].levels[0].cost, invested = cost): Result {
     this.gold -= cost;
     const hp = soldierMaxHp(kind, level);
-    this.towers.push({ id: this.nextId++, soldier, kind, x: p.x, y: p.y, level, cooldown: 0, invested, hp, maxHp: hp });
+    this.towers.push({ id: this.nextId++, soldier, kind, x: p.x, y: p.y, level, cooldown: 0, invested, hp, maxHp: hp, memo: {} });
     this.record.peakTowers = Math.max(this.record.peakTowers, this.towers.length);
     this.refreshFlow();
     return OK;
@@ -737,6 +753,8 @@ export class World {
     const name = this.unitName(t);
     this.events.push({ type: 'fall', x: t.x + 0.5, y: t.y + 0.5, name });
     this.emit(`${name}${josaIGa(name)} 쓰러졌다! ${BLOCK.rest}초 쉬면 다시 나설 수 있다`);
+    const ab = abilityOf(t);
+    ab?.rule.fall?.(ab.a, t, this.enemies.filter((e) => e.hp > 0 && e.heldBy === t.id), this);
     for (const e of this.enemies) {
       if (e.attacking === t.id) e.attacking = 0;
       if (e.heldBy === t.id) e.heldBy = 0;
@@ -1158,7 +1176,7 @@ export class World {
       const tile = { x: Math.floor(e.x), y: Math.floor(e.y) };
       if (this.inBounds(tile) && this.terrainAt(tile) === 'scorch' && !def.flying) e.hp -= SCORCH_DPS * dt;
       // 독: 방어와 상관없이 초마다 깎인다
-      if (e.poisonUntil > this.time) this.wound(e, e.poisonDps * dt, e.poisonBy);
+      if (e.poisonUntil > this.time) this.wound(e, e.poisonDps * dt, this.towers.find((t) => t.id === e.poisonBy));
       // 치유 오라: 주변 적(자신 포함)의 체력을 채운다
       const aura = def.healAura;
       if (aura && e.hp > 0)
@@ -1209,15 +1227,20 @@ export class World {
         return d <= range && d >= minRange;
       });
       if (inRange.length === 0) continue;
+      // 노림 순서대로(기본: 야영지에 가장 가까운 적부터). 방패병은 자기를 때리는 적이 먼저다
+      const aimed = this.byAim(t, inRange);
+      const first = (t.kind === 'shield' && inRange.find((e) => e.attacking === t.id)) || aimed[0];
+      const ab = abilityOf(t);
+      const shot = ab?.rule.fire?.(ab.a, t, first, this) ?? 1;
       t.cooldown = this.cooldownOf(t);
-      const damage = this.damageOf(t);
+      const damage = this.damageOf(t) * shot;
       if (t.kind === 'storm') {
         // 노린 적(기본: 야영지에 가장 가까운 적)에게 번개를 떨어뜨리고, 가까운 적에게 튄다(튈 때마다 0.8배)
-        let cur = this.byAim(t, inRange)[0];
+        let cur = first;
         const hitSet = new Set<number>([cur.id]);
         const points = [{ x: cx, y: cy - 0.4 }, { x: cur.x, y: cur.y }];
         let dmg = damage;
-        this.hit(cur, dmg, t.id);
+        this.hit(cur, dmg, t);
         for (let k = 0; k < (lv.chain ?? 0); k++) {
           let next: Enemy | null = null;
           let best = 1.6;
@@ -1231,7 +1254,7 @@ export class World {
           }
           if (!next) break;
           dmg *= 0.8;
-          this.hit(next, dmg, t.id);
+          this.hit(next, dmg, t);
           hitSet.add(next.id);
           points.push({ x: next.x, y: next.y });
           cur = next;
@@ -1254,12 +1277,12 @@ export class World {
       }
       if (t.kind === 'shield') {
         // 방패병: 자기를 때리는 적을 먼저, 없으면 앞쪽 적을 친다. 날아가는 투사체 없이 바로 맞는다
-        this.hit(inRange.find((e) => e.attacking === t.id) ?? this.byAim(t, inRange)[0], damage, t.id);
+        this.hit(first, damage, t);
         continue;
       }
       if (t.kind === 'frost' || t.kind === 'vine') {
         for (const e of inRange) {
-          this.hit(e, damage, t.id);
+          this.hit(e, damage, t);
           // 더 강한 감속이 걸려 있으면 덮어쓰지 않는다
           // 강을 건너 젖은 적은 서리에 더 꽁꽁 언다
           const slow = t.kind === 'frost' && this.wet(e) ? lv.slow! * WET_FROST_MUL : lv.slow!;
@@ -1269,9 +1292,8 @@ export class World {
         if (t.kind === 'frost') this.events.push({ type: 'pulse', x: cx, y: cy, radius: range, tiles: shape ?? undefined });
         continue;
       }
-      // 노림 순서대로(기본: 야영지에 가장 가까운 적부터) 쏜다(영웅은 여러 적에게 한 대씩)
-      const targets = this.byAim(t, inRange).slice(0, lv.shots ?? 1);
-      for (const target of targets)
+      // 영웅은 여러 적에게 한 대씩 쏜다
+      for (const target of aimed.slice(0, lv.shots ?? 1))
         this.projectiles.push({
           id: this.nextId++,
           kind: t.kind === 'oven' ? 'oven' : t.kind === 'catapult' ? 'stone' : 'arrow',
@@ -1283,7 +1305,7 @@ export class World {
           speed: def.projectileSpeed,
           damage,
           splash: lv.splash,
-          from: t.id,
+          by: t,
         });
     }
   }
@@ -1308,10 +1330,10 @@ export class World {
       }
       if (p.splash > 0) {
         // 화염 타워·투석 타워 폭발은 땅 위에서만 터진다(날개 달린 적은 피한다)
-        for (const e of this.enemies) if (this.targetable(e) && !ENEMIES[e.kind].flying && Math.hypot(e.x - p.tx, e.y - p.ty) <= p.splash) this.hit(e, p.damage, p.from);
+        for (const e of this.enemies) if (this.targetable(e) && !ENEMIES[e.kind].flying && Math.hypot(e.x - p.tx, e.y - p.ty) <= p.splash) this.hit(e, p.damage, p.by);
         this.events.push({ type: 'explosion', x: p.tx, y: p.ty, radius: p.splash });
       } else if (target) {
-        this.hit(target, p.damage, p.from);
+        this.hit(target, p.damage, p.by);
       }
     }
     this.projectiles = flying;
@@ -1337,6 +1359,8 @@ export class World {
           c.ty = e.ty;
         }
       }
+      const ab = e.slainBy ? abilityOf(e.slainBy) : null;
+      ab?.rule.kill?.(ab.a, e.slainBy!, e, this);
       this.events.push({ type: 'kill', x: e.x, y: e.y, gold, kind: e.kind });
       if (ENEMIES[e.kind].boss) this.emit(`${ENEMIES[e.kind].name}을(를) 물리쳤다!`);
     }

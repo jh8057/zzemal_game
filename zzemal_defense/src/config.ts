@@ -1,6 +1,7 @@
 // 모든 밸런스 수치와 챕터 데이터. 조정은 여기서 한다.
 // 이름·수치·맵은 AI 가안이다 (보관함 03-Projects/인디 디펜스 게임/ 결정 기록 11차).
 import type { SoldierParts } from './art/soldierParts';
+import type { Ability } from './logic/abilities';
 
 export const TILE = 48;
 export const COLS = 20;
@@ -366,6 +367,8 @@ export interface Soldier {
   traitDesc: string;
   /** 특성: 피해 배율, 사거리 더하기(칸), 재사용 시간 배율 */
   mod: { damage?: number; range?: number; cooldown?: number };
+  /** 이 병사만의 능력(규칙은 logic/abilities.ts). trait·traitDesc에 이름과 설명을 적는다 */
+  ability?: Ability;
   /** 그림: 머리카락·옷·포인트 색과 부품(art/soldierParts.ts). 적지 않은 부품은 병과 기본값 */
   look: { hair: string; cloth: string; accent: string } & Partial<SoldierParts>;
   /** 처음 덱과 봇 덱의 후보인지. 새 병사는 끄고 넣어야 기존 챕터 균형이 흔들리지 않는다 */
@@ -374,7 +377,7 @@ export interface Soldier {
 
 export const SOLDIERS: Soldier[] = [
   { id: 'rina', name: '리나', cls: 'arrow', trait: '매의 눈', traitDesc: '사거리 +0.3', mod: { range: 0.3 }, look: { hair: '#f2c14e', cloth: '#4caf6a', accent: '#c0392b', deco: 'braid' }, starter: true },
-  { id: 'dodam', name: '도담', cls: 'arrow', trait: '속사', traitDesc: '재사용 −12%', mod: { cooldown: 0.88 }, look: { hair: '#7a4a2a', cloth: '#3f8fd0', accent: '#f5b041' }, starter: true },
+  { id: 'dodam', name: '도담', cls: 'arrow', trait: '속사', traitDesc: '같은 적을 이어 쏠수록 빨라짐(한 발마다 재사용 −10%, 최대 −30%)', mod: {}, ability: { kind: 'rapid', cut: 0.1, max: 3 }, look: { hair: '#7a4a2a', cloth: '#3f8fd0', accent: '#f5b041' }, starter: true },
   { id: 'harin', name: '하린', cls: 'frost', trait: '긴 냉기', traitDesc: '사거리 +0.3', mod: { range: 0.3 }, look: { hair: '#dfe9ff', cloth: '#5b8def', accent: '#bfe7ff', deco: 'braid' }, starter: true },
   { id: 'nunbyeol', name: '눈별', cls: 'frost', trait: '한파', traitDesc: '피해 +15%', mod: { damage: 1.15 }, look: { hair: '#8ab6f5', cloth: '#7d6fe0', accent: '#ffffff' }, starter: true },
   { id: 'bulsso', name: '불쏘', cls: 'oven', trait: '센 불', traitDesc: '피해 +15%', mod: { damage: 1.15 }, look: { hair: '#e8562a', cloth: '#d8402f', accent: '#ffcf4a' }, starter: true },
@@ -384,7 +387,7 @@ export const SOLDIERS: Soldier[] = [
   { id: 'deonggul', name: '덩굴', cls: 'vine', trait: '긴 가시', traitDesc: '사거리 +0.3', mod: { range: 0.3 }, look: { hair: '#4a7a2a', cloth: '#6aa84f', accent: '#f6d860' }, starter: true },
   { id: 'sappun', name: '사뿐', cls: 'vine', trait: '날카로운 가시', traitDesc: '피해 +15%', mod: { damage: 1.15 }, look: { hair: '#c97b4a', cloth: '#3e8e5a', accent: '#ff8fa3', deco: 'braid' }, starter: true },
   { id: 'dolsoe', name: '돌쇠', cls: 'catapult', trait: '먼 던지기', traitDesc: '사거리 +0.4', mod: { range: 0.4 }, look: { hair: '#5a4a3a', cloth: '#8a7a6a', accent: '#d0a060' }, starter: true },
-  { id: 'mangchi', name: '망치', cls: 'catapult', trait: '큰 돌', traitDesc: '피해 +15%', mod: { damage: 1.15 }, look: { hair: '#c0392b', cloth: '#6a7f9a', accent: '#f0c040', deco: 'braid' }, starter: true },
+  { id: 'mangchi', name: '망치', cls: 'catapult', trait: '큰 돌', traitDesc: '보스에게 피해 +40%', mod: {}, ability: { kind: 'bossHunter', damage: 1.4 }, look: { hair: '#c0392b', cloth: '#6a7f9a', accent: '#f0c040', deco: 'braid' }, starter: true },
   { id: 'jjirit', name: '찌릿', cls: 'storm', trait: '먼 번개', traitDesc: '사거리 +0.3', mod: { range: 0.3 }, look: { hair: '#ffe14a', cloth: '#6a4ad8', accent: '#ffe14a', deco: 'braid' }, starter: true },
   { id: 'urung', name: '우릉', cls: 'storm', trait: '벼락', traitDesc: '피해 +15%', mod: { damage: 1.15 }, look: { hair: '#2a2a5a', cloth: '#3a5ad8', accent: '#9ef0ff' }, starter: true },
   { id: 'yakcho', name: '약초', cls: 'poison', trait: '독한 독', traitDesc: '독 +15%', mod: { damage: 1.15 }, look: { hair: '#6a3a8a', cloth: '#5aa83a', accent: '#d36bff', deco: 'braid' }, starter: true },

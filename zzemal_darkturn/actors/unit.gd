@@ -27,6 +27,7 @@ var burst_damage: int = 0     # 쓰러질 때 터져 burst_radius 안 모두에�
 var burst_radius: float = 0.0
 var ward: float = 0.0          # 살아 있는 동안 다른 적이 받는 피해를 이 비율만큼 줄인다(장례 종지기)
 var desc: String = ""
+var trophies: Array = []       # 몸에 지닌 보스 유물 id(모습만, models.adorn)
 
 
 static func from_data(unit_id: String, data: Dictionary, ally: bool, unit_slot: int = 1):

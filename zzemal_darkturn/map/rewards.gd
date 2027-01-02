@@ -27,12 +27,33 @@ static func relic_is_chancy(kind: String, cfg: Dictionary) -> bool:
 static func roll_relic_choices(kind: String, owned: Array, relic_table: Dictionary, cfg: Dictionary, rng: RandomNumberGenerator, dry: int = 0) -> Array:
 	if rng.randf() >= relic_chance(kind, cfg, dry):
 		return []
-	var pool: Array = relic_table.keys().filter(func(k): return not k in owned)
+	var pool := relic_pool(owned, relic_table)
 	var out: Array = []
 	var count := int(cfg.get("relic_choices", 3))
 	while not pool.is_empty() and out.size() < count:
 		out.append(pool.pop_at(rng.randi() % pool.size()))
 	return out
+
+
+## 아직 없는 보통 유물. 보스 전용 유물(relics.json의 boss)은 그 보스를 이겼을 때만 나온다.
+static func relic_pool(owned: Array, relic_table: Dictionary) -> Array:
+	return relic_table.keys().filter(func(k): return not k in owned and not relic_table[k].has("boss"))
+
+
+## 이 보스의 전용 유물 id(없으면 ""). 맵에서 미리 보여 줄 때도 쓴다.
+static func boss_relic(boss_id: String, relic_table: Dictionary) -> String:
+	for k in relic_table:
+		if relic_table[k].get("boss", "") == boss_id:
+			return k
+	return ""
+
+
+## 보스 보상 후보: 첫 칸은 그 보스의 전용 유물, 나머지는 보통 유물. 이미 가졌으면 보통 유물로 채운다.
+static func with_boss_relic(choices: Array, boss_id: String, owned: Array, relic_table: Dictionary, cfg: Dictionary) -> Array:
+	var rid := boss_relic(boss_id, relic_table)
+	if rid == "" or rid in owned:
+		return choices
+	return ([rid] + choices).slice(0, int(cfg.get("relic_choices", 3)))
 
 
 static func encounter_key(kind: String, depth: int, normal2_from: int = 3) -> String:

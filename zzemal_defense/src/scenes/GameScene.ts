@@ -39,6 +39,7 @@ import { loadProgress, recordClear, starsFor, type Progress } from '../logic/pro
 import { loadEndlessBest, recordEndless, type EndlessBest } from '../logic/endless';
 import { challengeId, challengeName, challengeState, chapterChallenges, loadChallenges, recordChallenges, type ChallengeProgress } from '../logic/challenges';
 import { World } from '../logic/world';
+import { abilityOf } from '../logic/abilities';
 import { Bgm, type Mood } from '../audio/bgm';
 import { ENEMY_COLOR } from '../pixel/sprites';
 import { TOON_ICONS, TOON_PREFIX, buildToonSprites } from '../art/toon';
@@ -653,6 +654,14 @@ export class GameScene extends Phaser.Scene {
           this.sfx.play('leak');
           this.cameras.main.shake(140, 0.005);
           break;
+        case 'skill': {
+          const t = this.add
+            .text(MAP_X + ev.x * TILE, TOP + ev.y * TILE - 30, ev.text, { ...pf(14), color: UI.goldText, stroke: '#3a1a10', strokeThickness: 4 })
+            .setOrigin(0.5)
+            .setDepth(4);
+          this.floaters.push({ text: t, life: 0.9 });
+          break;
+        }
         case 'fall': {
           // 병사가 쓰러짐: 먼지가 일고 쓰러졌다는 글자
           const bits = Array.from({ length: 10 }, (_, k) => {
@@ -786,6 +795,18 @@ export class GameScene extends Phaser.Scene {
       g.fillStyle(ratio > 0.5 ? 0xe8c070 : ratio > 0.25 ? 0xe09040 : 0xd04030, 1).fillRect(bx + 2, by + 2, (bw - 4) * ratio, 4);
     }
 
+    // 능력이 쌓이는 병사(도담의 속사 등): 발밑에 쌓인 만큼 금빛 칸이 켜진다
+    for (const t of w.towers) {
+      const ab = abilityOf(t);
+      const pips = ab?.rule.pips?.(ab.a, t, w);
+      if (!pips || pips.on <= 0) continue;
+      const step = 8;
+      const x0 = t.x * TILE + TILE / 2 - (pips.max * step) / 2;
+      const y = TOP + (t.y + 1) * TILE - 1;
+      g.fillStyle(0x2a1d17, 1).fillRoundedRect(x0 - 2, y - 2, pips.max * step + 3, 9, 3);
+      for (let i = 0; i < pips.max; i++) g.fillStyle(i < pips.on ? (pips.on === pips.max ? 0xff9d3c : 0xffd54a) : 0x5a4a3c, 1).fillRect(x0 + i * step, y, step - 2, 5);
+    }
+
     for (const p of w.projectiles) {
       // 픽셀 투사체: 3픽셀 격자에 맞춘 사각형
       const px = Math.round((p.x * TILE) / 3) * 3;
@@ -795,6 +816,14 @@ export class GameScene extends Phaser.Scene {
         g.fillRect(px - 3, py - 3, 9, 6);
         g.fillStyle(0xe8d3a8, 1);
         g.fillRect(px - 3, py, 6, 3);
+      } else if (p.kind === 'stone') {
+        // 투석병의 돌: 보스를 노리는 큰 돌(망치)은 눈에 띄게 크다
+        const target = w.enemies.find((e) => e.id === p.targetId);
+        const ab = abilityOf(p.by);
+        const r = target && (ab?.rule.damage?.(ab.a, p.by, target, w) ?? 1) > 1 ? 15 : 8;
+        g.fillStyle(0x2a1d17, 1).fillCircle(px, py, r + 2);
+        g.fillStyle(0x8f8578, 1).fillCircle(px, py, r);
+        g.fillStyle(0xc4b9a6, 1).fillCircle(px - r * 0.3, py - r * 0.3, r * 0.45);
       } else {
         g.fillStyle(0x2a1d17, 1);
         g.fillRect(px - 6, py - 6, 12, 12);

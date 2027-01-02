@@ -1,6 +1,6 @@
 extends SceneTree
 ## 난이도 가늠용 전투 시뮬레이션(화면 없음, 테스트 묶음에는 넣지 않는다).
-## 실행: godot --headless --path . -s res://tests/sim_balance.gd [-- --n=300 --perfect=0.3 --miss=0.25 --oaths=blood_oath,stone_oath]
+## 실행: godot --headless --path . -s res://tests/sim_balance.gd [-- --n=300 --perfect=0.3 --miss=0.25 --oaths=blood_oath,stone_oath] [--relics=hollow_crown,queens_tear]
 ## 맹세는 적 HP·공격과 모닥불 회복만 반영한다(판정 구간은 --perfect·--miss로 흉내 낸다).
 ## 봇: 고른 대상 = HP가 가장 낮은 적. Q 스킬이 준비되면 쓰고, 아니면 평타.
 ##     방패병은 기사 HP가 절반 아래면 도발, 아군 HP가 30% 아래이고 노림받으면 방어.
@@ -21,6 +21,7 @@ var p_perfect := 0.3
 var p_miss := 0.25
 var n := 300
 var oath := {}   # 걸어 둔 맹세의 효과 합계
+var relic := {}  # 가진 유물의 효과 합계
 
 
 func _init() -> void:
@@ -36,6 +37,8 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--oaths="):
 			oath = RelicEffects.compute(Array(a.trim_prefix("--oaths=").split(",")), T["oaths"])
+		elif a.begins_with("--relics="):
+			relic = RelicEffects.compute(Array(a.trim_prefix("--relics=").split(",")), T["relics"])
 	rng.seed = 11
 	print("timing: perfect %.0f%% miss %.0f%%" % [p_perfect * 100, p_miss * 100])
 	for kind_depth in [["battle", 0], ["battle", 1], ["battle", 3], ["elite", 2], ["elite", 4], ["mimic", 1], ["ambush", 2], ["boss", 5], ["boss", 5, 1]]:
@@ -49,7 +52,7 @@ func _party(hp: Dictionary = {}) -> Array:
 		{"uid": "m1", "class_id": "shieldbearer", "equip": {}}]
 	var out: Array = []
 	for i in members.size():
-		out.append(UnitFactory.build_ally(members[i], T["units"], T["items"], {}, i + 1, int(hp.get(members[i]["uid"], -1))))
+		out.append(UnitFactory.build_ally(members[i], T["units"], T["items"], relic, i + 1, int(hp.get(members[i]["uid"], -1))))
 	return out
 
 
@@ -69,7 +72,7 @@ func _enemies(kind: String, depth: int, mods: Dictionary, clears: int = 0) -> Ar
 
 ## 한 전투. 반환: {win, hp: {uid: hp}, turns}
 func battle(kind: String, depth: int, hp: Dictionary = {}, clears: int = 0) -> Dictionary:
-	var mods := {}
+	var mods := relic.duplicate()
 	if kind in ["ambush", "mimic"]:
 		mods["enemy_first"] = 1.0
 	var allies := _party(hp)

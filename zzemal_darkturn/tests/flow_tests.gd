@@ -59,11 +59,25 @@ func _run() -> void:
 	meta.relics = ["ember_heart"]
 	gs.depart()
 	check(gs.boss_data()["name"] == "텅 빈 왕", "첫 정복 전 보스 = 텅 빈 왕")
+	check(gs.boss_spoil() == "hollow_crown", "들어가기 전에 이번 보스의 전용 유물을 알 수 있음")
 	gs.build_battle("boss")
+	var gold_boss: int = meta.gold
 	bus.battle_ended.emit(true)
 	await create_timer(2.0).timeout
-	check(gs.run == null and meta.clears == 1, "보스 승리 → 정복")
-	check(meta.relics == ["ember_heart"], "정복 시 유물 유지")
+	check(_screens.back() == "reward" and gs.run != null, "보스 승리 → 보상 화면")
+	check(int(_params["gold"]) >= 90 and int(_params["gold"]) <= 120 and meta.gold == gold_boss + int(_params["gold"]), "보스 골드 90~120: %s" % _params["gold"])
+	check(_params["relics"].size() == 3 and _params["relics"][0] == "hollow_crown", "유물 후보 3개, 첫 칸은 보스 전용: %s" % [_params["relics"]])
+	check(not "queens_tear" in _params["relics"], "다른 보스의 유물은 나오지 않음")
+	var midway = load("res://hub/meta_state.gd").from_dict(load("res://hub/save_system.gd").load_meta(gs.save_path))
+	check(int(midway.clears) == 1 and int(midway.gold) == meta.gold, "보상 화면에서 꺼도 정복과 골드가 저장돼 있음")
+	var boss_gold: int = _params["gold"]
+	gs.take_relic("hollow_crown")
+	check(_screens.back() == "message" and _params["title"] == "던전 정복" and _params["next"] == "hub", "보상 → 정복 → 거점")
+	check(_params["body"].contains("획득 골드 %d · 유물 2개" % boss_gold), "정복 화면의 획득 골드에 보스 골드 포함: %s" % _params["body"])
+	check(gs.run == null and meta.clears == 1, "정복은 한 번만 셈")
+	gs.take_relic("hawk_eye")
+	check(meta.relics == ["ember_heart", "hollow_crown"] and meta.clears == 1, "보상을 고른 뒤 또 눌러도 아무 일 없음, 유물 유지: %s" % [meta.relics])
+	meta.relics = ["ember_heart"]
 	check(meta.members[friend]["battles"] == 1 and meta.members[friend]["clears"] == 1, "살아 돌아온 동료에게 전투·정복 기록")
 	check(not _params["body"].contains("잠들다"), "아무도 안 쓰러지면 작별 글 없음")
 
@@ -83,8 +97,14 @@ func _run() -> void:
 	check(is_equal_approx(sworn["mods"]["enemy_atk_mult"], plain["mods"]["enemy_atk_mult"] + 0.15), "핏빛 맹세: 적 공격력 +15%")
 	check(is_equal_approx(sworn["mods"]["enemy_hp_mult"], plain["mods"]["enemy_hp_mult"] + 0.2) and sworn["enemies"][0].max_hp > plain["enemies"][0].max_hp, "묘석의 맹세: 적 HP +20%")
 	var gold_sworn: int = meta.gold
+	meta.relics = ["queens_tear"]
 	bus.battle_ended.emit(true)
 	await create_timer(2.0).timeout
+	check(_params["relics"].size() == 3 and not "queens_tear" in _params["relics"], "이미 가진 보스 유물 자리는 보통 유물로 채움: %s" % [_params["relics"]])
+	gold_sworn += int(_params["gold"])
+	gs.take_relic("")
+	check(meta.relics == ["queens_tear"] and _screens.back() == "message", "지나쳐도 정복 화면으로")
+	meta.relics = []
 	check(meta.gold == gold_sworn + 110 and _params["body"].contains("골드 +110"), "맹세 보상 골드 +110: %s" % _params["body"])
 	check(meta.oath_clears == {"blood_oath": 1, "stone_oath": 1}, "맹세별 정복 기록")
 	var kept = load("res://hub/meta_state.gd").from_dict(load("res://hub/save_system.gd").load_meta(gs.save_path))

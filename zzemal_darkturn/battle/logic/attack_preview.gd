@@ -47,5 +47,7 @@ static func _copy_state(st, copies: Dictionary):
 	sim.allies = st.allies.map(func(u): return copies[u])
 	sim.enemies = st.enemies.map(func(u): return copies[u])
 	sim.perfect_chain = st.perfect_chain
+	for u in st.crown_used:
+		sim.crown_used[copies[u]] = true
 	sim.last_stand_used = st.last_stand_used
 	return sim

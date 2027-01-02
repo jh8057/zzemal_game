@@ -52,6 +52,10 @@ func _on_resolved(actor, _skill_id: String, results: Array) -> void:
 			_float(r["unit"], "막았다", Color(0.55, 0.8, 1), 20)
 		elif r["kind"] == "dodge":
 			_float(r["unit"], "피했다!", Color(0.6, 0.9, 1), 22)
+		elif r["kind"] == "crown":
+			_float(r["unit"], "왕의 권능!", Color(1, 0.82, 0.35), 20, JUDGE_LIFT)
+		elif r["kind"] == "tear":
+			_float(r["unit"], "왕비의 눈물", Color(0.55, 0.8, 1), 18, -JUDGE_LIFT * 2)
 
 
 const JUDGE := {"perfect": ["완벽!", Color(1, 0.82, 0.3), 30], "good": ["좋음", Color(0.9, 0.88, 0.8), 22],

@@ -1,6 +1,6 @@
 extends HBoxContainer
 ## 가로 카드 선택(유물 보상 등). ui_left/ui_right 이동, confirm 선택. 마우스 클릭도 지원.
-## items: [{id, label, desc?, tag?, small?}]  small = 좁은 카드(지나치기 등)
+## items: [{id, label, desc?, tag?, small?, rare?}]  small = 좁은 카드(지나치기 등), rare = 붉은 바탕의 넓은 카드(보스 유물)
 
 const ThemeSetup = preload("res://ui/theme_setup.gd")
 
@@ -17,7 +17,7 @@ func set_items(items: Array) -> void:
 	alignment = BoxContainer.ALIGNMENT_CENTER
 	for it in items:
 		var card := PanelContainer.new()
-		card.custom_minimum_size = Vector2(120 if it.get("small", false) else 220, 150)
+		card.custom_minimum_size = Vector2(120 if it.get("small", false) else (250 if it.get("rare", false) else 220), 150)
 		card.mouse_filter = Control.MOUSE_FILTER_STOP
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 10)
@@ -43,6 +43,9 @@ func _render() -> void:
 		var sel := i == _index
 		var sb := ThemeSetup.panel_style(Color(0.11, 0.08, 0.06, 0.95) if sel else Color(0.06, 0.055, 0.07, 0.9),
 			ThemeSetup.ACCENT if sel else ThemeSetup.PANEL_BORDER)
+		if _items[i].get("rare", false):
+			sb.bg_color = Color(0.24, 0.06, 0.06, 0.97) if sel else Color(0.16, 0.04, 0.05, 0.95)
+			sb.border_color = Color(1, 0.62, 0.3) if sel else Color(0.6, 0.22, 0.16)
 		sb.set_border_width_all(2 if sel else 1)
 		sb.content_margin_left = 14
 		sb.content_margin_right = 14

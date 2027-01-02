@@ -105,7 +105,10 @@ export function drawTowerPopup(ui: UiKit, g: Phaser.GameObjects.Graphics, h: Tow
   const lines = towerPopupLines(w, sel);
   const aimed = AIMED.includes(sel.kind);
   const pw = 230;
-  const ph = 64 + lines.length * 16 + 40 + (aimed ? 34 : 0);
+  // 긴 능력 설명은 여러 줄로 접힌다. 접힌 줄 수를 먼저 재고 창 높이와 자리를 정한다
+  const texts = lines.map((l, i) => ui.label(0, 0, l, { color: l.startsWith(UNDER_ATTACK) ? UI.red : i === lines.length - 1 && cost !== null ? UI.dim : UI.bone, wrap: pw - 28 }));
+  const rows = texts.map((t) => t.getWrappedText().length);
+  const ph = 64 + rows.reduce((a, b) => a + b, 0) * 16 + 40 + (aimed ? 34 : 0);
   const tx = MAP_X + sel.x * TILE + TILE / 2;
   const ty = TOP + sel.y * TILE;
   let px = tx + 34;
@@ -114,7 +117,11 @@ export function drawTowerPopup(ui: UiKit, g: Phaser.GameObjects.Graphics, h: Tow
   ui.frame(g, px, py, pw, ph, UI.panel);
   ui.label(px + 14, py + 12, w.unitName(sel), { size: 14, color: UI.goldText });
   ui.label(px + pw - 14, py + 13, sel.level >= HERO_LEVEL ? '영웅' : '★'.repeat(sel.level) + '☆'.repeat(MAX_LEVEL - sel.level), { ox: 1, color: UI.goldText });
-  lines.forEach((l, i) => ui.label(px + 14, py + 38 + i * 16, l, { color: l.startsWith(UNDER_ATTACK) ? UI.red : i === lines.length - 1 && cost !== null ? UI.dim : UI.bone, wrap: pw - 28 }));
+  let row = 0;
+  texts.forEach((t, i) => {
+    t.setPosition(Math.round(px + 14), Math.round(py + 38 + row * 16));
+    row += rows[i];
+  });
   // 창을 누를 때 아래 맵이 눌리지 않게 막는다(버튼보다 먼저 넣어 버튼이 위에 오게)
   ui.hit(px, py, pw, ph, () => {});
   const by = py + ph - 40;

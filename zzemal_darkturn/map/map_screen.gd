@@ -56,7 +56,7 @@ func _layout() -> void:
 	var rows := int(_run.map["rows"])
 	var left := 170.0
 	var right := size.x - 130.0
-	var top := 125.0
+	var top := 158.0
 	var bottom := size.y - HUD_H - 24.0 - 52.0
 	for id in _run.map["nodes"]:
 		var n: Dictionary = _run.node(id)
@@ -177,11 +177,22 @@ func _label(text: String, p: Vector2, fs: int, col: Color) -> void:
 
 func _draw_header() -> void:
 	draw_string(_font, Vector2(32, 52), "망자의 지하묘지", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, ThemeSetup.ACCENT)
-	draw_string(_font, Vector2(34, 80), "가까운 방만 보인다. 지나온 방으로 되돌아갈 수 있다. 오른쪽 끝의 보스를 쓰러뜨리면 정복 · 이번 보스: %s" % _room_name("boss"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.62, 0.58, 0.52))
+	draw_string(_font, Vector2(34, 80), "가까운 방만 보인다. 지나온 방으로 되돌아갈 수 있다. 오른쪽 끝의 보스를 쓰러뜨리면 정복", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.62, 0.58, 0.52))
+	_draw_boss_note()
 	var age := Time.get_ticks_msec() - _note_ms
 	if age < 3500.0:
 		var a := clampf((3500.0 - age) / 800.0, 0.0, 1.0)
-		_label(_run.note, Vector2(size.x / 2, 112), 18, Color(1, 0.4, 0.3, a))
+		_label(_run.note, Vector2(size.x / 2, 126), 18, Color(1, 0.4, 0.3, a))
+
+
+## 이번 보스와 이기면 얻을 수 있는 전용 유물. 들어가기 전에 무엇을 걸고 싸우는지 알린다.
+func _draw_boss_note() -> void:
+	var line := "이번 보스: " + _room_name("boss")
+	var rid: String = GameState.boss_spoil()
+	if rid != "":
+		var relic: Dictionary = DataDB.table("relics")[rid]
+		line += "  ·  이기면 고를 수 있는 유물 「%s」 %s" % [relic["name"], relic["desc"]]
+	draw_string(_font, Vector2(34, 102), line, HORIZONTAL_ALIGNMENT_LEFT, size.x - 68, 14, Icons.COLOR["boss"].lightened(0.35))
 
 
 func _draw_hud() -> void:

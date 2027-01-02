@@ -246,5 +246,35 @@
         "value": 6
       }
     ]
+  },
+  "hollow_crown": {
+    "name": "텅 빈 왕관",
+    "desc": "전투마다 아군 각자가 처음 쓰는 스킬은 피해 +50%이고 쿨다운이 돌지 않는다",
+    "boss": "hollow_king",
+    "effects": [
+      {
+        "type": "first_skill_free",
+        "value": 1
+      },
+      {
+        "type": "first_skill_power",
+        "value": 0.5
+      }
+    ]
+  },
+  "queens_tear": {
+    "name": "왕비의 눈물",
+    "desc": "방어하면 HP 4 회복. 아군이 전투 중 회복할 때마다 그 절반만큼 가장 약한 적이 피해를 받는다",
+    "boss": "weeping_queen",
+    "effects": [
+      {
+        "type": "guard_heal",
+        "value": 4
+      },
+      {
+        "type": "heal_spite",
+        "value": 0.5
+      }
+    ]
   }
 }
