@@ -12,6 +12,7 @@ var graveyard: Array = []      # {name, class_id, run, place, battles, clears}
 var relics: Array = []         # 전멸 전까지 유지되는 유물(임시 규칙)
 var runs := 0
 var clears := 0
+var dungeon_clears: Dictionary = {}  # 출정지 id → 그곳을 정복한 횟수(보스 교대 순서도 이것으로 정한다)
 var oaths: Array = []          # 다음 출정에 걸어 둔 맹세 id
 var oath_clears: Dictionary = {}  # 맹세 id → 그 맹세를 지키고 정복한 횟수
 var next_uid := 1
@@ -130,6 +131,16 @@ func move_in_party(uid: String, delta: int) -> void:
 	party[j] = uid
 
 
+## 이 출정지를 정복한 횟수.
+func clears_in(dungeon: String) -> int:
+	return int(dungeon_clears.get(dungeon, 0))
+
+
+func add_clear(dungeon: String) -> void:
+	clears += 1
+	dungeon_clears[dungeon] = clears_in(dungeon) + 1
+
+
 ## 맹세 걸기/풀기.
 func toggle_oath(id: String) -> void:
 	if id in oaths:
@@ -177,7 +188,7 @@ func bury(uid: String, run_no: int, place: String) -> void:
 
 func to_dict() -> Dictionary:
 	return {"gold": gold, "inventory": inventory, "members": members, "party": party, "graveyard": graveyard,
-		"relics": relics, "runs": runs, "clears": clears, "oaths": oaths, "oath_clears": oath_clears, "next_uid": next_uid}
+		"relics": relics, "runs": runs, "clears": clears, "dungeon_clears": dungeon_clears, "oaths": oaths, "oath_clears": oath_clears, "next_uid": next_uid}
 
 
 static func from_dict(d: Dictionary):
@@ -190,6 +201,8 @@ static func from_dict(d: Dictionary):
 	m.relics = d.get("relics", [])
 	m.runs = int(d.get("runs", 0))
 	m.clears = int(d.get("clears", 0))
+	# 출정지가 하나뿐이던 때의 저장은 모두 지하묘지 정복이다
+	m.dungeon_clears = d.get("dungeon_clears", {"catacomb": m.clears})
 	m.oaths = d.get("oaths", [])
 	m.oath_clears = d.get("oath_clears", {})
 	m.next_uid = int(d.get("next_uid", 1))

@@ -1,6 +1,6 @@
 extends RefCounted
 ## 스킬 효과 계산(battle_state.resolve가 호출). 피해 배율, 흡혈, 처치 회복(유물), 죽음 폭발, 상태 부여.
-## 피해 배율 순서: 타이밍(빗나감) × 치명타 × 비틀거림 × 처형(유물) × 표식 × 방벽 × 방어 × 종의 가호(장례 종지기) × 유물 피해 감소.
+## 피해 배율 순서: 타이밍(빗나감) × 치명타 × 비틀거림 × 처형(유물) × 표식 × 방벽 × 방어 × 종의 가호(장례 종지기) × 유물 피해 감소 × 차오르는 물.
 ## 죽음 폭발(burst)은 고정 피해라 위 배율을 받지 않는다(종의 가호도 무시).
 ## 회피 자세(evade)인 대상은 다음 한 번의 타격을 피한다(kind = dodge).
 ## 결과 항목: {unit, amount, kind, crit}
@@ -71,7 +71,7 @@ static func heal(st, u, amount: int) -> Array:
 static func damage_parts(st, actor, target, s: Dictionary, crit: bool, timing_mult: float = 1.0) -> Dictionary:
 	var cfg: Dictionary = st.config
 	var mods: Dictionary = st.mods
-	var mult: float = timing_mult * (st.crit_mult() if crit else 1.0)
+	var mult: float = timing_mult * (st.crit_mult() if crit else 1.0) * st.tide.power_mult()
 	if target.statuses.has("staggered"):
 		mult *= float(cfg.get("stagger_mult", 1.3)) + (float(mods.get("stagger_bonus", 0)) if actor.is_ally else 0.0)
 	# 처형인의 갈고리(execute_bonus): 맞기 전 HP가 execute_hp_ratio 이하인 적에게 아군이 주는 피해 증가

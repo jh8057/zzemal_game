@@ -6,6 +6,7 @@ const MapGen = preload("res://map/map_generator.gd")
 ## 시야: 현재 방에서 sight 칸 안의 방만 종류가 보인다.
 
 var map: Dictionary
+var dungeon := "catacomb"    # 출정지 id (dungeons.json)
 var current := ""            # 현재 노드 id. "" = 입구
 var visited: Array = []
 var party: Array = []        # 출정 멤버 uid (슬롯 순서)

@@ -77,7 +77,7 @@ func refresh() -> void:
 	var oath_line := "\n맹세: %s (정복하면 골드 +%d)" % [Oaths.names(sworn, oath_table), Oaths.gold(sworn, oath_table)] if not sworn.is_empty() else ""
 	var oaths_open: bool = not Oaths.unlocked(oath_table, meta.clears).is_empty()
 	_main_menu.set_items("", [
-		{"id": "depart", "label": "출정", "desc": "파티: " + " · ".join(party_names) + oath_line},
+		{"id": "depart", "label": "출정", "desc": "파티: " + " · ".join(party_names) + oath_line + ("" if GameState.open_dungeons().size() > 1 else "\n지하묘지를 정복하면 새 출정지가 열린다.")},
 		{"id": "oaths", "label": "맹세" + (" (%d)" % sworn.size() if not sworn.is_empty() else ""), "disabled": not oaths_open,
 			"desc": "출정에 제약을 걸고, 지킨 채 정복하면 골드를 더 받는다." if oaths_open else "던전을 한 번 정복하면 열린다."},
 		{"id": "party", "label": "파티 편성", "desc": "출정할 동료와 순서(전투 시작 위치)를 정한다."},
@@ -93,7 +93,7 @@ func refresh() -> void:
 
 
 func _on_main_chosen(id, _i: int) -> void:
-	if id == "depart":
+	if id == "depart" and GameState.open_dungeons().size() < 2:
 		GameState.depart()
 		return
 	if id == "help":

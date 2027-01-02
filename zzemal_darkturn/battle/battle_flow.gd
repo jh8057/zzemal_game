@@ -34,6 +34,7 @@ func setup(battle_state, ambush_plan: Dictionary = {}) -> void:
 	state.unit_damaged.connect(func(u, a, c): EventBus.unit_damaged.emit(u, a, c))
 	state.unit_healed.connect(func(u, a): EventBus.unit_healed.emit(u, a))
 	state.unit_died.connect(func(u): EventBus.unit_died.emit(u))
+	state.tide_rose.connect(func(l): EventBus.tide_rose.emit(l))
 	state.status_changed.connect(func(u): EventBus.status_changed.emit(u))
 
 

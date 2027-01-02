@@ -976,8 +976,11 @@ export class GameScene extends Phaser.Scene {
       hasTexture: (key) => this.textures.exists(key),
       fitScale: (key, box, max) => this.fitScale(key, box, max),
     });
-    this.lanterns.drawLabels(this.ui, g, this.world);
-    drawChokeLabels(this.ui, g, this.world);
+    // 챕터 소개 띠가 떠 있는 동안은 맵 이름표를 숨긴다(글자가 겹친다)
+    if (!this.banner) {
+      this.lanterns.drawLabels(this.ui, g, this.world);
+      drawChokeLabels(this.ui, g, this.world);
+    }
     drawBossBars(this.ui, g, this.world);
     this.drawBottomBar(g);
     drawTowerPopup(this.ui, g, {

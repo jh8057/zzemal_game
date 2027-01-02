@@ -16,6 +16,8 @@ const FX = preload("res://battle/logic/skill_effects.gd")
 const AttackPreview = preload("res://battle/logic/attack_preview.gd")
 const MapGenerator = preload("res://map/map_generator.gd")
 const DungeonRun = preload("res://map/dungeon_run.gd")
+const Dungeons = preload("res://map/dungeons.gd")
+const Tide = preload("res://battle/logic/tide.gd")
 const Rewards = preload("res://map/rewards.gd")
 const MetaState = preload("res://hub/meta_state.gd")
 const SaveSystem = preload("res://hub/save_system.gd")
@@ -59,6 +61,8 @@ func _init() -> void:
 	test_run()
 	test_meta_and_save()
 	test_forge()
+	test_dungeons()
+	test_tide()
 	test_data_refs()
 	print("%d checks, %d failed" % [_count, _fails])
 	quit(1 if _fails > 0 else 0)
@@ -999,6 +1003,67 @@ func _forge_state(class_id: String, skills: Dictionary):
 		f.hp = 500
 		f.max_hp = 500
 	return BattleState.new([_unit(class_id, "units", true)], foes, skills, R["config"], {})
+
+
+## 출정지(T-03): 정복하면 열리고, 던전마다 적 묶음과 보스 차례가 따로다.
+func test_dungeons() -> void:
+	var table: Dictionary = D["dungeons"]
+	check(Dungeons.unlocked(table, 0) == ["catacomb"] and Dungeons.unlocked(table, 1) == ["catacomb", "chapel"], "한 번 정복하면 예배당이 열림")
+	var base: Dictionary = D["encounters"]
+	check(Dungeons.encounters(base, table["catacomb"]) == base, "지하묘지는 공용 적 묶음 그대로")
+	var chapel := Dungeons.encounters(base, table["chapel"])
+	check(chapel["normal_1"] != base["normal_1"] and chapel["ambush"] == base["ambush"], "예배당은 적힌 묶음만 바꿔 씀")
+	for id in table:
+		var e := Dungeons.encounters(base, table[id])
+		for key in e:
+			for group in e[key]:
+				check(group.all(func(x): return D["enemies"].has(x)), "%s.%s 적 존재" % [id, key])
+		check(e["boss"].all(func(g): return D["enemies"][g[0]].get("defeat", "") != ""), "%s 보스마다 쓰러질 때 문장이 있음" % id)
+	check(Dungeons.events({"a": {}, "b": {"dungeon": "chapel"}}, "catacomb") == ["a"] and Dungeons.events({"a": {}, "b": {"dungeon": "chapel"}}, "chapel") == ["a", "b"], "던전 전용 이벤트는 그 던전에서만")
+	check(Dungeons.rule_text(table["catacomb"]) == "" and Dungeons.rule_text(table["chapel"]).contains("차오르는 물"), "고유 규칙 글")
+	var old = MetaState.from_dict({"clears": 3})
+	check(old.clears_in("catacomb") == 3 and old.clears_in("chapel") == 0, "예전 저장의 정복은 모두 지하묘지")
+	old.add_clear("chapel")
+	var kept = MetaState.from_dict(JSON.parse_string(JSON.stringify(old.to_dict())))
+	check(kept.clears == 4 and kept.clears_in("chapel") == 1 and kept.clears_in("catacomb") == 3, "출정지별 정복이 저장됨")
+
+
+## 차오르는 물: 정해진 차례마다 오르고, 모두의 피해가 늘고, 가득 차면 차례마다 HP를 잃는다.
+func test_tide() -> void:
+	var dry := Tide.new()
+	for i in 30:
+		dry.tick()
+	check(dry.level == 0 and is_equal_approx(dry.power_mult(), 1.0) and dry.drain() == 0, "규칙이 없으면 물이 없다")
+	var rule: Dictionary = D["dungeons"]["chapel"]["tide"]
+	var a = _u("a", 10, true)
+	var e = _u("e", 10, false)
+	var st = BattleState.new([a], [e], D["skills"], D["config"], {"tide": rule})
+	var base: int = FX.damage_parts(st, a, e, {"power": 3.0}, false)["amount"]
+	var base_foe: int = FX.damage_parts(st, e, a, {"power": 3.0}, false)["amount"]
+	var rises: Array = []
+	st.tide_rose.connect(func(l): rises.append(l))
+	for i in int(rule["every"]) - 1:
+		st.end_turn(a)
+	check(st.tide.level == 0 and st.tide.left() == 1, "오르기 한 차례 전")
+	st.end_turn(e)
+	check(rises == [1] and st.tide.left() == int(rule["every"]), "정해진 차례에 1단계, 아군·적 차례를 함께 셈")
+	check(FX.damage_parts(st, a, e, {"power": 3.0}, false)["amount"] > base and FX.damage_parts(st, e, a, {"power": 3.0}, false)["amount"] > base_foe, "아군과 적의 피해가 함께 늘어남")
+	var shown: int = AttackPreview.run(st, a, "slash", e, "good")["amount"]
+	var before: int = e.hp
+	st.resolve(a, "slash", [e], {}, "good")
+	check(before - e.hp == shown, "예상 피해에 물이 반영됨 (%d / %d)" % [shown, before - e.hp])
+	a.hp = 50
+	st.begin_turn(a)
+	check(a.hp == 50, "가득 차기 전에는 HP를 잃지 않음")
+	for i in 60:
+		st.end_turn(a)
+	check(st.tide.level == int(rule["max"]) and rises == [1, 2, 3] and st.tide.left() == 0, "최대 단계에서 멈춤")
+	st.begin_turn(a)
+	check(a.hp == 50 - int(rule["drain"]), "가득 차면 차례마다 HP를 잃음")
+	a.hp = 2
+	st.begin_turn(a)
+	st.begin_turn(a)
+	check(a.hp == 1 and a.is_alive(), "물 때문에 쓰러지지는 않음")
 
 
 func test_data_refs() -> void:

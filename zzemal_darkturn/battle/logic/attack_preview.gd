@@ -46,6 +46,7 @@ static func _copy_state(st, copies: Dictionary):
 	var sim = BattleState.new([], [], st.skills, st.config, st.mods)
 	sim.allies = st.allies.map(func(u): return copies[u])
 	sim.enemies = st.enemies.map(func(u): return copies[u])
+	sim.tide.level = st.tide.level
 	sim.perfect_chain = st.perfect_chain
 	for u in st.crown_used:
 		sim.crown_used[copies[u]] = true

@@ -19,6 +19,7 @@ signal action_started(actor, skill_id: String, targets: Array, windup_ms: float,
 signal action_resolved(actor, skill_id: String, results: Array)
 signal action_denied(actor, reason: String)           # 쓸 수 없음(재사용 대기 등)
 signal enemy_waited(actor)
+signal tide_rose(level: int)                          # 차오르는 물이 한 단계 올랐다
 signal unit_spawned(unit)                             # 소환·매복으로 전투 중 합류
 signal unit_damaged(unit, amount: int, crit: bool)
 signal unit_healed(unit, amount: int)

@@ -53,7 +53,8 @@ describe('결과 창 문구', () => {
       names.forEach((n, i) => {
         const { x, y } = nests[i];
         const edge = x === 0 ? '서쪽' : x === width - 1 ? '동쪽' : y === 0 ? '북쪽' : '남쪽';
-        expect(n, `${ch.id}챕터`).toBe(edge);
+        // 한쪽 가장자리에 둘이 있으면 북서쪽·남서쪽처럼 나눠 부른다
+        expect(n.endsWith(edge), `${ch.id}챕터 ${n}`).toBe(true);
       });
     }
   });

@@ -17,7 +17,7 @@ export interface Scenery {
 
 export const CHAPTER_SCENERY: Partial<Record<number, Scenery>> = {
   1: { name: '숲 예배당 종탑', x: 9, y: 5, width: 2, height: 1, color: 0xc6db70, effect: 'leaf', count: 18 },
-  2: { name: '늪 수도원 문', x: 4, y: 6, width: 4, height: 1, color: 0xd6e7a0, effect: 'firefly', count: 17 },
+  2: { name: '늪 수도원 문', x: 11, y: 9, width: 4, height: 1, color: 0xd6e7a0, effect: 'firefly', count: 17 },
   3: { name: '얼어붙은 거인상', x: 6, y: 5, width: 4, height: 1, color: 0xe9f9ff, effect: 'snow', count: 22 },
   4: { name: '무너진 갱도 입구', x: 7, y: 3, width: 4, height: 2, color: 0xdc8b40, effect: 'maple', count: 19 },
   5: { name: '부서진 관측소 돔', x: 7, y: 6, width: 4, height: 1, color: 0xe9d8ff, effect: 'star', count: 16 },

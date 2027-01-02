@@ -6,6 +6,8 @@ const Flicker = preload("res://fx/flicker_light.gd")
 const CameraRig = preload("res://fx/camera_rig.gd")
 const Grim = preload("res://fx/grim_props.gd")
 
+const ChapelSet = preload("res://fx/chapel_set.gd")
+
 const STONE := Color(0.16, 0.15, 0.15)
 
 
@@ -37,7 +39,11 @@ static func environment(fog_color: Color, fog_density: float, ambient: float = 0
 	return we
 
 
-static func build_battle(root: Node3D) -> Camera3D:
+## look: 출정지 모습(dungeons.json의 look). chapel = 가라앉은 예배당, 그 밖은 지하묘지.
+static func build_battle(root: Node3D, look: String = "catacomb") -> Camera3D:
+	if look == "chapel":
+		ChapelSet.decorate(root)
+		return _battle_camera(root)
 	root.add_child(environment(Color(0.32, 0.17, 0.17), 0.05, 0.22, 0.62))
 	_moon(root, 0.45)
 	_floor(root, 22, 18)
@@ -54,6 +60,10 @@ static func build_battle(root: Node3D) -> Camera3D:
 	_brazier(root, Vector3(2.1, 0, -4.3))
 	_embers(root, Vector3(0, 0.5, -4.3), 3.0)
 	_dust(root)
+	return _battle_camera(root)
+
+
+static func _battle_camera(root: Node3D) -> Camera3D:
 	var cam = CameraRig.new()
 	root.add_child(cam)
 	cam.set_base(Vector3(0, 8.2, 7.6), Vector3(0, 0.3, 0.3), 46.0)
@@ -89,7 +99,7 @@ static func _moon(root: Node3D, energy: float) -> void:
 
 
 ## 색이 조금씩 다른 돌판(MultiMesh).
-static func _floor(root: Node3D, w: int, d: int) -> void:
+static func _floor(root: Node3D, w: int, d: int, stone: Color = STONE) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -109,7 +119,7 @@ static func _floor(root: Node3D, w: int, d: int) -> void:
 	mmi.multimesh = mm
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.albedo_color = STONE
+	mat.albedo_color = stone
 	mat.roughness = 0.95
 	mmi.material_override = mat
 	root.add_child(mmi)

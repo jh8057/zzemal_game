@@ -48,6 +48,28 @@ func _test_campfire(gs, meta, surprise: Dictionary) -> void:
 	check(gs.run.forged.is_empty(), "새 출정에는 벼림이 없다")
 
 
+## 가라앉은 예배당(T-03): 골라서 출정하면 적·규칙이 바뀌고, 정복은 그곳에만 센다
+func _test_chapel(gs, bus, meta) -> void:
+	meta.oaths = []
+	var table: Dictionary = root.get_node("/root/DataDB").table("dungeons")
+	check(gs.open_dungeons() == ["catacomb", "chapel"], "정복 뒤 출정지 둘")
+	gs.depart("chapel")
+	check(gs.dungeon()["name"] == "가라앉은 예배당" and _screens.back() == "map", "예배당으로 출정")
+	var groups: Array = gs.run.map["nodes"].values().filter(func(n): return n["type"] == "elite").map(func(n): return n["group"])
+	check(groups.all(func(g): return g in table["chapel"]["encounters"]["elite"]), "예배당의 적 묶음으로 채움")
+	check(gs.boss_data()["name"] == "통곡의 왕비", "예배당의 첫 보스는 지하묘지 차례와 따로")
+	check(gs.build_battle("boss")["mods"]["tide"] == table["chapel"]["tide"], "전투에 차오르는 물")
+	var crypt: int = meta.clears_in("catacomb")
+	bus.battle_ended.emit(true)
+	await create_timer(2.0).timeout
+	check(int(_params["gold"]) >= 117 and int(_params["gold"]) <= 156, "예배당 보스 골드 +30%%: %s" % _params["gold"])
+	gs.take_relic("")
+	check(meta.clears_in("chapel") == 1 and meta.clears_in("catacomb") == crypt, "정복은 그 출정지에만 셈")
+	gs.depart()
+	check(not gs.build_battle("boss")["mods"].has("tide"), "지하묘지에는 물이 없음")
+	meta.relics = []
+
+
 func _run() -> void:
 	var gs = root.get_node("/root/GameState")
 	var bus = root.get_node("/root/EventBus")
@@ -111,6 +133,7 @@ func _run() -> void:
 	check(not _params["body"].contains("잠들다"), "아무도 안 쓰러지면 작별 글 없음")
 
 	# 맹세: 첫 정복으로 두 가지가 열리고, 걸고 출정하면 적이 세지고, 지키고 정복하면 골드와 기록이 남는다
+	check(_params["body"].contains("새 출정지가 열렸다: 가라앉은 예배당"), "첫 정복 화면이 새 출정지를 알림")
 	check(_params["body"].contains("새 맹세가 열렸다: 핏빛 맹세, 묘석의 맹세"), "첫 정복 화면이 열린 맹세를 알림: %s" % _params["body"])
 	check(not _params["body"].contains("맹세를 지켰다"), "맹세를 걸지 않으면 보상 없음")
 	gs.depart()
@@ -153,9 +176,11 @@ func _run() -> void:
 	check(int(gs.run.hp["hero"]) == 1 + roundi(gs.run.max_hp["hero"] * 0.175), "식은 재의 맹세: 모닥불 회복 절반")
 	_test_campfire(gs, meta, surprise)
 	surprise["rest_ambush_chance"] = rest_risk
+	await _test_chapel(gs, bus, meta)
 	# 뒤 검사는 정복 1번을 기준으로 한다
 	meta.oaths = []
 	meta.clears = 1
+	meta.dungeon_clears = {"catacomb": 1}
 	meta.members[friend]["battles"] = 1
 	meta.members[friend]["clears"] = 1
 	gs.save_game()

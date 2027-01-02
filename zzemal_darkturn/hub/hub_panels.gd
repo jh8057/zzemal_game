@@ -4,6 +4,8 @@ extends RefCounted
 const ListMenu = preload("res://ui/list_menu.gd")
 const MetaState = preload("res://hub/meta_state.gd")
 const Oaths = preload("res://hub/oaths.gd")
+const Dungeons = preload("res://map/dungeons.gd")
+const Rewards = preload("res://map/rewards.gd")
 const SkillPanel = preload("res://hub/skill_panel.gd")
 
 const SLOT_NAMES := {"weapon": "무기", "armor": "갑옷", "trinket": "장신구"}
@@ -20,6 +22,7 @@ func _init(hub_screen) -> void:
 
 func open(id: String) -> void:
 	match id:
+		"depart": dungeons()
 		"oaths": oaths()
 		"party": party()
 		"hire": hire()
@@ -72,6 +75,22 @@ func _class_line(class_id: String) -> String:
 		if not pool.is_empty():
 			skills.append("|".join(pool.map(func(id): return DataDB.skill(id).get("name", id))))
 	return "%s · HP %d 공격 %d 방어 %d 속도 %d · %s" % [d.get("class", class_id), int(d["hp"]), int(d["atk"]), int(d["def"]), int(d["speed"]), "/".join(skills)]
+
+
+# --- 출정지 ---
+
+func dungeons() -> void:
+	var meta = _meta()
+	var table: Dictionary = DataDB.table("dungeons")
+	var items: Array = []
+	for id in GameState.open_dungeons():
+		var d: Dictionary = table[id]
+		var boss: String = Rewards.boss_group(Dungeons.encounters(DataDB.table("encounters"), d), meta.clears_in(id))[0]
+		var lines: Array = [d["desc"], Dungeons.rule_text(d), "보스: %s · 정복 %d번" % [DataDB.enemy(boss)["name"], meta.clears_in(id)]]
+		if float(d["gold_mult"]) > 1.0:
+			lines.append("골드 보상 +%d%%" % roundi((float(d["gold_mult"]) - 1.0) * 100))
+		items.append({"id": id, "label": d["name"], "desc": "\n".join(lines.filter(func(t): return t != ""))})
+	_menu("어디로 갈까", items, func(id, _j): GameState.depart(id))
 
 
 # --- 맹세 ---

@@ -1,0 +1,35 @@
+{
+  "catacomb": {
+    "name": "망자의 지하묘지",
+    "clears": 0,
+    "look": "catacomb",
+    "desc": "왕이 잠들기를 거부한 곳. 죽은 자들이 아직 걷는다.",
+    "enter": "지하묘지로 들어간다",
+    "gold_mult": 1.0,
+    "map_color": [0.03, 0.026, 0.03],
+    "glow_color": [1.0, 0.62, 0.25]
+  },
+  "chapel": {
+    "name": "가라앉은 예배당",
+    "clears": 1,
+    "look": "chapel",
+    "desc": "기도가 끝나기 전에 물이 먼저 들어왔다. 촛불은 아직 꺼지지 않았다.",
+    "enter": "물에 잠긴 계단을 내려간다",
+    "gold_mult": 1.3,
+    "map_color": [0.014, 0.034, 0.046],
+    "glow_color": [0.35, 0.8, 0.95],
+    "tide": {
+      "every": 6,
+      "max": 3,
+      "power": 0.1,
+      "drain_from": 3,
+      "drain": 4
+    },
+    "encounters": {
+      "normal_1": [["wraith", "ghoul"], ["weeper", "ghoul"], ["cultist", "wraith"], ["weeper", "skeleton"], ["ghoul", "skeleton"]],
+      "normal_2": [["wraith", "wraith", "weeper"], ["cultist", "weeper", "ghoul"], ["bloater", "wraith", "ghoul"], ["blood_ghoul", "weeper", "ghoul"], ["wraith", "ghoul", "bell_warden"], ["weeper", "skeleton", "bell_warden"]],
+      "elite": [["bone_knight", "weeper", "ghoul"], ["bone_knight", "bell_warden", "wraith"], ["blood_ghoul", "blood_ghoul", "wraith"], ["bone_knight", "wraith", "wraith"]],
+      "boss": [["weeping_queen", "weeper"], ["hollow_king"]]
+    }
+  }
+}
