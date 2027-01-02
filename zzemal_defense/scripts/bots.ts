@@ -7,7 +7,7 @@
 //   - arrow(아처 타워만 봇): 자리는 잘 고르지만 아처 타워만 짓는다 → 져야 한다(특정 타워가 필요).
 //   - naive(단순 봇): 모든 타워를 쓰지만 지형·상성을 모르고 기본 사거리로 길을 많이 덮는 곳에 짓는다 → 져야 한다.
 // 봇은 매 정비 시간에 "길을 덮는 정도 × 화력 ÷ 비용"이 가장 큰 행동(새로 짓기 또는 강화)을 고른다. 무작위 요소는 없다.
-import { DECK_SIZE, defaultDeck, rosterFor, BRIDGE_SLOW, CRYSTAL_DAMAGE_BONUS, ICE_FAST, SWAMP_SLOW, ENEMIES, PEDESTAL_DAMAGE_BONUS, SPRING_COOLDOWN, GROUND_ONLY, MAX_LEVEL, TOWERS, type Chapter, type CommandKind, type EnemyKind, type TowerKind } from '../src/config';
+import { BLOCK, soldierMaxHp, type Choke, DECK_SIZE, defaultDeck, rosterFor, BRIDGE_SLOW, CRYSTAL_DAMAGE_BONUS, ICE_FAST, SWAMP_SLOW, ENEMIES, PEDESTAL_DAMAGE_BONUS, SPRING_COOLDOWN, GROUND_ONLY, MAX_LEVEL, TOWERS, type Chapter, type CommandKind, type EnemyKind, type TowerKind } from '../src/config';
 import { COMMAND_ORDER } from '../src/logic/commands';
 import { key, type Point } from '../src/logic/grid';
 import { besideLantern, lanternState } from '../src/logic/lanterns';
@@ -142,7 +142,14 @@ export function routeWeight(w: World): Map<string, number> {
   return weight;
 }
 
-function buildPhase(bot: BotKind, w: World, _base: Map<string, number>): void {
+/** 공략 봇의 길목 막기: 잘 버티는 병과부터 길목 칸에 세운다. 골드가 모자라면 다음 정비에 이어서 막는다 */
+function closeChoke(w: World, choke: Choke): void {
+  const kinds = w.chapterTowers().filter((k) => w.towerUnlocked(k)).sort((a, b) => soldierMaxHp(b, 1) * BLOCK.hold[b] - soldierMaxHp(a, 1) * BLOCK.hold[a]);
+  for (const p of choke.tiles) for (const k of kinds) if (w.towerAt(p) || w.placeTower(k, p).ok) break;
+}
+
+function buildPhase(bot: BotKind, w: World, _base: Map<string, number>, choke?: Choke): void {
+  if (choke) closeChoke(w, choke);
   const th = threats(w.chapter, w.round + 1);
   for (let guard = 0; guard < 40; guard++) {
     // 병사를 세울 때마다 적의 길이 바뀌므로 매번 다시 잰다
@@ -220,10 +227,10 @@ function useCommand(w: World): void {
 }
 
 /** 이 덱으로 네 기술을 다 써 보고 가장 잘 막은 기술(같으면 앞의 것) */
-export function botCommand(ch: Chapter, bot: BotKind, deck: string[]): CommandKind {
+export function botCommand(ch: Chapter, bot: BotKind, deck: string[], choke?: Choke): CommandKind {
   if (bot !== 'smart') return 'rain';
   const score = (c: CommandKind) => {
-    const r = play(ch, bot, deck, c);
+    const r = play(ch, bot, deck, c, choke);
     return r.won ? 100 + r.hp : r.round;
   };
   const scores = COMMAND_ORDER.map(score);
@@ -284,7 +291,23 @@ export function deckCandidates(ch: Chapter): string[][] {
   return out;
 }
 
-export function play(ch: Chapter, bot: BotKind, deck: string[] = botDeck(ch, bot), command: CommandKind = 'rain'): { won: boolean; round: number; hp: number; log: string[]; boss: string[]; deck: string[] } {
+/** 이 덱으로 길목을 막지 않을 때와 하나씩 막을 때를 해 보고 가장 잘 막은 길목(막지 않는 게 나으면 undefined) */
+export function botChoke(ch: Chapter, bot: BotKind, deck: string[]): Choke | undefined {
+  if (bot !== 'smart') return undefined;
+  const score = (c?: Choke) => {
+    const r = play(ch, bot, deck, 'rain', c);
+    return r.won ? 100 + r.hp : r.round;
+  };
+  let best: Choke | undefined;
+  let top = score();
+  for (const c of ch.chokes ?? []) {
+    const v = score(c);
+    if (v > top) [best, top] = [c, v];
+  }
+  return best;
+}
+
+export function play(ch: Chapter, bot: BotKind, deck: string[] = botDeck(ch, bot), command: CommandKind = 'rain', choke?: Choke): { won: boolean; round: number; hp: number; log: string[]; boss: string[]; deck: string[] } {
   const w = new World(ch, ch.map, deck);
   w.setCommand(command);
   const log: string[] = [];
@@ -292,7 +315,7 @@ export function play(ch: Chapter, bot: BotKind, deck: string[] = botDeck(ch, bot
   // 여러 둥지의 길이 겹치는 칸은 그만큼 가치가 크다
   const weight = routeWeight(w);
   while (w.phase === 'build') {
-    buildPhase(bot, w, weight);
+    buildPhase(bot, w, weight, choke);
     w.startRound();
     const hpBefore = w.campHp;
     let t = 0;
@@ -304,7 +327,7 @@ export function play(ch: Chapter, bot: BotKind, deck: string[] = botDeck(ch, bot
       t += 1 / 30;
       if (Math.round(t * 30) % 15 === 0) useCommand(w);
       // 27차: 쓰러졌다 다 쉰 병사는 전투 중에도 곧바로 다시 세운다(1초마다 확인)
-      if (Math.round(t * 30) % 30 === 0 && w.resting.some((r) => r.left <= 0)) buildPhase(bot, w, weight);
+      if (Math.round(t * 30) % 30 === 0 && w.resting.some((r) => r.left <= 0)) buildPhase(bot, w, weight, choke);
       for (const e of w.enemies) if (ENEMIES[e.kind].boss) bossHp.set(e.id, `${e.kind} ${Math.round((100 * e.hp) / e.maxHp)}%`);
       const now = new Set(w.enemies.map((e) => e.id));
       for (const id of before) if (!now.has(id) && bossHp.has(id)) {
