@@ -16,8 +16,8 @@ function close(ch: (typeof CHAPTERS)[number], i: number): World {
 }
 
 describe('길목', () => {
-  it('1·4·8챕터에 길목이 있다', () => {
-    expect(withChokes.map((c) => c.id)).toEqual(expect.arrayContaining([1, 4, 8]));
+  it('1·2·4·8챕터에 길목이 있다', () => {
+    expect(withChokes.map((c) => c.id)).toEqual(expect.arrayContaining([1, 2, 4, 8]));
   });
 
   for (const ch of withChokes)
@@ -36,6 +36,17 @@ describe('길목', () => {
       const lanes = new World(ch).allLanes();
       expect(ch.chokes!.some((c) => lanes.some((l) => through(l, c.tiles)))).toBe(true);
     });
+
+  it('2챕터 지름길을 막으면 늪을 밟지 않는 마른 길로 더 오래 걷는다', () => {
+    const ch = CHAPTERS[1];
+    const swampy = (w: World) => w.allLanes().some((l) => l.route.some((p) => w.terrainAt(p) === 'swamp'));
+    const steps = (w: World) => w.allLanes().reduce((n, l) => n + l.route.length, 0);
+    const open = new World(ch);
+    const shut = close(ch, 0);
+    expect(swampy(open)).toBe(true);
+    expect(swampy(shut)).toBe(false);
+    expect(steps(shut)).toBeGreaterThan(steps(open) + 20);
+  });
 
   it('이름표는 남은 병사 수를 알려 주고 다 서면 막음으로 바뀐다', () => {
     const ch = CHAPTERS[0];

@@ -237,13 +237,13 @@ export function botCommand(ch: Chapter, bot: BotKind, deck: string[], choke?: Ch
   return COMMAND_ORDER[scores.indexOf(Math.max(...scores))];
 }
 
-/** 봇이 들고 갈 덱(2026-12-13 덱 규칙). 아처 타워만 봇은 궁수만, 단순 봇은 처음 덱, 공략 봇은 덱 후보를 다 해 보고 가장 잘 막은 덱 */
-export function botDeck(ch: Chapter, bot: BotKind): string[] {
+/** 봇이 들고 갈 덱(2026-12-13 덱 규칙). 아처 타워만 봇은 궁수만, 단순 봇은 처음 덱, 공략 봇은 덱 후보를 다 해 보고 가장 잘 막은 덱(choke를 주면 그 길목을 막고 해 본다) */
+export function botDeck(ch: Chapter, bot: BotKind, choke?: Choke): string[] {
   if (bot === 'arrow') return rosterFor(ch).filter((s) => s.cls === 'arrow' && s.starter).map((s) => s.id);
   if (bot === 'naive') return defaultDeck(ch);
   let best: { deck: string[]; score: number } | null = null;
   for (const deck of deckCandidates(ch)) {
-    const r = play(ch, 'smart', deck);
+    const r = play(ch, 'smart', deck, 'rain', choke);
     const score = r.won ? 100 + r.hp : r.round;
     if (!best || score > best.score) best = { deck, score };
   }

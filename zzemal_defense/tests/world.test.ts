@@ -48,14 +48,13 @@ describe('맵과 데이터', () => {
     expect(m.terrain[5][7]).toBe('hill');
   });
 
-  it('2챕터: 둥지 둘의 길이 가운데서 합쳐지고, 늪길이 있다', () => {
+  it('2챕터: 둥지 둘의 길이 가운데서 합쳐져 늪 지름길로 가고, 지름길과 마른 길을 함께 내려다보는 언덕이 있다', () => {
     const m = parseMap(CH2.map);
-    expect(m.nests).toEqual([{ x: 4, y: 0 }, { x: 0, y: 2 }]);
-    const a = new Set(m.paths[0].map(key));
-    const shared = m.paths[1].filter((p) => a.has(key(p)));
-    expect(shared.length).toBeGreaterThan(10);
-    expect(m.terrain[5][2]).toBe('swamp');
-    expect(shared.some((p) => m.terrain[p.y][p.x] === 'swamp')).toBe(true);
+    expect(m.nests).toEqual([{ x: 0, y: 2 }, { x: 0, y: 9 }]);
+    expect(m.camps).toHaveLength(3);
+    expect(m.terrain[5][12]).toBe('swamp');
+    for (const path of m.paths) expect(path.some((p) => m.terrain[p.y][p.x] === 'swamp')).toBe(true);
+    expect(m.terrain[4][13]).toBe('hill');
   });
 
   it('27차: 흙길(옛길)은 그림일 뿐이라 이어지지 않거나 남는 칸이 있어도 된다', () => {
@@ -127,7 +126,7 @@ describe('타워 건설', () => {
     const w = W(CH1);
     w.gold = 1000;
     expect(w.placeTower('arrow', { x: 5, y: 0 }).ok).toBe(true); // 풀밭
-    expect(W(CH2).placeTower('arrow', { x: 4, y: 11 }).ok).toBe(true); // 꽃밭(2챕터)
+    expect(W(CH2).placeTower('arrow', { x: 11, y: 8 }).ok).toBe(true); // 꽃밭(2챕터)
     expect(w.placeTower('arrow', { x: 7, y: 5 }).ok).toBe(true); // 언덕
   });
 
@@ -144,14 +143,14 @@ describe('타워 건설', () => {
       { x: 19, y: 4 }, // 둥지(넓은 입구의 끝 칸)
     ])
       expect(w.placeTower('arrow', p).ok).toBe(false);
-    expect(W(CH2).placeTower('arrow', { x: 0, y: 0 }).ok).toBe(false); // 절벽
+    expect(W(CH2).placeTower('arrow', { x: 0, y: 0 }).ok).toBe(false); // 물
     expect(W(CH3).placeTower('arrow', { x: 5, y: 5 }).ok).toBe(false); // 바위
   });
 
   it('늪은 적이 지나갈 수 있는 땅이라 병사도 선다(27차 열린 전장)', () => {
     const w = W(CH2);
-    expect(w.terrainAt({ x: 2, y: 5 })).toBe('swamp');
-    expect(w.placeTower('arrow', { x: 2, y: 5 }).ok).toBe(true);
+    expect(w.terrainAt({ x: 12, y: 5 })).toBe('swamp');
+    expect(w.placeTower('arrow', { x: 12, y: 5 }).ok).toBe(true);
   });
 
   it('언덕 위 타워는 사거리가 늘어난다', () => {

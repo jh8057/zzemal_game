@@ -28,10 +28,10 @@ for (const ch of CHAPTERS) {
         console.log(`  ${ch.id}챕터 ${COMMANDS[c].name}: ${v.won ? `승리 ${v.hp}/20` : `패배(${v.round}라운드)`}`);
       }
     const command = botCommand(ch, bot, deck, choke);
-    // CHOKES=1이면 공략 봇의 덱으로 길목마다 막은 결과를 견준다
+    // CHOKES=1이면 길목마다, 막기에 맞는 덱으로 막은 결과를 견준다
     if (process.env.CHOKES && bot === 'smart')
       for (const c of [undefined, ...(ch.chokes ?? [])]) {
-        const v = play(ch, bot, deck, command, c);
+        const v = play(ch, bot, botDeck(ch, bot, c), command, c);
         console.log(`  ${ch.id}챕터 ${c ? `${c.name} 막기` : '막지 않음'}: ${v.won ? `승리 ${v.hp}/20` : `패배(${v.round}라운드)`}`);
       }
     const r = play(ch, bot, deck, command, choke);
