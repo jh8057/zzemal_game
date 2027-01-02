@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import cards from '../data/cards.json';
 import field from '../data/forest-field.json';
 import monsters from '../data/monsters.json';
-import { hasSmallArt } from '../src/art/animals.ts';
+import { hasSmallArt } from '../src/art/spells.ts';
 import { legendArt, minionArt } from '../src/art/big.ts';
 import { monsterSketch } from '../src/art/fierce.ts';
 import { parseContent, type FoeEffect } from '../src/logic/content.ts';

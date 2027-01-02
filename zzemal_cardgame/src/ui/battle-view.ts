@@ -1,6 +1,6 @@
 import { relicArt } from '../art/relics.ts';
 // 싸움 화면. 규칙은 logic/battle.ts가 풀고, 여기서는 사건을 한 장면씩 보여 준다.
-import { bushArt, forestBack, legendArt, minionArt, monsterArt, smallArt } from '../art/gallery.ts';
+import { bushArt, realmBack, legendArt, minionArt, monsterArt, smallArt } from '../art/gallery.ts';
 import { content as c } from '../data.ts';
 import { attack, attackOf, canAttack, canPlay, costOf, currentMove, endTurn, isHidden, monsterOf, moveKey, moveOwner, mulligan, play, previewPlay, rageOf, type Battle, type Event, type OnEvent, type Target } from '../logic/battle.ts';
 import { cardHtml, detailHtml, emberIcon } from './card-view.ts';
@@ -24,7 +24,7 @@ export class BattleView {
 
   constructor(root: HTMLElement, b: Battle, h: Hooks) {
     this.root = root; this.real = b; this.h = h;
-    root.innerHTML = `<div class="battle"><div class="back">${forestBack()}</div><div class="scene"></div><div class="fx"></div></div>`;
+    root.innerHTML = `<div class="battle"><div class="back">${realmBack()}</div><div class="scene"></div><div class="fx"></div></div>`;
     this.ghost.className = 'ghost';
     root.firstElementChild!.append(this.ghost);
     const on = (t: string, f: (e: any) => void) => root.addEventListener(t, f, { signal: this.ac.signal });
@@ -57,7 +57,7 @@ export class BattleView {
       ${b.line.map((u, i) => `<div class="unit ${c.cards[u.id].type} ${c.cards[u.id].clan} ${mine && u.attacks > 0 ? 'ready' : ''} ${u.uid === this.striker ? 'chosen' : ''}" data-uid="${u.uid}" data-card="${u.id}" style="left:${slotX(i) - 62}px">
           <div class="pic">${c.cards[u.id].type === 'legend' ? legendArt(u.id) : smallArt(u.id)}</div>${isHidden(c, b, i) ? `<div class="bush">${bushArt()}</div>` : ''}
           <span class="atk ${attackOf(c, b, i) > c.cards[u.id].atk! ? 'up' : ''}">${attackOf(c, b, i)}</span><span class="hp ${u.hp < u.maxHp ? 'hurt' : u.hp > c.cards[u.id].hp! ? 'up' : ''}">${Math.max(0, u.hp)}</span>
-          <strong>${c.cards[u.id].name}</strong>${u.bound ? '<em>거미줄에 묶임</em>' : ''}</div>`).join('')}
+          <strong>${c.cards[u.id].name}</strong>${u.bound ? '<em>실에 묶임</em>' : ''}</div>`).join('')}
       ${b.line.length ? '' : '<p class="empty">여기가 대열이에요. 오른쪽 끝이 맨 앞이에요.</p>'}
       <div class="ends"><span style="left:${slotX(0) - 30}px">맨 앞</span>${b.line.length > 1 ? `<span style="left:${slotX(b.line.length - 1) - 48}px">맨 뒤 · 수풀</span>` : ''}</div>
       ${b.minions.map((x, i) => `<div class="minion ${this.striker !== null ? 'aim' : ''}" data-uid="${x.uid}" data-foe="${x.uid}" title="${c.minions[x.id].name}: 괴물 차례마다 나에게 피해 ${c.minions[x.id].atk}" style="left:${862 + i * 98}px">${minionArt(x.id)}<span class="atk">${c.minions[x.id].atk}</span><span class="hp">${Math.max(0, x.hp)}</span></div>`).join('')}

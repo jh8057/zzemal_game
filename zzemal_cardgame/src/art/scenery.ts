@@ -1,4 +1,4 @@
-// 숲의 땅, 나무, 배경. 납작한 색면으로 그린 뒤 paint.ts의 ink()로 먹선과 그림자를 얹는다.
+// 정령계의 땅, 나무와 수정, 배경. 납작한 색면으로 그린 뒤 paint.ts의 ink()로 먹선과 그림자를 얹는다.
 import { canvas, ink, INK, noise, noiseRandom, smooth, type Rgb } from './paint.ts';
 
 /** 맵 한 칸의 화면 크기(1280×720 기준) */
@@ -32,20 +32,20 @@ export function groundChunk(rows: string[], cx: number, cy: number, bridges: boo
     const wood = field(wu, wv, '#'), path = field(wu, wv, ':'), water = field(wu, wv, '~=');
     // 넓은 붓 자국: 가로로 누운 얼룩을 두세 단계로 끊는다
     const n = noise(u * 0.75, v * 1.5) * 0.65 + noise(u * 2.3, v * 4.6) * 0.35, m = noise(u * 0.4 + 9, v * 0.8 + 4) * 0.6 + noise(u * 1.8, v * 5) * 0.4;
-    let c: Rgb = mix([20, 74, 78], [30, 104, 88], smooth(0.44, 0.44 + E, n));
-    c = mix(c, [62, 140, 84], smooth(0.62, 0.62 + E, n));
-    c = mix(c, [128, 176, 84], smooth(0.735, 0.735 + E, n) * 0.85);
+    let c: Rgb = mix([40, 38, 104], [48, 66, 138], smooth(0.44, 0.44 + E, n));
+    c = mix(c, [60, 122, 160], smooth(0.62, 0.62 + E, n));
+    c = mix(c, [128, 212, 200], smooth(0.735, 0.735 + E, n) * 0.85);
     const way = smooth(0.42, 0.42 + E * 1.6, path), rimP = smooth(0.34, 0.34 + E, path) * (1 - way);
     c = mix(c, INK, rimP * 0.75);
-    c = mix(c, mix(mix([112, 62, 92], [156, 88, 100], smooth(0.42, 0.42 + E, m)), [214, 138, 112], smooth(0.62, 0.62 + E, m)), way);
+    c = mix(c, mix(mix([126, 108, 178], [170, 150, 212], smooth(0.42, 0.42 + E, m)), [226, 212, 246], smooth(0.62, 0.62 + E, m)), way);
     const dark = smooth(0.4, 0.4 + E * 2, wood);
-    c = mix(c, mix([16, 20, 44], [26, 40, 62], smooth(0.5, 0.5 + E, n)), dark);
+    c = mix(c, mix([12, 10, 36], [26, 20, 64], smooth(0.5, 0.5 + E, n)), dark);
     c = mix(c, INK, smooth(0.36, 0.4, wood) * (1 - dark) * 0.7);
     const wet = smooth(0.46, 0.46 + E, water), bank = smooth(0.3, 0.3 + E, water) * (1 - wet);
-    c = mix(c, [40, 22, 52], bank);
-    let sea: Rgb = mix([18, 62, 120], [24, 112, 150], smooth(0.45, 0.45 + E, m));
-    sea = mix(sea, [70, 200, 196], smooth(0.68, 0.68 + E * 0.7, m));
-    sea = mix(sea, [10, 34, 84], 1 - smooth(0.52, 0.62, water));
+    c = mix(c, [88, 70, 160], bank);
+    let sea: Rgb = mix([28, 56, 170], [36, 122, 220], smooth(0.45, 0.45 + E, m));
+    sea = mix(sea, [150, 240, 246], smooth(0.68, 0.68 + E * 0.7, m));
+    sea = mix(sea, [20, 24, 104], 1 - smooth(0.52, 0.62, water));
     c = mix(c, sea, wet);
     const o = (py * size + px) * 4;
     d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
@@ -59,23 +59,23 @@ export function groundChunk(rows: string[], cx: number, cy: number, bridges: boo
     if (t === '.' || t === ',') {
       if (q < 0.5) { // 풀 포기: 먹으로 뿌리를 누르고 밝은 잎을 세운다
         o.fillStyle = css(INK, 0.8); for (const a of [-2.3, -1.6, -0.9]) dash(o, x, y + 1, a, 15 + r() * 6, 4.2);
-        o.fillStyle = q < 0.1 ? '#ffb35a' : q < 0.3 ? '#a9dc6a' : '#4fb488'; for (const a of [-2.2, -1.6, -1]) dash(o, x, y, a, 12 + r() * 6, 2.6);
-      } else if (q < 0.56) { o.fillStyle = css(INK, 0.85); o.beginPath(); o.ellipse(x, y, 5.5, 5, 0, 0, 7); o.fill(); o.fillStyle = r() < 0.5 ? '#ff6a8a' : '#ffd36a'; o.beginPath(); o.ellipse(x - 0.6, y - 1, 3.4, 3, 0, 0, 7); o.fill(); }
+        o.fillStyle = q < 0.1 ? '#ffc0ee' : q < 0.3 ? '#9ff5d8' : '#6a9cf0'; for (const a of [-2.2, -1.6, -1]) dash(o, x, y, a, 12 + r() * 6, 2.6);
+      } else if (q < 0.56) { o.fillStyle = css(INK, 0.85); o.beginPath(); o.ellipse(x, y, 5.5, 5, 0, 0, 7); o.fill(); o.fillStyle = ['#ff8a5a', '#9ff5d0', '#d8f07a', '#8ad4ff'][Math.floor(r() * 4)]; o.beginPath(); o.ellipse(x - 0.6, y - 1, 3.4, 3, 0, 0, 7); o.fill(); }
     } else if (t === ':' && q < 0.36) {
       const s = 4 + r() * 8; o.fillStyle = css(INK, 0.8); o.beginPath(); o.ellipse(x + 1, y + 2, s + 1.5, s * 0.6 + 1.5, 0, 0, 7); o.fill();
-      o.fillStyle = r() < 0.4 ? '#f0b48a' : '#a8688a'; o.beginPath(); o.ellipse(x, y, s, s * 0.55, 0, 0, 7); o.fill();
-    } else if (t === '#' && q < 0.4) { o.fillStyle = q < 0.1 ? '#c23a5a' : q < 0.2 ? '#d8703a' : '#1f5a62'; dash(o, x, y, r() * 6, 11, 4); }
+      o.fillStyle = r() < 0.4 ? '#f4eaff' : '#9a88cc'; o.beginPath(); o.ellipse(x, y, s, s * 0.55, 0, 0, 7); o.fill();
+    } else if (t === '#' && q < 0.4) { const s = 0.8 + r() * 1.8; o.fillStyle = q < 0.08 ? '#ffe9a0' : q < 0.2 ? '#a8e8ff' : '#6a5cc0'; o.fillRect(x - s / 2, y - s * 2, s, s * 4); o.fillRect(x - s * 2, y - s / 2, s * 4, s); }
   }
   if (bridges) for (let y = 0; y < CHUNK; y++) for (let x = 0; x < CHUNK; x++) if (rows[cy * CHUNK + y]?.[cx * CHUNK + x] === '=') {
     const at = (dy: number) => rows[cy * CHUNK + y + dy]?.[cx * CHUNK + x] === '=', X0 = x * k, Y = y * k;
     for (let p = 0; p < 3; p++) {
       const w = k / 3, X = X0 + p * w, m = noise(cx * 80 + x * 3.3 + p * 1.7, 3);
       o.fillStyle = css(INK); o.fillRect(X, Y, w + 1, k);
-      o.fillStyle = m > 0.62 ? '#e09a5a' : m > 0.4 ? '#b8693f' : '#8a4540'; o.fillRect(X + 1.5, Y, w - 3, k);
-      o.fillStyle = 'rgba(255,220,150,.5)'; o.fillRect(X + 1.5, Y, 2.5, k);
+      o.fillStyle = m > 0.62 ? '#c4ecff' : m > 0.4 ? '#84b0ec' : '#5c74c8'; o.fillRect(X + 1.5, Y, w - 3, k);
+      o.fillStyle = 'rgba(255,255,255,.6)'; o.fillRect(X + 1.5, Y, 2.5, k);
       o.fillStyle = css(INK, 0.7); for (let g = 0; g < 2; g++) dash(o, X + 5 + r() * (w - 9), Y + r() * k * 0.5, 1.57, 14 + r() * 20, 2);
     }
-    for (const side of [-1, 1]) if (!at(side)) { const yy = side < 0 ? Y : Y + k - 11; o.fillStyle = css(INK); o.fillRect(X0, yy - 2, k, 15); o.fillStyle = '#6a3048'; o.fillRect(X0, yy + 1, k, 9); o.fillStyle = '#ffb35a'; o.fillRect(X0, yy + 1, k, 2.5); }
+    for (const side of [-1, 1]) if (!at(side)) { const yy = side < 0 ? Y : Y + k - 11; o.fillStyle = css(INK); o.fillRect(X0, yy - 2, k, 15); o.fillStyle = '#3a3488'; o.fillRect(X0, yy + 1, k, 9); o.fillStyle = '#ffb35a'; o.fillRect(X0, yy + 1, k, 2.5); }
   }
   return out;
 }
@@ -86,10 +86,19 @@ export const FLORA: Record<Flora, { w: number; h: number; n: number }> = {
   oak: { w: 224, h: 270, n: 5 }, pine: { w: 176, h: 300, n: 3 }, dead: { w: 180, h: 230, n: 2 },
   bush: { w: 116, h: 78, n: 4 }, fern: { w: 90, h: 58, n: 2 }, rock: { w: 88, h: 64, n: 2 }, tall: { w: 72, h: 54, n: 3 },
 };
+/** 정령계의 잎은 원소의 빛을 띤다: 물, 바람, 밤, 땅, 불 */
 const LEAVES: [Rgb, Rgb, Rgb][] = [
-  [[18, 82, 88], [28, 128, 104], [120, 196, 96]], [[22, 60, 104], [28, 104, 128], [84, 196, 168]], [[104, 28, 78], [190, 44, 78], [255, 128, 84]],
-  [[24, 92, 72], [52, 146, 80], [186, 214, 92]], [[126, 44, 62], [222, 92, 50], [255, 188, 84]],
+  [[30, 44, 130], [44, 108, 204], [150, 226, 255]], [[18, 76, 110], [36, 158, 160], [176, 255, 218]], [[72, 30, 128], [150, 62, 196], [255, 166, 236]],
+  [[28, 82, 84], [72, 158, 92], [220, 244, 120]], [[112, 34, 92], [222, 82, 84], [255, 208, 110]],
 ];
+/** 수정 하나: 밝은 면과 어두운 면을 나눈 길쭉한 결정 */
+function crystal(ctx: Ctx, x: number, y: number, a: number, len: number, w: number, tone: [Rgb, Rgb, Rgb]): void {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+  for (const [c, p] of [[tone[1], [[-w, 0], [-w * 0.9, -len * 0.72], [0, -len], [w * 0.9, -len * 0.66], [w, 0]]], [tone[0], [[w * 0.15, 0], [w * 0.25, -len * 0.6], [0, -len], [w * 0.9, -len * 0.66], [w, 0]]], [tone[2], [[-w * 0.9, -len * 0.72], [0, -len], [w * 0.25, -len * 0.6], [-w * 0.35, -len * 0.5]]]] as [Rgb, [number, number][]][]) {
+    ctx.fillStyle = css(c); ctx.beginPath(); for (const [u, v] of p) ctx.lineTo(u, v); ctx.fill();
+  }
+  ctx.restore();
+}
 /** 잎 뭉치: 물결치는 가장자리의 덩어리 하나 */
 function clump(ctx: Ctx, x: number, y: number, rx: number, ry: number, color: string, r: () => number, lobes = 9): void {
   ctx.fillStyle = color; ctx.beginPath();
@@ -104,7 +113,7 @@ function clump(ctx: Ctx, x: number, y: number, rx: number, ry: number, color: st
 export function flora(kind: Flora, seed: number): HTMLCanvasElement {
   const { w, h } = FLORA[kind], S = 1.35, [el, ctx] = canvas(w * S, h * S), r = noiseRandom(seed * 131 + kind.length * 17 + kind.charCodeAt(0)), base = h - 7;
   ctx.scale(S, S);
-  const bark = seed % 2 ? '#5c4a78' : '#7a4a5c', cut = seed % 2 ? '#8a72a0' : '#b0705c';
+  const bark = seed % 2 ? '#6a5cb0' : '#8a78c8', cut = seed % 2 ? '#a89ae8' : '#d0c4ff';
   const trunk = (x: number, top: number, t: number) => {
     const lean = (r() - 0.5) * t * 1.4;
     shape(ctx, bark, `M${x - t * 0.4 + lean} ${top}C${x - t * 0.7} ${(top + base) / 2} ${x - t * 0.4} ${base - t * 1.3} ${x - t * 1.7} ${base}L${x - t * 0.6} ${base - t * 0.25}L${x - t * 0.2} ${base + 3}L${x + t * 0.35} ${base - t * 0.25}L${x + t * 1.8} ${base}C${x + t * 0.5} ${base - t * 1.3} ${x + t * 0.3} ${(top + base) / 2} ${x + t * 0.5 + lean} ${top}Z`);
@@ -122,16 +131,9 @@ export function flora(kind: Flora, seed: number): HTMLCanvasElement {
     const j = () => (r() - 0.5) * 12;
     leafy(LEAVES[seed % 5], [[w * 0.5 + j(), h * 0.33, w * 0.33, h * 0.2, 0], [w * 0.75, h * 0.37 + j(), w * 0.18, h * 0.12, 0.1], [w * 0.24, h * 0.38 + j(), w * 0.17, h * 0.12, 0.25], [w * 0.64 + j(), h * 0.22, w * 0.21, h * 0.135, 0.5], [w * 0.36 + j(), h * 0.21, w * 0.23, h * 0.14, 0.78], [w * 0.5 + j(), h * 0.38, w * 0.2, h * 0.09, 0.36]]);
   } else if (kind === 'pine') {
-    trunk(w / 2, h * 0.5, 13);
-    const tone = LEAVES[[1, 0, 1][seed % 3]];
-    for (let lv = 4; lv >= 0; lv--) {
-      const y = h * (0.045 + lv * 0.165), half = w * (0.15 + lv * 0.073), low = y + h * 0.26, c = mix(tone[0], tone[1], 0.25 + (4 - lv) * 0.19);
-      ctx.fillStyle = css(c); ctx.beginPath(); ctx.moveTo(w / 2 + (r() - 0.5) * 8, y);
-      const n = 4 + lv; ctx.quadraticCurveTo(w / 2 + half * 0.35, low - h * 0.09, w / 2 + half, low);
-      for (let i = 1; i <= n; i++) { const X = w / 2 + half - (2 * half * i) / n; ctx.quadraticCurveTo(X + half / n * 1.1, low + 4, X + half / n * 0.7, low - h * 0.03); ctx.lineTo(X, low + (i === n ? 0 : 5 + r() * 4)); }
-      ctx.quadraticCurveTo(w / 2 - half * 0.35, low - h * 0.09, w / 2, y); ctx.fill();
-      ctx.fillStyle = css(tone[2]); for (let i = 0; i < 4 + lv; i++) { const t = r() * 0.75; dash(ctx, w / 2 - half * t * 0.95 + 3, y + h * 0.05 + t * h * 0.17, 2.2, 11 + r() * 8, 3); }
-    }
+    // 솟은 수정 무리
+    const tone = LEAVES[[0, 1, 2][seed % 3]];
+    for (const [x, a, l, t] of [[0.34, -0.3, 0.62, 19], [0.68, 0.34, 0.56, 18], [0.5, 0.03, 0.95, 25], [0.28, -0.62, 0.34, 13], [0.74, 0.7, 0.32, 13], [0.42, -0.12, 0.44, 15], [0.6, 0.16, 0.38, 14]]) crystal(ctx, w * x, base, a + (r() - 0.5) * 0.08, h * l * (0.92 + r() * 0.1), t, tone);
     round = 9;
   } else if (kind === 'dead') {
     trunk(w / 2, h * 0.36, 15); ctx.strokeStyle = bark; ctx.lineCap = 'round';
@@ -142,7 +144,8 @@ export function flora(kind: Flora, seed: number): HTMLCanvasElement {
     leafy(LEAVES[[0, 3, 1, 2][seed % 4]], [[w * 0.5, h * 0.62, w * 0.36, h * 0.3, 0], [w * 0.74, h * 0.64, w * 0.18, h * 0.22, 0.2], [w * 0.29, h * 0.58, w * 0.2, h * 0.26, 0.55], [w * 0.52, h * 0.44, w * 0.22, h * 0.25, 0.85]]);
     round = 8; unit = 1.35;
   } else if (kind === 'rock') {
-    shape(ctx, '#5a6a92', `M8 ${base}L12 ${h * 0.5}L30 ${h * 0.2}L52 ${h * 0.1}L72 ${h * 0.34}L82 ${base}Z`); shape(ctx, '#8aa6bc', `M12 ${h * 0.5}L30 ${h * 0.2}L52 ${h * 0.1}L46 ${h * 0.42}L24 ${h * 0.56}Z`); shape(ctx, '#3a4270', `M46 ${h * 0.42}L52 ${h * 0.1}L72 ${h * 0.34}L82 ${base}H54Z`);
+    const tone = LEAVES[[1, 2][seed % 2]];
+    for (const [x, a, l, t] of [[0.3, -0.5, 0.55, 10], [0.7, 0.5, 0.6, 10], [0.5, 0, 0.84, 13], [0.38, -0.15, 0.45, 9]]) crystal(ctx, w * x, base, a, h * l, t, tone);
     round = 5;
   } else {
     const fern = kind === 'fern', tone = fern ? LEAVES[seed % 2] : seed === 1 ? LEAVES[4] : LEAVES[3];
@@ -153,11 +156,11 @@ export function flora(kind: Flora, seed: number): HTMLCanvasElement {
     round = 4; unit = 1.1;
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ink(ctx, { unit, round, rim: seed % 2 ? [176, 78, 84] : [58, 150, 158], line: kind === 'tall' || kind === 'fern' ? 0.8 : 1.15, dark: 0.06 });
+  ink(ctx, { unit, round, rim: seed % 2 ? [150, 110, 230] : [80, 170, 220], line: kind === 'tall' || kind === 'fern' ? 0.8 : 1.15, dark: 0.06 });
   return el;
 }
 
-/** 그림자 여우만 여는 '짙은 그늘'. 길목에 고인 어둠이 혀처럼 솟는다 */
+/** 그늘만 여는 '짙은 그늘'. 길목에 고인 어둠이 혀처럼 솟는다 */
 export function darkness(): HTMLCanvasElement {
   const [el, ctx] = canvas(330, 290), r = noiseRandom(9);
   for (let layer = 0; layer < 3; layer++) for (let i = 0; i < 9 - layer; i++) {
@@ -177,52 +180,70 @@ export function softShadow(): HTMLCanvasElement {
   return el;
 }
 
-/** 싸움과 다른 화면의 숲 배경. 불타는 저녁 빛을 등진 검은 나무들 */
-export function forestScene(): HTMLCanvasElement {
-  const W = 1280, H = 720, [el, ctx] = canvas(W, H), r = noiseRandom(41), sx = W * 0.5, sy = H * 0.33, horizon = H * 0.5;
+/** 싸움과 다른 화면의 배경. 네 원소의 별이 도는 큰 달 아래, 떠 있는 섬과 수정이 선 정령계 */
+export function realmScene(): HTMLCanvasElement {
+  const W = 1280, H = 720, [el, ctx] = canvas(W, H), r = noiseRandom(41), sx = W * 0.5, sy = H * 0.31, horizon = H * 0.5;
   const put = (draw: (c: Ctx) => void, o: Parameters<typeof ink>[1]) => { const [a, c] = canvas(W, H); draw(c); ink(c, o); ctx.drawImage(a, 0, 0); };
-  // 하늘: 둥근 빛의 띠를 끊어서 겹친다
-  ctx.fillStyle = '#1c1448'; ctx.fillRect(0, 0, W, H);
-  (['#38205f', '#6a2470', '#a82f68', '#e0553e', '#ff8a3c', '#ffc45a', '#ffeaa0'] as const).forEach((c, i) => {
-    const R = [640, 520, 410, 310, 220, 140, 78][i]; ctx.fillStyle = c; ctx.beginPath();
-    for (let a = 0; a <= 72; a++) { const t = (a / 72) * 6.2832, q = R * (1 + (noise(Math.cos(t) * 3 + i * 9 + 20, Math.sin(t) * 3 + 20) - 0.5) * 0.34); ctx.lineTo(sx + Math.cos(t) * q * 1.12, sy + Math.sin(t) * q * 0.86); }
-    ctx.fill();
-  });
-  // 멀리 있는 숲: 안개 속 색면, 가까울수록 어둡다
-  const stem = (c: Ctx, x: number, t: number, color: string, foot: number) => {
-    const b = (r() - 0.5) * t * 2.4;
-    shape(c, color, `M${x - t * 0.6 + b} -10C${x - t * 0.3} ${foot * 0.35} ${x - t * 0.9} ${foot * 0.7} ${x - t * 1.9} ${foot}H${x + t * 2}C${x + t * 0.7} ${foot * 0.7} ${x + t * 0.8} ${foot * 0.35} ${x + t * 0.7 + b} -10Z`);
-    for (let i = 0; i < 3; i++) { const y = foot * (0.12 + r() * 0.4), s = r() < 0.5 ? -1 : 1, l = t * (2 + r() * 3); shape(c, color, `M${x} ${y + t * 0.7}Q${x + s * l * 0.5} ${y + t * 0.2} ${x + s * l} ${y - t * (1 + r())}Q${x + s * l * 0.5} ${y - t * 0.4} ${x} ${y - t * 0.2}Z`); }
+  const blob = (x: number, y: number, R: number, color: string, k: number) => { ctx.fillStyle = color; ctx.beginPath(); for (let a = 0; a <= 72; a++) { const t = (a / 72) * 6.2832, q = R * (1 + (noise(Math.cos(t) * 3 + k * 9 + 20, Math.sin(t) * 3 + 20) - 0.5) * 0.3); ctx.lineTo(x + Math.cos(t) * q * 1.2, y + Math.sin(t) * q * 0.84); } ctx.fill(); };
+  // 하늘: 밤빛의 띠를 끊어서 겹친다
+  ctx.fillStyle = '#120e3a'; ctx.fillRect(0, 0, W, H);
+  (['#1c1a5c', '#2a2c86', '#3550b0', '#3f80cc', '#62b4dc'] as const).forEach((c, i) => blob(sx, sy, [640, 510, 390, 280, 205][i], c, i));
+  for (let i = 0; i < 150; i++) { const x = r() * W, y = r() * horizon, s = 0.6 + r() * 1.8; ctx.fillStyle = r() < 0.3 ? '#ffe9a0' : '#d8f2ff'; ctx.fillRect(x - s / 2, y - s * 2, s, s * 4); ctx.fillRect(x - s * 2, y - s / 2, s * 4, s); }
+  // 오로라: 아래가 또렷하고 위로 흩어지는 빛의 천
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [y0, hue, amp, seed] of [[150, '110,255,206', 46, 3], [96, '180,120,255', 58, 8], [214, '90,190,255', 34, 15]] as const) for (let x = 0; x < W; x += 5) {
+    const y = y0 + Math.sin(x / 170 + seed) * amp + Math.sin(x / 67 + seed * 2) * amp * 0.3, h = 90 + noise(x / 26, seed) * 120, a = 0.1 + noise(x / 60, seed + 5) * 0.3, g = ctx.createLinearGradient(0, y - h, 0, y);
+    g.addColorStop(0, `rgba(${hue},0)`); g.addColorStop(1, `rgba(${hue},${a})`); ctx.fillStyle = g; ctx.fillRect(x, y - h, 5, h);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  // 큰 달과 그 둘레를 도는 네 원소의 별
+  for (const [R, c] of [[134, '#a8e4f0'], [118, '#dcfaf4'], [98, '#fbfff0']] as const) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(sx, sy, R, 0, 7); ctx.fill(); }
+  ctx.fillStyle = 'rgba(140,200,220,.5)'; for (const [x, y, q] of [[-44, -28, 20], [30, 36, 26], [46, -46, 12], [-20, 54, 11]]) { ctx.beginPath(); ctx.ellipse(sx + x, sy + y, q, q * 0.8, 0, 0, 7); ctx.fill(); }
+  for (const [c, w] of [['#120e3a', 9], ['#f0fcff', 4]] as const) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.ellipse(sx, sy, 262, 158, 0, 0, 7); ctx.stroke(); }
+  for (const [t, c, d] of [[2.86, '#ff7a3a', '#a8242c'], [2.12, '#8cf2cc', '#1f8a84'], [1.02, '#c8e860', '#6a7a24'], [0.28, '#5ab0ff', '#2448b8']] as const) {
+    const x = sx + Math.cos(t) * 262, y = sy - Math.sin(t) * 158;
+    const g = ctx.createRadialGradient(x, y, 4, x, y, 60); g.addColorStop(0, c); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.globalAlpha = 0.55; ctx.fillStyle = g; ctx.fillRect(x - 60, y - 60, 120, 120); ctx.globalAlpha = 1;
+    for (const [R, f] of [[21, '#120e3a'], [17, d]] as const) { ctx.fillStyle = f; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill(); }
+    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x - 3, y - 3, 12.5, 0, 7); ctx.fill(); ctx.fillStyle = '#fffbe8'; ctx.beginPath(); ctx.ellipse(x - 7, y - 8, 4.5, 3, -0.6, 0, 7); ctx.fill();
+  }
+  // 멀리 선 수정 봉우리
+  for (const [n, color, foot, top] of [[22, '#4468bc', 8, 110], [16, '#2f3f94', 18, 150]] as const) for (let i = 0; i < n; i++) {
+    const x = ((i + r()) / n) * W, e = Math.min(1, Math.abs(x - sx) / 420), h = top * (0.25 + e * (0.5 + r() * 0.6)), w = 12 + r() * 20;
+    ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(x - w, horizon + foot); ctx.lineTo(x - w * 0.6, horizon - h * 0.7); ctx.lineTo(x + w * 0.1, horizon - h); ctx.lineTo(x + w * 0.8, horizon - h * 0.6); ctx.lineTo(x + w, horizon + foot); ctx.fill();
+  }
+  // 떠 있는 섬. 가장자리에서 빛나는 물이 떨어진다
+  const isle = (c: Ctx, x: number, y: number, k: number, tone: [Rgb, Rgb, Rgb]) => {
+    c.fillStyle = '#9ce8ff'; c.fillRect(x + 34 * k, y, 9 * k, 120 * k); c.fillStyle = '#f0fcff'; c.fillRect(x + 36 * k, y, 3 * k, 104 * k);
+    shape(c, '#5a4c9a', 'M-90 0L-62 40L-40 46L-22 92L4 62L30 82L48 38L92 0Z', x, y, k); shape(c, '#8a7ccc', 'M-90 0L-62 40L-40 46L-22 92L-10 30L0 0Z', x, y, k);
+    shape(c, css(tone[1]), 'M-98 2C-80 -18 -40 -22 0 -20S84 -18 100 2C70 14 40 6 20 14C-10 6 -40 18 -60 8C-76 12 -90 10 -98 2Z', x, y, k);
+    for (const [u, a, l, w] of [[-44, -0.3, 54, 10], [-26, 0.06, 84, 13], [-8, 0.34, 46, 9]]) crystal(c, x + u * k, y - 12 * k, a, l * k, w * k, tone);
   };
-  for (const [n, t, color, foot, gap] of [[15, 8, '#c2466a', 6, 0.02], [11, 14, '#7c2c70', 16, 0.05], [9, 22, '#42205e', 34, 0.17]] as const)
-    for (let i = 0; i < n; i++) { const x = ((i + 0.2 + r() * 0.6) / n) * W; if (Math.abs(x - sx) < W * gap) continue; stem(ctx, x, t * (0.75 + r() * 0.5), color, horizon + foot); }
+  put((c) => { isle(c, 236, 250, 0.82, LEAVES[2]); isle(c, 1046, 226, 0.9, LEAVES[1]); isle(c, 356, 142, 0.42, LEAVES[4]); isle(c, 900, 118, 0.38, LEAVES[0]); }, { unit: 1.5, round: 7, rim: [150, 240, 255], dark: 0 });
   // 땅
   put((c) => {
-    c.fillStyle = '#1d6a62'; c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W; x += 16) c.lineTo(x, horizon + 6 + (noise(x / 120, 5) - 0.5) * 30); c.lineTo(W, H); c.fill();
-    for (let i = 0; i < 150; i++) { const t = r(), y = horizon + 22 + t * (H - horizon), x = r() * W, near = Math.abs(x - sx) / W; c.fillStyle = near < 0.3 && t < 0.4 ? (r() < 0.45 ? '#ffb35a' : '#a4c85a') : r() < 0.5 ? '#2f8c6c' : '#164c58'; c.beginPath(); c.ellipse(x, y, 30 + t * 90 * r() + 20, 3 + t * 9, 0, 0, 7); c.fill(); }
+    c.fillStyle = '#2c4a94'; c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W; x += 16) c.lineTo(x, horizon + 6 + (noise(x / 120, 5) - 0.5) * 30); c.lineTo(W, H); c.fill();
+    for (let i = 0; i < 150; i++) { const t = r(), y = horizon + 22 + t * (H - horizon), x = r() * W, near = Math.abs(x - sx) / W; c.fillStyle = near < 0.3 && t < 0.4 ? (r() < 0.5 ? '#a8f0e4' : '#6ac0e0') : r() < 0.5 ? '#3a76b0' : '#28307c'; c.beginPath(); c.ellipse(x, y, 30 + t * 90 * r() + 20, 3 + t * 9, 0, 0, 7); c.fill(); }
   }, { unit: 1.5, round: 5, line: 0.8, dark: -0.12 });
-  for (let i = 0; i < 260; i++) { const t = r() ** 1.3, y = horizon + 14 + t * (H - horizon), x = r() * W, s = 0.6 + t * 1.5; for (const [col, k] of [[css(INK, 0.9), 1.25], [t < 0.35 && Math.abs(x - sx) < 380 ? '#ffc86a' : '#3fa880', 1]] as const) { ctx.fillStyle = col; for (const a of [-2.3, -1.6, -0.9]) dash(ctx, x, y, a, 15 * s * k, 3 * s * k); } }
-  // 앞쪽의 큰 나무와 덤불이 화면을 감싼다
-  put((c) => { for (const [x, t] of [[36, 46], [1236, 52], [196, 24], [1112, 22]]) { stem(c, x, t, '#4a3a78', horizon + t * 1.6); c.fillStyle = '#8a5aa0'; for (let i = 0; i < 9; i++) dash(c, x + (r() - 0.6) * t * 0.8, 60 + r() * 330, 1.55, 40 + r() * 40, t * 0.07); } }, { unit: 2.2, round: 12, rim: [255, 120, 60], dark: 0.14 });
+  for (let i = 0; i < 260; i++) { const t = r() ** 1.3, y = horizon + 14 + t * (H - horizon), x = r() * W, s = 0.6 + t * 1.5; for (const [col, k] of [[css(INK, 0.9), 1.25], [t < 0.35 && Math.abs(x - sx) < 380 ? '#d8fff0' : i % 9 ? '#5aa0e0' : '#e8a0f0', 1]] as const) { ctx.fillStyle = col; for (const a of [-2.3, -1.6, -0.9]) dash(ctx, x, y, a, 15 * s * k, 3 * s * k); } }
+  // 앞쪽의 수정과 늘어진 잎이 화면을 감싼다
   put((c) => {
-    const tone = LEAVES[0], warm = LEAVES[2];
-    for (let i = 0; i < 40; i++) { const x = (i / 39) * W, e = Math.abs(x - sx) / sx, y = 6 + e * e * 96 + r() * 26, T = i % 7 === 3 ? warm : tone; clump(c, x, y, 58 + r() * 26, 40 + e * 34, css(mix(T[0], T[1], r())), r); }
-    for (const [x, y, k] of [[20, 470, 1.2], [96, 494, 0.9], [1262, 474, 1.2], [1186, 498, 0.8]]) { clump(c, x, y, 78 * k, 54 * k, css(LEAVES[1][0]), r); clump(c, x - 14, y - 16, 50 * k, 34 * k, css(LEAVES[1][1]), r); }
-  }, { unit: 2, round: 10, rim: [255, 140, 70], dark: 0.12 });
-  // 빛줄기와 불티
-  ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 6; i++) { const x = W * (0.3 + i * 0.075), w = 18 + r() * 40; const g = ctx.createLinearGradient(0, 40, 0, horizon + 60); g.addColorStop(0, 'rgba(255,170,90,.26)'); g.addColorStop(1, 'rgba(255,120,90,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + w, 0); ctx.lineTo(x + w * 2 - 110, horizon + 60); ctx.lineTo(x - w - 110, horizon + 60); ctx.fill(); }
-  for (let i = 0; i < 70; i++) { ctx.fillStyle = r() < 0.6 ? '#ff9a4a' : '#ffe08a'; dash(ctx, r() * W, r() * H * 0.8, -1 - r(), 3 + r() * 7, 1.6); }
-  ctx.globalCompositeOperation = 'source-over';
-  const v = ctx.createRadialGradient(sx, H * 0.42, W * 0.26, sx, H * 0.45, W * 0.72); v.addColorStop(0, 'rgba(13,7,20,0)'); v.addColorStop(1, 'rgba(13,7,20,.78)');
+    for (const [x, k, t] of [[40, 1.25, 2], [1240, 1.3, 1], [170, 0.62, 0], [1124, 0.6, 2]] as const) for (const [u, a, l, w] of [[-52, -0.34, 190, 26], [44, 0.32, 170, 25], [0, 0.02, 300, 36], [-26, -0.14, 130, 22], [24, 0.12, 110, 20]]) crystal(c, x + u * k, horizon + 92 + k * 20, a, l * k, w * k, LEAVES[t]);
+  }, { unit: 2.2, round: 12, rim: [150, 230, 255], dark: 0.1 });
+  put((c) => {
+    for (let i = 0; i < 40; i++) { const x = (i / 39) * W, e = Math.abs(x - sx) / sx, y = -4 + e * e * 84 + r() * 20, T = i % 7 === 3 ? LEAVES[2] : LEAVES[0]; clump(c, x, y, 54 + r() * 26, 32 + e * 34, css(mix(T[0], T[1], r() * 0.8)), r); }
+    for (const [x, y, k] of [[14, 496, 1.1], [1268, 498, 1.1]]) { clump(c, x, y, 78 * k, 50 * k, css(LEAVES[1][0]), r); clump(c, x - 14, y - 16, 50 * k, 32 * k, css(LEAVES[1][1]), r); }
+  }, { unit: 2, round: 10, rim: [140, 200, 255], dark: 0.12 });
+  // 떠다니는 정령 빛
+  for (let i = 0; i < 64; i++) { const x = r() * W, y = H * 0.18 + r() * H * 0.6, q = 1.4 + r() * 2.6, c = ['#ff9a5a', '#a8ffdc', '#dcf480', '#8ad4ff'][i % 4]; ctx.globalAlpha = 0.25; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, q * 3, 0, 7); ctx.fill(); ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(x, y, q, 0, 7); ctx.fill(); }
+  const v = ctx.createRadialGradient(sx, H * 0.42, W * 0.28, sx, H * 0.45, W * 0.74); v.addColorStop(0, 'rgba(10,8,34,0)'); v.addColorStop(1, 'rgba(10,8,34,.74)');
   ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
   return el;
 }
 
-/** 걸을 때 화면 가장자리를 덮는 보랏빛 어둠. 걷는 사람의 등불 둘레만 밝다 */
+/** 걸을 때 화면 가장자리를 덮는 남빛 어둠. 걷는 사람의 등불 둘레만 밝다 */
 export function gloom(): HTMLCanvasElement {
   const [el, ctx] = canvas(640, 360), g = ctx.createRadialGradient(320, 180, 90, 320, 180, 390);
-  g.addColorStop(0, 'rgba(20,8,52,0)'); g.addColorStop(0.5, 'rgba(20,8,52,.3)'); g.addColorStop(1, 'rgba(13,5,34,.88)');
+  g.addColorStop(0, 'rgba(20,8,52,0)'); g.addColorStop(0.5, 'rgba(16,10,60,.18)'); g.addColorStop(1, 'rgba(8,5,38,.74)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, 640, 360);
   return el;
 }

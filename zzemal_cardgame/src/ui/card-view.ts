@@ -1,9 +1,9 @@
-import { emberIcon } from '../art/animals.ts';
-import { legendArt, smallArt } from '../art/gallery.ts';
+import { emberIcon } from '../art/spells.ts';
+import { faceArt, legendArt } from '../art/gallery.ts';
 import { content as c } from '../data.ts';
 import type { Card } from '../logic/content.ts';
 
-export const cardArt = (id: string): string => (c.cards[id].type === 'legend' ? legendArt(id) : smallArt(id));
+export const cardArt = (id: string): string => (c.cards[id].type === 'legend' ? legendArt(id) : faceArt(id));
 export const keywordsOf = (k: Card): string[] => Object.keys(c.keywords).filter((w) => k.text.includes(w));
 /** 카드 글에서 낱말 풀이가 있는 말을 굵게 */
 export const rich = (text: string): string => text.replace(new RegExp(`(${Object.keys(c.keywords).join('|')})`, 'g'), '<b>$1</b>');

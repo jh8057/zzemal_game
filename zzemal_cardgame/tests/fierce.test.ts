@@ -27,7 +27,7 @@ describe('사나운 괴물', () => {
     attack(c, h, h.line[0].uid, 'foe');
     expect(h.seen).toEqual(['hog.bristle']);
   });
-  it('흉터 난 잿빛 이빨: 가운데 있어도 가장 약한 동료를 물고, 막지 못한 만큼 내가 맞는다', () => {
+  it('흉터 난 문지기: 가운데 있어도 가장 약한 동료를 움켜쥐고, 막지 못한 만큼 내가 맞는다', () => {
     const b = about(setup('wolf-fierce', ['cat', 'newt', 'weasel']), 'sift');
     endTurn(c, b);
     expect([ids(b), b.hp]).toEqual([['cat', 'weasel'], 30 - 7]);
@@ -45,7 +45,7 @@ describe('사나운 괴물', () => {
     endTurn(c, b);
     expect(b.hp).toBe(30 - (9 - 3 - 2));
   });
-  it('엄니 부러진 멧돼지: 참으면 크게 맞고, 공격하면 주춤한다', () => {
+  it('금이 간 돌바퀴: 참으면 크게 맞고, 공격하면 주춤한다', () => {
     const wait = about(setup('hog-fierce', ['duck']), 'settle');
     endTurn(c, wait);
     expect(wait.hp).toBe(30 - (15 - 5));
@@ -54,7 +54,7 @@ describe('사나운 괴물', () => {
     endTurn(c, hit);
     expect([hit.hp, hps(hit)]).toEqual([30, [2]]);
   });
-  it('이끼 덮인 꾸벅버섯: 셋보다 적으면 내가 맞고, 셋이면 흩어진다', () => {
+  it('이끼 덮인 이슬갓: 셋보다 적으면 내가 맞고, 셋이면 흩어진다', () => {
     const two = about(setup('shroom-fierce', ['duck', 'duck']), 'sink');
     endTurn(c, two);
     expect([two.hp, hps(two)]).toEqual([18, [5, 5]]);
@@ -62,7 +62,7 @@ describe('사나운 괴물', () => {
     endTurn(c, three);
     expect([three.hp, hps(three)]).toEqual([30, [1, 1, 3]]); // 맨 뒤는 수풀에 숨는다
   });
-  it('흰무늬 그물 어미: 맨 뒤를 맨 앞으로 끌어내 문다', () => {
+  it('흰 실 베틀: 맨 뒤를 맨 앞으로 끌어내 찌른다', () => {
     const b = about(setup('spider-fierce', ['duck', 'cat', 'marten']), 'reel');
     b.line[2].hp = 12;
     endTurn(c, b);
@@ -71,7 +71,7 @@ describe('사나운 괴물', () => {
     endTurn(c, one);
     expect([one.line.length, one.hp]).toEqual([0, 27]);
   });
-  it('밤을 새운 올빼미: 손에 남긴 카드만큼 맞는다', () => {
+  it('밤을 새운 파수꾼: 손에 남긴 카드만큼 맞는다', () => {
     const full = about(setup('owl-fierce', ['duck'], ['newt', 'newt', 'newt', 'newt']), 'tilt');
     endTurn(c, full);
     expect(full.hp).toBe(30 - 8);
