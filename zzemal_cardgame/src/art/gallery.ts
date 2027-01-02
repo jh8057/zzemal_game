@@ -1,10 +1,11 @@
 // 화면에 쓰는 그림 창고. 시작할 때 모두 칠해 두고, 다른 화면은 여기서 꺼내 쓴다.
 import { content as c } from '../data.ts';
-import { smallArt as smallSketch } from './animals.ts';
 import * as big from './big.ts';
 import { monsterSketch, oddPose } from './fierce.ts';
+import { ALLY_BOX as A } from './friends.ts';
 import { INK, PAD, paint, type PaintOptions, type Rgb } from './paint.ts';
-import { darkness, FLORA, flora, forestScene, gloom, softShadow, type Flora } from './scenery.ts';
+import { darkness, FLORA, flora, realmScene, gloom, softShadow, type Flora } from './scenery.ts';
+import { allyArt as allySketch, isAlly, spellArt } from './spells.ts';
 
 const url = new Map<string, string>(), art = new Map<string, HTMLCanvasElement>();
 const FACES: big.Facing[] = ['down', 'up', 'side'];
@@ -14,7 +15,7 @@ const POSE: Record<string, string> = {
   glow: '.eye{fill:#ff3b2b}.maw{fill:#ff5a26}', odd: '',
 };
 /** 뒤에서 치는 빛. 속성마다 색이 달라 멀리서도 누구인지 보인다 */
-const RIM: Record<string, Rgb> = { fire: [255, 196, 72], wind: [96, 220, 255], root: [190, 240, 90], road: [255, 170, 96], foe: [255, 84, 60] };
+const RIM: Record<string, Rgb> = { fire: [255, 196, 72], wind: [176, 255, 214], root: [206, 240, 90], road: [110, 214, 255], foe: [255, 84, 60] };
 export const WALKER = { w: 78, h: 112 };
 const dress = (svg: string, css: string) => svg.replace('>', `><style>${css}</style>`);
 
@@ -23,7 +24,7 @@ async function monster(kind: string, pose: string, o: PaintOptions, dark = false
   const css = pose === 'odd' ? oddPose(kind) : POSE[pose];
   const el = await paint(dress(monsterSketch(kind, pose), css), { ...o, rim: RIM.foe }), ctx = el.getContext('2d')!;
   if (dark) { ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = `rgba(${INK},.93)`; ctx.fillRect(0, 0, el.width, el.height); ctx.globalCompositeOperation = 'source-over'; }
-  const eyes = await paint(dress(monsterSketch(kind, pose), `${css} svg *{visibility:hidden} .eye${pose === 'glow' ? ',.maw' : ''}{visibility:visible!important}`), { ...o, raw: true });
+  const eyes = await paint(dress(monsterSketch(kind, pose), `${css} svg *{visibility:hidden} .eye,.pupil${pose === 'glow' ? ',.maw' : ''}{visibility:visible!important}`), { ...o, raw: true });
   ctx.shadowColor = pose === 'glow' ? '#ff4020' : '#ffb340'; ctx.shadowBlur = pose === 'glow' ? 28 : 9;
   ctx.drawImage(eyes, 0, 0); if (pose === 'glow') ctx.drawImage(eyes, 0, 0);
   ctx.shadowBlur = 0;
@@ -38,15 +39,16 @@ export async function loadArt(progress: (done: number, all: number) => void): Pr
     const el = await make(), blob = await new Promise<Blob>((ok, no) => el.toBlob((b) => (b ? ok(b) : no(new Error(key))), 'image/png'));
     url.set(key, URL.createObjectURL(blob));
   });
-  show('back', forestScene);
+  show('back', realmScene);
   show('bush', () => flora('bush', 2));
   show('traveler', () => paint(big.travelerArt, { w: 126, h: 182, rim: RIM.wind }));
   for (const k of Object.values(c.cards)) {
     const rim = RIM[k.clan];
     if (k.type === 'legend') {
-      show(`legend:${k.id}`, () => paint(big.legendArt(k.id), { w: 340, h: 278, rim }));
-      put(`legend:${k.id}`, () => paint(big.legendArt(k.id), { w: 118, h: 97, rim }));
-    } else show(`small:${k.id}`, () => paint(smallSketch(k.id), { w: 120, h: 100, rim, scale: 2 }));
+      show(`legend:${k.id}`, () => paint(big.legendArt(k.id), { w: 340, h: 312, rim, round: 8 }));
+      put(`legend:${k.id}`, () => paint(big.legendArt(k.id), { w: 118, h: 108, rim }));
+    } else if (isAlly(k.id)) show(`small:${k.id}`, () => paint(allySketch(k.id), { w: A.w, h: A.h, rim, scale: 2, round: 7 }));
+    else show(`small:${k.id}`, () => paint(spellArt(k.id), { w: 120, h: 100, rim, scale: 2 }));
   }
   for (const id of Object.keys(c.minions)) show(`minion:${id}`, () => paint(big.minionArt(id), { w: 100, h: 80, rim: RIM.foe }));
   const placed = new Set(Object.values(c.nodes).map((n) => n.foe));
@@ -76,10 +78,17 @@ export async function loadArt(progress: (done: number, all: number) => void): Pr
 export const sprite = (key: string): HTMLCanvasElement => art.get(key)!;
 const frame = (key: string, w: number, h: number, cls = '', pad = PAD): string =>
   `<svg viewBox="0 0 ${w} ${h}" class="${cls}" aria-hidden="true"><image href="${url.get(key)}" x="${-w * pad}" y="${-h * pad}" width="${w * (1 + pad * 2)}" height="${h * (1 + pad * 2)}"/></svg>`;
-export const legendArt = (id: string): string => frame(`legend:${id}`, 210, 172, 'legend-art');
-export const smallArt = (id: string): string => frame(`small:${id}`, 120, 100);
+export const legendArt = (id: string): string => frame(`legend:${id}`, big.LEGEND_BOX.w, big.LEGEND_BOX.h, 'legend-art');
+/** 대열에 선 동료의 온몸, 또는 주문 */
+export const smallArt = (id: string): string => isAlly(id) ? frame(`small:${id}`, A.w, A.h, 'ally-art') : frame(`small:${id}`, 120, 100);
+/** 카드에는 눈이 가운데 오도록 윗몸만 보인다 */
+export const faceArt = (id: string): string => {
+  if (!isAlly(id)) return smallArt(id);
+  const y = Number(allySketch(id).match(/translate\([\d.]+ ([\d.]+)\) scale\([\d.]+\)"><path d="M-9 -4/)![1]);
+  return frame(`small:${id}`, A.w, A.h).replace(/viewBox="[^"]+"/, `viewBox="-14 ${Math.max(-6, Math.min(A.h - 92, y - A.y - 56))} 152 101"`);
+};
 export const minionArt = (id: string): string => frame(`minion:${id}`, 100, 80);
 export const monsterArt = (kind: string, pose = 'ready'): string => frame(`monster:${kind}:${pose}`, 264, 240, 'monster-art');
 export const travelerArt = (): string => frame('traveler', 90, 130);
 export const bushArt = (): string => frame('bush', 116, 78, '', 0);
-export const forestBack = (): string => frame('back', 1280, 720, '', 0);
+export const realmBack = (): string => frame('back', 1280, 720, '', 0);

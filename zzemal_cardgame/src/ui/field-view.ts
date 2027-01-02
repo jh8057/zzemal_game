@@ -51,7 +51,7 @@ export class FieldView {
   constructor(root: HTMLElement, a: Adventure, h: Hooks) {
     this.root = root; this.a = a; this.h = h;
     this.k = Math.min(1.5, Math.max(1, devicePixelRatio * (root.getBoundingClientRect().width / 1280)));
-    root.innerHTML = `<section class="map"><canvas class="field" width="${Math.round(1280 * this.k)}" height="${Math.round(720 * this.k)}" aria-label="걸어 다니는 숲"></canvas>${h.hud}
+    root.innerHTML = `<section class="map"><canvas class="field" width="${Math.round(1280 * this.k)}" height="${Math.round(720 * this.k)}" aria-label="걸어 다니는 정령계의 숲"></canvas>${h.hud}
       <div class="tag"></div><div class="stick"><i></i></div>
       <footer><div class="heart"><b>${a.hp}</b><small>/ ${a.maxHp}</small></div><div class="near"></div><button data-act="open-deck">덱 고치기</button></footer><div class="iris"></div></section>`;
     this.ctx = root.querySelector('canvas')!.getContext('2d')!;
@@ -180,11 +180,11 @@ export class FieldView {
     const line = (name: string, text: string, go = '') => `<p><b>${name}</b><span>${text}</span></p>${go ? `<button class="primary">${go}</button>` : ''}`;
     switch (n.type) {
       case 'fight': { const m = c.monsters[n.foe!]; return this.a.met.includes(m.id) ? line(m.name, m.boss ? '이 숲의 주인이에요.' : '전에 만난 적이 있어요. 낌새를 떠올려 보세요.', '맞서기') : line('???', m.boss ? '숲 전체가 숨을 죽였어요.' : '무언가 이쪽을 보고 있어요.', '맞서기'); }
-      case 'event': return line('길가의 일', '숲의 작은 만남. 결과를 보고 고를 수 있어요.', '살펴보기');
+      case 'event': return line('길가의 일', '정령계의 작은 만남. 결과를 보고 고를 수 있어요.', '살펴보기');
       case 'chest': return line('보물 상자', '카드 또는 유물 하나를 골라요.', '열기');
       case 'legendPath': return line(n.name!, '아무도 손대지 않은 상자예요. 카드나 유물을 두 번 골라요.', '열기');
       case 'camp': return line('야영지', `체력을 ${campHeal(c, this.a)} 회복해요. 한 번만 쉴 수 있어요.`, '불가에 앉기');
-      case 'footprint': return line('낯선 발자국', '새 전설을 만날 수 있어요.', '따라가기');
+      case 'footprint': return line('낯선 빛자국', '새 전설을 만날 수 있어요.', '따라가기');
       case 'gate': return this.a.lead === n.legend ? line(n.name!, `${c.cards[n.legend!].name}가 앞으로 나서요.`, '맡기기') : line(n.name!, '지금은 지나갈 수 없어요. 다른 전설과 함께라면 열릴지도 몰라요.');
       default: return line(n.name!, n.text!);
     }
@@ -202,7 +202,7 @@ export class FieldView {
     this.cam.x += (to.x - this.cam.x) * 0.16; this.cam.y += (to.y - this.cam.y) * 0.16;
     const ox = this.cam.x * k, oy = this.cam.y * k, T = TILE * k;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = '#10142c'; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    ctx.fillStyle = '#0e0c2c'; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     // 땅
     const S = CHUNK * T, first = !this.chunks.size;
     let made = 0;
@@ -218,7 +218,7 @@ export class FieldView {
     const list: (Thing & { draw?: () => void })[] = plants.filter((p) => p.x > L && p.x < R && p.y > U && p.y < D);
     for (const n of Object.values(c.nodes)) if (n.x > L - 2 && n.x < R + 2 && n.y > U - 2 && n.y < D + 2) this.nodeThings(n, list);
     const bob = this.moving > 0 ? Math.abs(Math.sin(this.walked * 4.2)) * 5 : Math.sin(this.clock * 2) * 1.2;
-    list.push({ ...this.buddy, y: this.buddy.y + 0.18, art: '', w: 118, h: 97, draw: () => this.stand(sprite(`legend:${this.a.lead}`), this.buddy.x, this.buddy.y + 0.18, 118, 97, ox, oy, this.buddyFlip, bob, 0.5) });
+    list.push({ ...this.buddy, y: this.buddy.y + 0.18, art: '', w: 118, h: 108, draw: () => this.stand(sprite(`legend:${this.a.lead}`), this.buddy.x, this.buddy.y + 0.18, 118, 108, ox, oy, this.buddyFlip, bob, 0.5) });
     const beat = this.moving > 0 ? [0, 1, 0, -1][Math.floor(this.walked * 2.6) % 4] : 0;
     list.push({ ...this.a.pos, y: this.a.pos.y + 0.22, art: '', ...WALKER, draw: () => this.stand(sprite(`walk:${this.face}:${beat}`), this.a.pos.x, this.a.pos.y + 0.22, WALKER.w, WALKER.h, ox, oy, this.flip && this.face === 'side', 0, 0.36) });
     list.sort((p, q) => p.y - q.y);
@@ -282,7 +282,7 @@ export class FieldView {
   }
   private water(ox: number, oy: number, T: number): void {
     const { ctx, k } = this, x0 = Math.floor(ox / T), y0 = Math.floor(oy / T);
-    ctx.fillStyle = '#a4f0dc';
+    ctx.fillStyle = '#e0fcff';
     for (let y = y0; y < y0 + 13; y++) for (let x = x0; x < x0 + 21; x++) if (tileAt(c, x, y) === '~') {
       const p = (this.clock * 0.35 + noise(x * 3.3, y * 7.7)) % 1, X = (x + noise(x, y * 2.2)) * T - ox, Y = (y + p) * T - oy, a = Math.sin(p * Math.PI), w = 17 * k * a;
       ctx.globalAlpha = a * 0.75;
@@ -290,7 +290,7 @@ export class FieldView {
     }
     ctx.globalAlpha = 1;
   }
-  /** 등불, 저녁 어둠, 떠오르는 불티 */
+  /** 등불, 밤빛, 떠오르는 정령 빛 */
   private air(ox: number, oy: number, T: number): void {
     const { ctx, k } = this, w = ctx.canvas.width, h = ctx.canvas.height, px = this.a.pos.x * T - ox, py = this.a.pos.y * T - oy;
     // 어둠의 막은 화면보다 크게 깔아, 맵 끝에서도 빛이 걷는 사람을 따라간다
@@ -303,7 +303,7 @@ export class FieldView {
     ctx.globalCompositeOperation = 'source-over';
     for (let i = 0; i < 26; i++) {
       const s = 0.5 + noise(i, 3) , x = (((i * 211.7 + Math.sin(this.clock * 0.7 + i) * 34) * k - ox) % w + w) % w, y = (((i * 137.3 - this.clock * 26 * s) * k - oy) % h + h) % h, r = (1.6 + s * 2) * k;
-      ctx.globalAlpha = 0.35 + 0.6 * Math.abs(Math.sin(this.clock * 1.8 + i * 1.7)); ctx.fillStyle = i % 3 ? '#ff8a42' : '#ffdc7a';
+      ctx.globalAlpha = 0.35 + 0.6 * Math.abs(Math.sin(this.clock * 1.8 + i * 1.7)); ctx.fillStyle = ['#ff8a42', '#9ff5d0', '#d8f07a', '#7cc8ff'][i % 4];
       ctx.beginPath(); ctx.moveTo(x, y - r * 1.8); ctx.lineTo(x + r * 0.8, y); ctx.lineTo(x, y + r * 1.8); ctx.lineTo(x - r * 0.8, y); ctx.fill();
     }
     ctx.globalAlpha = 1;

@@ -52,9 +52,9 @@
     "##############################################################################################"
   ],
   "events": [
-    {"id":"peddler","name":"숲의 행상","text":"낡은 주머니를 내민다.","choices":[{"label":"카드 둘러보기","costHp":5,"reward":true},{"label":"불티의 온기로 행상 돕기","lead":"ember","costHp":3,"reward":true}]},
+    {"id":"peddler","name":"떠돌이 정령 행상","text":"낡은 주머니를 내민다.","choices":[{"label":"카드 둘러보기","costHp":5,"reward":true},{"label":"불티의 온기로 행상 돕기","lead":"ember","costHp":3,"reward":true}]},
     {"id":"spring","name":"맑은 샘","text":"차가운 물이 바위 틈에서 솟는다.","choices":[{"label":"물을 마시기","heal":3},{"label":"그루와 바위 옮기기","lead":"stump","heal":5}]},
-    {"id":"weaver","name":"나뭇잎 장인","text":"낡은 카드를 가볍게 만들어 주겠다고 한다.","choices":[{"label":"동료의 짐 덜기","discount":1},{"label":"그늘과 지름길 안내하기","lead":"shade","discount":1,"heal":1}]},
+    {"id":"weaver","name":"나뭇잎 정령 장인","text":"낡은 카드를 가볍게 만들어 주겠다고 한다.","choices":[{"label":"동료의 짐 덜기","discount":1},{"label":"그늘과 지름길 안내하기","lead":"shade","discount":1,"heal":1}]},
     {"id":"shrine","name":"이끼 사당","text":"작은 공물이 놓여 있다.","choices":[{"label":"공물로 카드 얻기","costHp":4,"reward":true},{"label":"잠시 기도하기","heal":2}]},
     {"id":"basket","name":"엎어진 바구니","text":"약초와 손질 도구가 흩어져 있다.","choices":[{"label":"약초 챙기기","heal":2},{"label":"도구 챙기기","discount":1}]},
     {"id":"forge","name":"식은 화덕","text":"카드 한 장을 고칠 수 있는 작업대다.","choices":[{"label":"카드 손질하기","costHp":2,"discount":1},{"label":"불티로 화덕 데우기","lead":"ember","discount":1}]}
@@ -77,7 +77,7 @@
     {"id": "camp-mid", "type": "camp", "x": 71, "y": 28},
     {"id": "camp-last", "type": "camp", "x": 83, "y": 28},
     {"id": "prints", "type": "footprint", "x": 70, "y": 9},
-    {"id": "thorns", "type": "gate", "x": 39, "y": 8, "legend": "ember", "name": "가시덤불", "opened": "불티가 숨을 내쉬자 가시덤불이 재가 됐어요"},
+    {"id": "thorns", "type": "gate", "x": 39, "y": 8, "legend": "ember", "name": "가시덤불", "opened": "불티가 타오르자 가시덤불이 재가 됐어요"},
     {"id": "thorns-in", "type": "legendPath", "x": 39, "y": 3, "legend": "ember", "name": "가시덤불 안쪽"},
     {"id": "shade-way", "type": "gate", "x": 31, "y": 25, "legend": "shade", "name": "짙은 그늘", "opened": "그늘이 스며들자 숨은 길이 드러났어요"},
     {"id": "shade-in", "type": "legendPath", "x": 37, "y": 24, "legend": "shade", "name": "그늘길 끝"},
@@ -85,13 +85,13 @@
     {"id": "log-in", "type": "legendPath", "x": 66, "y": 41, "legend": "stump", "name": "거목 너머"},
     {"id": "bridge-n", "type": "bridge", "x": 48, "y": 13},
     {"id": "bridge-s", "type": "bridge", "x": 49, "y": 37},
-    {"id": "t-start", "type": "trace", "x": 8, "y": 23, "name": "낡은 이정표", "text": "글자는 다 지워졌어요. 숲 안쪽을 가리키는 화살표만 남았어요."},
-    {"id": "t-wolf", "type": "trace", "x": 20, "y": 23, "name": "끊긴 발자국", "text": "여럿이 줄지어 걸은 자국이에요. 어디선가 하나가 줄었어요."},
-    {"id": "t-hog", "type": "trace", "x": 22, "y": 21, "name": "파헤친 흙", "text": "깊게 패어 있어요. 여기서 오래 발을 굴렀나 봐요."},
+    {"id": "t-start", "type": "trace", "x": 8, "y": 23, "name": "낡은 이정표", "text": "글자는 다 지워졌어요. 정령계 안쪽을 가리키는 화살표만 남았어요."},
+    {"id": "t-wolf", "type": "trace", "x": 20, "y": 23, "name": "끊긴 자국", "text": "여럿이 줄지어 걸은 자국이에요. 어디선가 하나가 줄었어요."},
+    {"id": "t-hog", "type": "trace", "x": 22, "y": 21, "name": "파헤친 흙", "text": "깊게 패어 있어요. 무언가 오래 헛돌았나 봐요."},
     {"id": "t-shroom", "type": "trace", "x": 22, "y": 29, "name": "하얀 가루", "text": "동그랗게 앉은 자리마다 가루가 쌓였어요. 모닥불 자국은 축축해요."},
     {"id": "t-spider", "type": "trace", "x": 55, "y": 22, "name": "묶인 신발", "text": "한 짝만 남아 있어요. 끈끈한 실이 앞코를 감고 있어요."},
     {"id": "t-owl", "type": "trace", "x": 72, "y": 22, "name": "부러진 창", "text": "창끝이 닳지 않았어요. 휘두르기 전에 놓친 것 같아요."},
-    {"id": "t-pond", "type": "trace", "x": 69, "y": 42, "name": "고요한 못", "text": "물에 비친 나무가 진짜보다 하나 더 많아요."},
+    {"id": "t-pond", "type": "trace", "x": 69, "y": 42, "name": "고요한 못", "text": "물에 비친 달이 하늘보다 하나 더 많아요."},
     {"id": "t-elder", "type": "trace", "x": 80, "y": 23, "name": "기울어진 풀", "text": "풀이 모두 북쪽으로 누워 있어요. 바람은 없는데요."}
   ]
 }

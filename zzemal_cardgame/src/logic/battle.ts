@@ -486,7 +486,7 @@ function foeAct(c: Content, b: Battle, e: FoeEffect, name: string, on: OnEvent):
     case 'ifCrowd': return (b.line.length >= e.min ? e.then : e.else ?? []).forEach((x) => foeAct(c, b, x, name, on));
     case 'ifAttacked': return (b.attacked ? e.then : e.else ?? []).forEach((x) => foeAct(c, b, x, name, on));
     case 'cull': {
-      // 체력이 같으면 앞에 선 동료를 문다
+      // 체력이 같으면 앞에 선 동료를 노린다
       const weak = b.line.reduce<Unit | undefined>((w, u) => (!w || u.hp < w.hp ? u : w), undefined);
       const over = weak ? hurtUnit(c, b, weak, e.n, on) : e.n;
       if (over > 0) hurtMe(b, weak ? over + b.ward : over, name, on);
