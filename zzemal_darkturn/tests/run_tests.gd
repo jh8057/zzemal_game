@@ -9,6 +9,7 @@ const TimingRing = preload("res://battle/logic/timing_ring.gd")
 const Ambush = preload("res://battle/logic/ambush.gd")
 const Damage = preload("res://battle/logic/damage.gd")
 const BattleState = preload("res://battle/logic/battle_state.gd")
+const Forge = preload("res://battle/logic/forge.gd")
 const EnemyAI = preload("res://battle/logic/enemy_ai.gd")
 const RelicEffects = preload("res://battle/logic/relic_effects.gd")
 const FX = preload("res://battle/logic/skill_effects.gd")
@@ -57,6 +58,7 @@ func _init() -> void:
 	test_sight()
 	test_run()
 	test_meta_and_save()
+	test_forge()
 	test_data_refs()
 	print("%d checks, %d failed" % [_count, _fails])
 	quit(1 if _fails > 0 else 0)
@@ -930,6 +932,73 @@ func test_meta_and_save() -> void:
 	check(MetaState.service_text(back.graveyard[0]) == "함께 싸운 전투 1번", "묘비의 함께한 기록 저장")
 	check(back.members["hero"]["equip"].get("weapon", "") == "rusty_blade", "장비 저장")
 	SaveSystem.delete(path)
+
+
+## 모닥불에서 벼린 스킬(T-04)
+func test_forge() -> void:
+	var skills: Dictionary = R["skills"]
+	var table: Dictionary = R["forge"]
+	var units: Dictionary = R["units"]
+	for c in units:
+		for key in units[c]["skill_pool"]:
+			for id in units[c]["skill_pool"][key]:
+				check(table.has(id) and table[id]["short"] != "" and not table[id]["mods"].is_empty(), "벼림 내용이 있다: %s" % id)
+	var forged := Forge.apply(skills, table, table.keys())
+	check(forged["heavy_strike"]["name"] == "처형 ◆" and skills["heavy_strike"]["name"] == "처형", "벼린 이름 표시, 원본은 그대로")
+	check(Forge.apply(skills, table, []) == skills, "벼린 것이 없으면 같은 표")
+
+	# 처형: 쓰러뜨릴 때만 쿨다운이 없다
+	var st = _forge_state("hero", forged)
+	var a = st.allies[0]
+	var e = st.enemies[0]
+	e.hp = 1
+	st.resolve(a, "heavy_strike", [e], {}, "good")
+	check(not e.is_alive() and not a.cooldowns.has("heavy_strike"), "벼린 처형: 쓰러뜨리면 쿨다운 없음")
+	st.resolve(a, "heavy_strike", [st.enemies[1]], {}, "good")
+	check(a.cooldowns.has("heavy_strike"), "벼린 처형: 못 쓰러뜨리면 쿨다운")
+	# 회전 베기: 모두 비틀거림 / 관통 베기: 숨기 / 질풍 걸음: 축복
+	st = _forge_state("hero", forged)
+	a = st.allies[0]
+	st.resolve(a, "whirlwind", st.enemies, {}, "good")
+	check(st.enemies.all(func(x): return x.statuses.has("staggered")), "벼린 회전 베기: 모두 비틀거림")
+	st.resolve(a, "dash", st.enemies, {}, "good")
+	check(a.statuses.has("evade"), "벼린 관통 베기: 몸을 숨김")
+	st.resolve(a, "haste", [a])
+	check(a.statuses.has("blessed") and st.cost_mult < 1.0, "벼린 질풍 걸음: 다음 공격 치명타")
+	# 방패병
+	st = _forge_state("shieldbearer", forged)
+	a = st.allies[0]
+	st.resolve(a, "taunt", [a])
+	check(a.statuses.has("taunt") and a.statuses.has("guard"), "벼린 도발: 방어 자세도")
+	st.resolve(a, "barrier", [a])
+	st.begin_turn(a)
+	check(a.statuses.has("barrier") and not a.statuses.has("guard"), "벼린 방벽: 한 차례 더 간다")
+	st.begin_turn(a)
+	check(not a.statuses.has("barrier"), "벼린 방벽: 두 번째 차례에 사라진다")
+	var was: float = st.enemies[0].next_time
+	st.resolve(a, "charge", [st.enemies[0]], {}, "good")
+	check(st.enemies[0].next_time > was and st.enemies[1].next_time <= was, "벼린 방패 돌격: 맞은 적의 차례만 늦어진다")
+	# 궁수
+	st = _forge_state("archer", forged)
+	a = st.allies[0]
+	check(st.targets_for(a, "snipe", st.enemies[1]).size() == 2, "벼린 저격: 두 명을 꿰뚫는다")
+	st.resolve(a, "volley", st.enemies, {}, "good")
+	check(st.enemies.all(func(x): return x.statuses.has("marked")), "벼린 화살비: 모두 표식")
+	a.hp = 10
+	st.resolve(a, "retreat", [a])
+	check(a.hp == 22 and a.statuses.has("evade"), "벼린 그림자 숨기: HP 12 회복")
+	# 예상 피해는 진짜 전투를 바꾸지 않는다
+	var times: Array = st.enemies.map(func(x): return x.next_time)
+	AttackPreview.run(st, a, "snipe", st.enemies[0], "perfect")
+	check(st.enemies.map(func(x): return x.next_time) == times and not a.cooldowns.has("snipe"), "예상 피해 계산은 상태를 바꾸지 않음")
+
+
+func _forge_state(class_id: String, skills: Dictionary):
+	var foes: Array = [_unit("ghoul", "enemies", false), _unit("ghoul", "enemies", false)]
+	for f in foes:
+		f.hp = 500
+		f.max_hp = 500
+	return BattleState.new([_unit(class_id, "units", true)], foes, skills, R["config"], {})
 
 
 func test_data_refs() -> void:

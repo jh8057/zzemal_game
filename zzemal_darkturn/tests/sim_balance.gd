@@ -5,6 +5,7 @@ extends SceneTree
 ## --weapon=war_axe처럼 기사의 무기를 바꾼다(기본 녹슨 검). 무기의 판정 폭만큼 완벽 비율이 줄고 빗나감이 는다. 고리 빠르기는 반영하지 않는다.
 ## 봇: 고른 대상 = HP가 가장 낮은 적. Q 스킬이 준비되면 쓰고, 아니면 평타.
 ##     방패병은 기사 HP가 절반 아래면 도발, 아군 HP가 30% 아래이고 노림받으면 방어.
+## --forge=heavy_strike: 벼린 스킬로 싸운다. 출정 흉내에서는 첫 모닥불에서 벼린 것으로 친다.
 ## 타이밍 판정은 perfect / miss 비율로 무작위(나머지 good). 매복도 실제 규칙대로 넣는다.
 
 const UnitFactory = preload("res://actors/unit_factory.gd")
@@ -14,9 +15,12 @@ const Combo = preload("res://battle/logic/combo.gd")
 const Ambush = preload("res://battle/logic/ambush.gd")
 const Rewards = preload("res://map/rewards.gd")
 const RelicEffects = preload("res://battle/logic/relic_effects.gd")
+const Forge = preload("res://battle/logic/forge.gd")
 const DataDBScript = preload("res://core/data_db.gd")
 
 var T := {}
+var forged: Array = []   # 벼린 스킬 id
+var skills := {}         # 지금 전투에 쓰는 스킬 표
 var rng := RandomNumberGenerator.new()
 var p_perfect := 0.3
 var p_miss := 0.25
@@ -38,6 +42,7 @@ func _init() -> void:
 			p_miss = float(a.trim_prefix("--miss="))
 	for f in DataDBScript.FILES:
 		T[f] = DataDBScript.load_json("res://data/%s.json" % f)
+	_read_forge()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--oaths="):
 			oath = RelicEffects.compute(Array(a.trim_prefix("--oaths=").split(",")), T["oaths"])
@@ -80,7 +85,7 @@ func battle(kind: String, depth: int, hp: Dictionary = {}, clears: int = 0) -> D
 	if kind in ["ambush", "mimic"]:
 		mods["enemy_first"] = 1.0
 	var allies := _party(hp)
-	var st = BattleState.new(allies, _enemies(kind, depth, mods, clears), T["skills"], T["config"], mods)
+	var st = BattleState.new(allies, _enemies(kind, depth, mods, clears), skills, T["config"], mods)
 	var ambush := Ambush.roll(kind, depth, T["config"], T["encounters"], rng)
 	var turns := 0
 	while st.outcome() == null and turns < 400:
@@ -176,6 +181,13 @@ func _report(kind: String, depth: int, clears: int = 0) -> void:
 	print("%-7s 깊이 %d: 승률 %3.0f%%  파티 HP 손실 평균 %3.0f%%  차례 %.0f" % [kind, depth, 100.0 * wins / n, 100.0 * loss / n, float(turns) / n])
 
 
+func _read_forge() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--forge="):
+			forged = Array(a.trim_prefix("--forge=").split(","))
+	skills = Forge.apply(T["skills"], T["forge"], forged)
+
+
 ## 최단 경로 출정 흉내: 전투 3 → 휴식 → 정예 → 전투 → 보스 앞 모닥불 → 보스. 전투 사이 회복 없음(휴식 30%만).
 func _run_report() -> void:
 	var clears := 0
@@ -184,8 +196,14 @@ func _run_report() -> void:
 	for i in n:
 		var hp := {}
 		var ok := true
+		skills = T["skills"]
 		var si := 0
 		for step in [["battle", 0], ["battle", 1], ["battle", 2], ["rest", 0], ["elite", 3], ["battle", 4], ["rest", 0], ["boss", 5]]:
+			if step[0] == "rest" and skills != Forge.apply(T["skills"], T["forge"], forged):
+				skills = Forge.apply(T["skills"], T["forge"], forged)
+				for u in _party():
+					hp[u.uid] = mini(u.max_hp, int(hp.get(u.uid, u.max_hp)) + roundi(u.max_hp * float(T["config"]["rest"]["forge_heal_pct"]) * (1.0 - float(oath.get("rest_heal_cut", 0)))))
+				continue
 			if step[0] == "rest":
 				for u in _party():
 					hp[u.uid] = mini(u.max_hp, int(hp.get(u.uid, u.max_hp)) + roundi(u.max_hp * float(T["config"]["rest"]["heal_pct"]) * (1.0 - float(oath.get("rest_heal_cut", 0))) * u.heal_mult))

@@ -1,0 +1,12 @@
+{
+  "heavy_strike": { "short": "쓰러뜨리면 바로 다시", "desc": "더 세게 내려친다. 적을 쓰러뜨리면 기다리지 않고 바로 다시 쓴다.", "mods": { "power": 2.8, "kill_reset": true } },
+  "whirlwind": { "short": "모두 비틀거림", "desc": "맞은 적이 모두 비틀거린다(받는 피해 +30%).", "mods": { "stagger": true } },
+  "dash": { "short": "베고 몸을 숨김", "desc": "꿰뚫은 뒤 몸을 숨겨, 자신을 노린 다음 공격 한 번을 피한다.", "mods": { "self_status": "evade" } },
+  "haste": { "short": "다음 공격이 치명타", "desc": "다음 공격이 반드시 치명타가 된다.", "mods": { "self_status": "blessed" } },
+  "taunt": { "short": "도발하며 방어", "desc": "도발하면서 방어 자세도 잡는다(받는 피해 절반).", "mods": { "self_status": "guard" } },
+  "barrier": { "short": "한 차례 더 감", "desc": "방벽이 각자의 차례를 한 번 더 버틴다.", "mods": { "status_turns": 2 } },
+  "charge": { "short": "차례를 늦춤", "desc": "들이받힌 적의 다음 차례가 절반만큼 늦어진다.", "mods": { "delay": 0.5 } },
+  "volley": { "short": "모두 표식", "desc": "맞은 적 모두에게 표식이 남는다(다른 아군의 다음 공격 +30%).", "mods": { "mark": true } },
+  "snipe": { "short": "두 명을 꿰뚫음", "desc": "화살이 다른 적 하나까지 꿰뚫는다.", "mods": { "pierce": 2 } },
+  "retreat": { "short": "숨으며 HP 12 회복", "desc": "숨는 동안 HP 12를 되찾는다.", "mods": { "self_heal": 12 } }
+}

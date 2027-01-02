@@ -10,6 +10,8 @@ const UnitFactory = preload("res://actors/unit_factory.gd")
 const Oaths = preload("res://hub/oaths.gd")
 const RelicEffects = preload("res://battle/logic/relic_effects.gd")
 const Ambush = preload("res://battle/logic/ambush.gd")
+const Campfire = preload("res://map/campfire.gd")
+const Forge = preload("res://battle/logic/forge.gd")
 
 var meta
 var run
@@ -131,17 +133,30 @@ func choose_node(id: String) -> void:
 			var ids: Array = DataDB.table("events").keys()
 			goto("event", {"event_id": ids[rng.randi() % ids.size()]})
 		"rest":
-			if rng.randf() < float(cfg("surprise").get("rest_ambush_chance", 0)):
-				goto("message", {"title": "습격", "body": "모닥불에 손을 뻗는 순간, 어둠이 먼저 움직였다.\n불은 짓밟혀 꺼졌다.", "next": "battle", "next_params": {"kind": "ambush"}})
-				return
-			var pct := float(cfg("rest").get("heal_pct", 0.3)) * (1.0 - float(oath_mods().get("rest_heal_cut", 0)))
-			run.heal_pct(pct)
-			goto("message", {"title": "휴식", "body": "꺼져 가는 모닥불 곁에서 숨을 고른다.\n벽 너머에서 무언가 긁는 소리가 멎지 않는다.\n파티 HP %d%% 회복." % roundi(pct * 100), "next": "map"})
+			goto("rest")
 		"treasure":
 			if rng.randf() < float(cfg("surprise").get("mimic_chance", 0)):
 				goto("message", {"title": "상자가 입을 벌렸다", "body": "자물쇠에 손이 닿자 뚜껑 안쪽에서 이빨이 드러났다.", "next": "battle", "next_params": {"kind": "mimic"}})
 				return
 			_offer_reward("treasure", "보물 상자", "녹슨 상자 안에서 무언가 빛난다. 손에 묻은 것은 녹이 아니었다.")
+
+
+func rest_ambush_chance() -> float:
+	return float(cfg("surprise").get("rest_ambush_chance", 0))
+
+
+## 모닥불에서 고른 일(T-04). 고른 일은 언제나 이루어지고 습격은 그 뒤에 온다. 불침번에는 습격이 없다.
+func camp(action: String, pick: Dictionary = {}) -> void:
+	var r: Dictionary = Campfire.settle(run, meta.members, DataDB.table("skills"), DataDB.table("forge"), cfg("rest"), oath_mods(), action, pick)
+	if action != "watch" and rng.randf() < rest_ambush_chance():
+		goto("message", {"title": "습격", "body": r["body"] + "\n\n그때 어둠이 먼저 움직였다. 불은 짓밟혀 꺼졌다.", "next": "battle", "next_params": {"kind": "ambush"}})
+	else:
+		goto("message", {"title": r["title"], "body": r["body"], "next": "map"})
+
+
+## 이번 전투에서 쓸 스킬 표(벼린 스킬 반영).
+func battle_skills() -> Dictionary:
+	return Forge.apply(DataDB.table("skills"), DataDB.table("forge"), Campfire.active(run))
 
 
 ## 전투 씬이 호출: 현재 노드에 맞는 아군/적 Unit 생성.

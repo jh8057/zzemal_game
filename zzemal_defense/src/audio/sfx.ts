@@ -3,10 +3,13 @@
 
 export type SfxName = 'build' | 'upgrade' | 'sell' | 'kill' | 'leak' | 'round' | 'boss' | 'win' | 'lose' | 'warn' | 'rain' | 'breath' | 'drum' | 'aid';
 
+/** 맵에서 나는 소리 */
+type MapSound = 'lanternWake' | 'lanternLit';
+
 type Note = { freq: number; to?: number; at: number; dur: number; wave?: OscillatorType; vol?: number };
 
 // 소리마다 음 몇 개(시작 시각·길이·주파수, to가 있으면 그 주파수로 미끄러짐)
-export const SOUNDS: Record<SfxName, Note[]> = {
+export const SOUNDS: Record<SfxName | MapSound, Note[]> = {
   build: [
     { freq: 330, at: 0, dur: 0.07, wave: 'square', vol: 0.12 },
     { freq: 494, at: 0.06, dur: 0.1, wave: 'square', vol: 0.12 },
@@ -37,6 +40,17 @@ export const SOUNDS: Record<SfxName, Note[]> = {
     { freq: 1500, to: 520, at: 0.12, dur: 0.12, wave: 'triangle', vol: 0.08 },
     { freq: 140, to: 70, at: 0.2, dur: 0.14, wave: 'square', vol: 0.08 },
   ],
+  // 등불이 깨어남: 낮게 두 번 울린다 / 켜짐: 불이 확 붙고 맑은 종소리가 이어진다
+  lanternWake: [
+    { freq: 294, at: 0, dur: 0.3, wave: 'sine', vol: 0.12 },
+    { freq: 440, at: 0.18, dur: 0.45, wave: 'sine', vol: 0.1 },
+  ],
+  lanternLit: [
+    { freq: 180, to: 520, at: 0, dur: 0.18, wave: 'sawtooth', vol: 0.06 },
+    { freq: 659, at: 0.12, dur: 0.5, wave: 'triangle', vol: 0.12 },
+    { freq: 988, at: 0.2, dur: 0.6, wave: 'sine', vol: 0.11 },
+    { freq: 1319, at: 0.3, dur: 0.9, wave: 'sine', vol: 0.09 },
+  ],
   sell: [{ freq: 880, to: 660, at: 0, dur: 0.12, wave: 'triangle' }],
   kill: [{ freq: 520, to: 180, at: 0, dur: 0.08, wave: 'square', vol: 0.06 }],
   leak: [{ freq: 160, to: 70, at: 0, dur: 0.25, wave: 'sawtooth', vol: 0.14 }],
@@ -63,7 +77,7 @@ export const SOUNDS: Record<SfxName, Note[]> = {
 };
 
 // 같은 소리를 다시 낼 수 있는 최소 간격(초). 없으면 매번 낸다.
-const MIN_GAP: Partial<Record<SfxName, number>> = { kill: 0.06, leak: 0.15, warn: 0.15 };
+const MIN_GAP: Partial<Record<SfxName | MapSound, number>> = { kill: 0.06, leak: 0.15, warn: 0.15 };
 
 const KEY = 'zzemal-defense:muted:v1';
 const MASTER = 0.5;
@@ -73,7 +87,7 @@ type Storage2 = Pick<Storage, 'getItem' | 'setItem'>;
 export class Sfx {
   muted: boolean;
   private ctx: AudioContext | null = null;
-  private last = new Map<SfxName, number>();
+  private last = new Map<SfxName | MapSound, number>();
 
   constructor(
     private storage: Storage2 | undefined = globalThis.localStorage,
@@ -100,7 +114,7 @@ export class Sfx {
   }
 
   /** 소리를 낸다. 실제로 냈으면 true(꺼져 있거나 간격이 짧아 건너뛰면 false). now는 테스트용. */
-  play(name: SfxName, now?: number): boolean {
+  play(name: SfxName | MapSound, now?: number): boolean {
     if (this.muted) return false;
     if (!this.ctx) this.ctx = this.makeContext();
     const ctx = this.ctx;

@@ -8,6 +8,7 @@ const Timeline = preload("res://battle/logic/timeline.gd")
 const FX = preload("res://battle/logic/skill_effects.gd")
 const Combo = preload("res://battle/logic/combo.gd")
 const TimingRing = preload("res://battle/logic/timing_ring.gd")
+const Forge = preload("res://battle/logic/forge.gd")
 
 const CLEAR_ON_TURN := ["taunt", "staggered", "barrier", "guard", "last_stand"]
 
@@ -102,7 +103,7 @@ func alive(units: Array) -> Array:
 ## 자기 차례 시작: 상태 해제, 쿨다운 1 감소, 연타·간격 초기화.
 func begin_turn(actor) -> void:
 	for st in CLEAR_ON_TURN:
-		if actor.statuses.erase(st):
+		if not Forge.keep_status(actor, st) and actor.statuses.erase(st):
 			status_changed.emit(actor)
 	for id in actor.cooldowns.keys():
 		actor.cooldowns[id] = int(actor.cooldowns[id]) - 1
@@ -217,16 +218,20 @@ func resolve(actor, skill_id: String, targets: Array, crits: Dictionary = {}, ti
 				_perfect_bonus(actor, s, results)
 			if actor.is_ally and float(mods.get("kill_again", 0)) > 0 and _killed_enemy(results):
 				cost_mult = 0.0
+			Forge.after(self, actor, skill_id, s, targets, results)
 		"status":
-			results = FX.add_status_all(self, targets, String(s.get("status", "")), true)
+			results = FX.add_status_all(self, targets, String(s.get("status", "")), Forge.status_value(s))
+			Forge.after(self, actor, skill_id, s, targets, results)
 			# 망자의 기도문(guard_heal): 방어를 고른 아군이 HP를 회복한다
 			if s.get("status", "") == "guard" and actor.is_ally and float(mods.get("guard_heal", 0)) > 0:
 				results.append_array(FX.heal(self, actor, int(mods["guard_heal"])))
 		"taunt":
 			results = FX.add_status_all(self, [actor], "taunt", true)
+			Forge.after(self, actor, skill_id, s, targets, results)
 		"haste":
 			cost_mult = float(s.get("cost_mult", 0.4))
 			results.append({"unit": actor, "amount": 0, "kind": "haste", "crit": false})
+			Forge.after(self, actor, skill_id, s, targets, results)
 		"summon":
 			results.append({"unit": actor, "amount": 0, "kind": "summon", "id": s.get("summon", "ghoul"), "crit": false})
 	if crowned:

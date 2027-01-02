@@ -19,6 +19,8 @@ func set_items(items: Array) -> void:
 		var card := PanelContainer.new()
 		card.custom_minimum_size = Vector2(120 if it.get("small", false) else (250 if it.get("rare", false) else 220), 150)
 		card.mouse_filter = Control.MOUSE_FILTER_STOP
+		if it.has("width"):
+			card.custom_minimum_size.x = it["width"]
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 10)
 		card.add_child(box)
@@ -77,6 +79,7 @@ func _on_card_input(event: InputEvent, i: int) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or event.is_echo() or _items.is_empty():
 		return
+	var view := get_viewport()   # 고르는 순간 카드가 화면에서 빠질 수 있어 먼저 잡아 둔다
 	if event.is_action_pressed("ui_right") or event.is_action_pressed("ui_down"):
 		_select((_index + 1) % _items.size())
 	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_up"):
@@ -85,4 +88,4 @@ func _unhandled_input(event: InputEvent) -> void:
 		_choose()
 	else:
 		return
-	get_viewport().set_input_as_handled()
+	view.set_input_as_handled()

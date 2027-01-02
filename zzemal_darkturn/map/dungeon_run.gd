@@ -22,6 +22,7 @@ var conquest := ""           # 보스를 이긴 뒤 보상 화면 다음에 띄�
 var revealed := {}           # 방 종류가 보이는 방 id
 var note := ""               # 맵 화면에 한 번 띄울 알림
 var sight := 1
+var forged: Array = []       # 모닥불에서 벼린 스킬 [{uid, skill}]. 출정이 끝나면 사라진다
 
 
 func _init(dungeon_map: Dictionary, party_uids: Array, max_hps: Dictionary, map_sight: int = 1) -> void:
@@ -63,6 +64,14 @@ func move_to(id: String) -> Dictionary:
 	for r in MapGen.within(map["nodes"], current, sight):
 		revealed[r] = true
 	return {"node": node(id), "fresh": fresh}
+
+
+## 지금 방에서 steps칸 안의 방을 모두 보이게 한다(불침번). 새로 보인 방 수를 돌려준다.
+func scout(steps: int) -> int:
+	var before := revealed.size()
+	for r in MapGen.within(map["nodes"], current, steps):
+		revealed[r] = true
+	return revealed.size() - before
 
 
 func living() -> Array:

@@ -7,13 +7,14 @@ const Vignette = preload("res://ui/vignette.gd")
 const Icons = preload("res://map/map_icons.gd")
 const Oaths = preload("res://hub/oaths.gd")
 const Rewards = preload("res://map/rewards.gd")
+const Campfire = preload("res://map/campfire.gd")
 
 const ROOM := 26.0           # 방 반 크기(px)
 const HUD_H := 130.0
 const GLOW := 190.0
 const INFO := {
 	"battle": "전투", "elite": "정예 전투 · 유물 확정", "event": "무언가의 기척 · 사건",
-	"rest": "모닥불 · 파티 HP 회복", "treasure": "보물 상자 · 유물 선택",
+	"rest": "모닥불 · 쉬기, 벼리기, 불침번 중 하나", "treasure": "보물 상자 · 유물 선택",
 	"boss": "보스 · 이 방을 이기면 정복",
 }
 
@@ -223,6 +224,11 @@ func _draw_status(o: Vector2) -> void:
 	if not _run.oaths.is_empty():
 		draw_string(_font, o + Vector2(0, y), "맹세  " + Oaths.names(_run.oaths, DataDB.table("oaths")),
 			HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.62 - o.x - 20, 14, Color(1, 0.62, 0.35))
+		y += 28.0
+	var forged := Campfire.active(_run)
+	if not forged.is_empty():
+		draw_string(_font, o + Vector2(0, y), "벼림  " + ", ".join(forged.map(func(id): return DataDB.skill(id)["name"])),
+			HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.62 - o.x - 20, 14, Color(1, 0.72, 0.3))
 		y += 28.0
 	if _run.curse > 0:
 		draw_string(_font, o + Vector2(0, y), "저주 %d · 적 공격력 증가" % _run.curse, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.4, 0.3))

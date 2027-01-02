@@ -89,7 +89,9 @@
     "relic_pity": 2
   },
   "rest": {
-    "heal_pct": 0.35
+    "heal_pct": 0.35,
+    "forge_heal_pct": 0.15,
+    "watch_sight": 2
   },
   "hub": {
     "start_gold": 120,

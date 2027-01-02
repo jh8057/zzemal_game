@@ -19,6 +19,35 @@ func check(cond: bool, msg: String) -> void:
 		print("FAIL: ", msg)
 
 
+## 모닥불에서 고르는 세 가지(T-04)
+func _test_campfire(gs, meta, surprise: Dictionary) -> void:
+	var run = gs.run
+	# 벼리기: 편성한 Q·E만 나오고, 벼리면 전투 스킬 표에만 반영된다
+	var table: Dictionary = root.get_node("/root/DataDB").table("forge")
+	var units: Dictionary = root.get_node("/root/DataDB").table("units")
+	var options: Array = gs.Campfire.options(run, meta.members, units, table)
+	check(options.size() == 4, "벼릴 스킬 = 두 명의 Q·E 4개 (실제 %d)" % options.size())
+	var plain: Dictionary = gs.battle_skills()
+	check(not plain["heavy_strike"].has("forged"), "벼리기 전에는 그대로")
+	var hp_before: int = run.hp["hero"]
+	gs.camp("forge", {"uid": "hero", "skill": "heavy_strike"})
+	check(gs.battle_skills()["heavy_strike"].get("kill_reset", false) and not plain["heavy_strike"].has("forged"), "벼린 처형이 전투에 반영되고 원본은 그대로")
+	check(int(run.hp["hero"]) == hp_before + roundi(run.max_hp["hero"] * 0.075) and _params["next"] == "map", "벼리면 조금만 회복(맹세로 절반), 습격이 없으면 맵으로")
+	check(gs.Campfire.options(run, meta.members, units, table).size() == 3, "이미 벼린 스킬은 빠진다")
+	# 습격: 고른 일은 이루어진 뒤에 온다
+	surprise["rest_ambush_chance"] = 1.0
+	run.hp["hero"] = 1
+	gs.camp("rest")
+	check(int(run.hp["hero"]) > 1 and _params["next"] == "battle" and _params["next_params"]["kind"] == "ambush", "습격을 받아도 회복은 남는다")
+	# 불침번: 습격이 없고 두 칸 안이 보인다
+	gs.camp("watch")
+	check(_params["next"] == "map", "불침번에는 습격이 없다")
+	var near: Array = load("res://map/map_generator.gd").within(run.map["nodes"], run.current, 2)
+	check(near.all(func(id): return run.revealed.has(id)), "두 칸 안의 방이 모두 보인다")
+	gs.depart()
+	check(gs.run.forged.is_empty(), "새 출정에는 벼림이 없다")
+
+
 func _run() -> void:
 	var gs = root.get_node("/root/GameState")
 	var bus = root.get_node("/root/EventBus")
@@ -119,8 +148,11 @@ func _run() -> void:
 	var rest_risk = surprise["rest_ambush_chance"]
 	surprise["rest_ambush_chance"] = 0.0
 	gs.choose_node(rest_id)
-	surprise["rest_ambush_chance"] = rest_risk
+	check(_screens.back() == "rest" and int(gs.run.hp["hero"]) == 1, "모닥불 방 → 고르는 화면, 고르기 전에는 회복 없음")
+	gs.camp("rest")
 	check(int(gs.run.hp["hero"]) == 1 + roundi(gs.run.max_hp["hero"] * 0.175), "식은 재의 맹세: 모닥불 회복 절반")
+	_test_campfire(gs, meta, surprise)
+	surprise["rest_ambush_chance"] = rest_risk
 	# 뒤 검사는 정복 1번을 기준으로 한다
 	meta.oaths = []
 	meta.clears = 1
