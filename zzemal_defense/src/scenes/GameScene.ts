@@ -34,6 +34,7 @@ import { drawEffects, type Effect } from '../ui/effects';
 import { drawTerrainFx } from '../ui/terrainFx';
 import { LanternView } from '../ui/lanternView';
 import { drawRouteDots } from '../ui/routeDots';
+import { drawChokeLabels, drawChokes } from '../ui/chokeView';
 import { drawHerald, type HeraldIntro } from '../ui/herald';
 import { drawEnemyPanel } from '../ui/enemyPanel';
 import { MAP_BOTTOM, MAP_H, MAP_W, PLACE, RIGHT_X, UI, pf } from '../ui/theme';
@@ -876,6 +877,7 @@ export class GameScene extends Phaser.Scene {
     // 적이 올 길. 병사를 세울 칸 위에 마우스를 두면 세운 뒤의 길을 미리 보여 준다
     const spot = this.mode.kind === 'soldier' && this.hover && w.checkSoldier(this.mode.id, this.hover).ok ? this.hover : null;
     drawRouteDots(g, w.allLanes(), spot ? w.previewBlock(spot).lanes : null, w.phase === 'build', this.time.now);
+    drawChokes(g, w, this.time.now);
 
     // 타워 모드: 지을 수 있는 칸을 옅게 표시
     if (this.mode.kind === 'soldier') {
@@ -975,6 +977,7 @@ export class GameScene extends Phaser.Scene {
       fitScale: (key, box, max) => this.fitScale(key, box, max),
     });
     this.lanterns.drawLabels(this.ui, g, this.world);
+    drawChokeLabels(this.ui, g, this.world);
     drawBossBars(this.ui, g, this.world);
     this.drawBottomBar(g);
     drawTowerPopup(this.ui, g, {

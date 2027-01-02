@@ -329,14 +329,14 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   mushroom: { name: '그림자 졸병', hp: 60, speed: 1.0, gold: 7, leak: 1, radius: 0.28, boss: false },
   squirrel: { name: '그림자 척후병', hp: 36, speed: 1.75, gold: 6, leak: 1, radius: 0.22, boss: false },
   turtle: { name: '그림자 방패병', hp: 200, speed: 0.6, gold: 13, leak: 2, radius: 0.36, boss: false },
-  giant: { name: '그림자 거인', hp: 2340, speed: 0.45, gold: 60, leak: 5, radius: 0.46, boss: true, lore: '고요에 삼켜진 숲의 문지기. 이제는 길을 막는 그림자일 뿐이다.' },
-  shadow: { name: '숲을 삼킨 그림자', hp: 10000, speed: 0.4, gold: 0, leak: 10, radius: 0.5, boss: true, lore: '잿빛 고요가 숲을 뒤집어쓰고 처음 모습을 드러냈다.' },
+  giant: { name: '그림자 거인', hp: 1650, speed: 0.45, gold: 60, leak: 5, radius: 0.46, boss: true, lore: '고요에 삼켜진 숲의 문지기. 이제는 길을 막는 그림자일 뿐이다.' },
+  shadow: { name: '숲을 삼킨 그림자', hp: 7000, speed: 0.4, gold: 0, leak: 10, radius: 0.5, boss: true, lore: '잿빛 고요가 숲을 뒤집어쓰고 처음 모습을 드러냈다.' },
   toad: { name: '늪을 삼킨 두꺼비', hp: 2700, speed: 0.5, gold: 80, leak: 5, radius: 0.48, boss: true, armor: 6, lore: '수도원 성가대의 노래를 삼키고 부풀어 오른 늪의 그림자.' },
   queen: { name: '가시덤불 마녀', hp: 7000, speed: 0.42, gold: 0, leak: 10, radius: 0.52, boss: true, armor: 8, lore: '멈춘 종탑을 덩굴로 휘감은 마녀의 그림자.' },
   wolf: { name: '서리 그림자 늑대', hp: 2160, speed: 0.75, gold: 80, leak: 5, radius: 0.44, boss: true, lore: '고개를 지키던 늑대 무리의 우두머리. 울음소리를 잃었다.' },
   snowking: { name: '얼음 왕관의 망령', hp: 12000, speed: 0.4, gold: 0, leak: 10, radius: 0.54, boss: true, armor: 10, lore: '얼어붙은 종을 품고 잠든 왕의 망령.' },
-  mole: { name: '땅굴 군주', hp: 1800, speed: 0.55, gold: 90, leak: 5, radius: 0.46, boss: true, burrow: { cycle: 4, hidden: 2 }, lore: '갱도 종을 땅속으로 끌고 들어간 그림자들의 우두머리.' },
-  bear: { name: '잿빛 큰곰', hp: 6500, speed: 0.38, gold: 0, leak: 10, radius: 0.54, boss: true, armor: 10, lore: '협곡 단풍나무를 지키던 늙은 곰. 고요에 잠을 빼앗겼다.' },
+  mole: { name: '땅굴 군주', hp: 1200, speed: 0.55, gold: 90, leak: 5, radius: 0.46, boss: true, burrow: { cycle: 4, hidden: 2 }, lore: '갱도 종을 땅속으로 끌고 들어간 그림자들의 우두머리.' },
+  bear: { name: '잿빛 큰곰', hp: 4500, speed: 0.38, gold: 0, leak: 10, radius: 0.54, boss: true, armor: 10, lore: '협곡 단풍나무를 지키던 늙은 곰. 고요에 잠을 빼앗겼다.' },
   golem: { name: '수정 거인', hp: 2600, speed: 0.45, gold: 100, leak: 5, radius: 0.5, boss: true, armor: 8, lore: '고요를 머금은 수정이 뭉쳐 깨어난 거인.' },
   gatekeeper: { name: '별을 가린 문지기', hp: 3300, speed: 0.35, gold: 0, leak: 10, radius: 0.56, boss: true, flying: true, lore: '관측소 문을 지키던 문지기. 날개로 별빛을 가린다.' },
   // 6~10챕터 일반 적
@@ -492,6 +492,11 @@ export interface BossSpawn {
   lane: number; // 몇 번째 둥지에서 나오는지
 }
 export type Theme = 'forest' | 'snow' | 'autumn' | 'twilight' | 'meadow' | 'sea' | 'ruins' | 'volcano' | 'sky';
+/** 좁은 길목 하나. tiles에 모두 병사가 서면 닫힌다 */
+export interface Choke {
+  name: string;
+  tiles: { x: number; y: number }[];
+}
 export interface Chapter {
   id: number;
   theme: Theme;
@@ -507,6 +512,8 @@ export interface Chapter {
   /** 이긴 뒤 이야기와 다음 길로 이어지는 한 줄 */
   outro: string;
   map: string[];
+  /** 길목: 모두 막으면 적이 다른 길로 도는 좁은 칸. 맵에 표시하고 봇이 막아 본다(2027-01-02 맵 개편, AI 가안) */
+  chokes?: Choke[];
   startGold: number;
   finalRound: number;
   wave: WaveRule;
@@ -534,23 +541,24 @@ export const CHAPTERS: Chapter[] = [
     theme: 'forest',
     art: 'toon',
     title: '1챕터 · 굽이 강 숲길',
-    intro: '숲 마을이 사흘째 불타고 있다. 숲 예배당의 종이 멈추자 고요에 홀린 숲의 무리가 동쪽 둥지에서 쏟아졌고, 마을 사람들이 강가 목책에서 버틴다. 다리를 건넌 적은 젖어서 서리에 약하다.',
+    intro: '숲 마을이 사흘째 불타고 있다. 숲 예배당의 종이 멈추자 고요에 홀린 숲의 무리가 동쪽 둥지에서 쏟아졌고, 마을 사람들이 강가 목책에서 버틴다. 다리를 건넌 적은 젖어서 서리에 약하다. 다리 하나를 막으면 적은 다른 다리로 돌아간다.',
     goal: '새벽까지 버텨 숲 예배당의 종을 다시 울린다.',
     outro: '숲 예배당의 종이 울렸다. 홀렸던 숲의 무리가 잠에서 깬 듯 흩어지고, 종소리가 늪지 쪽 길을 가리킨다.',
     map: [
-      '___.T..*..~~..T..___',
-      '.=========HH=======S',
-      '.=========HH=======S',
-      '.=========HH=======S',
-      '.=========HH=======S',
-      '_====^^^..~~.^^^..T.',
-      '_====~~~~~~~~~~~~~~~',
-      '.=========HH=======C',
-      '.=========HH=======C',
-      '.=========HH=======C',
-      '.=========HH=======C',
-      '____..T..*~~...T.___',
+      'TTTT...TT~~TTTTTTTTT',
+      'T========~~========S',
+      'T========~~========S',
+      'T========HH========S',
+      'T========HH========S',
+      'T======^^~~^^======T',
+      'T======^^~~^^======T',
+      'C========HH========T',
+      'C========HH========T',
+      'C========~~========T',
+      'C========~~========T',
+      'TTTTTTTTT~~TT....TTT',
     ],
+    chokes: [{ name: '북쪽 다리', tiles: [{ x: 11, y: 3 }, { x: 11, y: 4 }] }, { name: '남쪽 다리', tiles: [{ x: 11, y: 7 }, { x: 11, y: 8 }] }],
     startGold: 180,
     finalRound: 7,
     heroLimit: 1,
@@ -563,7 +571,7 @@ export const CHAPTERS: Chapter[] = [
       firstInterval: 1.2,
       intervalStep: 0.07,
       minInterval: 0.45,
-      hpScale: 0.85, // 2026-12-21 넓은 길 맵에 맞춰 다시 맞춤(tune.ts)
+      hpScale: 0.6, // 2027-01-02 갈림길 맵에 맞춰 다시 맞춤(D-08)
       hpGrowth: 0.6,
     },
     bosses: [
@@ -664,23 +672,24 @@ export const CHAPTERS: Chapter[] = [
     art: 'toon',
     artTheme: 'autumn',
     title: '4챕터 · 단풍 협곡',
-    intro: '광부 마을 사람들이 갱도 안으로 몰렸다. 갱도 종이 멈추자 땅속 짐승들이 동굴을 타고 쏟아진다. 동굴 안의 적은 공격할 수 없다.',
+    intro: '광부 마을 사람들이 갱도 안으로 몰렸다. 갱도 종이 멈추자 땅속 짐승들이 동굴을 타고 쏟아진다. 동굴 안의 적은 공격할 수 없다. 동굴 입구를 막으면 적이 바깥 길로 돌아온다.',
     goal: '갱도 입구의 광부 종을 울려 동굴을 잠재운다.',
     outro: '광부 종이 협곡에 메아리쳤다. 동굴이 조용해지고, 별빛 들판으로 가는 고갯길이 열린다.',
     map: [
-      '__TT....^^...SSSS___',
-      '.========OO========S',
-      '.========OO========S',
-      '.========OO========S',
-      '.========OO========S',
-      '_====####^^..###..T.',
-      '_====###############',
-      '.==================C',
-      '.==================C',
-      '.==================C',
-      '.==================C',
-      '_........T.....T.___',
+      'TTTTTTTTTTTTTTTTTTTT',
+      '#==OOOOOOOOOOOO====S',
+      '#==OOOOOOOOOOOO====S',
+      'C==############====S',
+      'C==############====S',
+      'C==############====#',
+      'C==##^^##^^##^#====#',
+      '#==================#',
+      '#==================#',
+      '#==================#',
+      '#==================#',
+      'TTTTTTTTTTTTTTTTTTTT',
     ],
+    chokes: [{ name: '동굴 입구', tiles: [{ x: 15, y: 1 }, { x: 15, y: 2 }] }],
     startGold: 320,
     finalRound: 7,
     wave: {
@@ -691,11 +700,11 @@ export const CHAPTERS: Chapter[] = [
       firstInterval: 0.85,
       intervalStep: 0.05,
       minInterval: 0.36,
-      hpScale: 1.2, // 2026-12-21 넓은 길 맵에 맞춰 다시 맞춤(tune.ts)
+      hpScale: 1.0, // 2027-01-02 갈림길 맵에 맞춰 다시 맞춤(D-08)
       hpGrowth: 0.5,
     },
     bosses: [
-      { kind: 'mole', round: 4, delay: 4, lane: 1 },
+      { kind: 'mole', round: 4, delay: 4, lane: 0 },
       { kind: 'bear', round: 7, delay: 6, lane: 0 },
     ],
   },
@@ -835,23 +844,24 @@ export const CHAPTERS: Chapter[] = [
     art: 'toon',
     artTheme: 'ruins',
     title: '8챕터 · 옛 성터',
-    intro: '옛 기사단의 성이 다시 무너지기 직전이다. 성 예배당 종이 멈추자 쓰러진 갑옷과 돌이 일어나 적이 되었다. 받침돌 위 타워는 더 멀리, 더 세게 친다.',
+    intro: '옛 기사단의 성이 다시 무너지기 직전이다. 성 예배당 종이 멈추자 쓰러진 갑옷과 돌이 일어나 적이 되었다. 받침돌 위 타워는 더 멀리, 더 세게 친다. 성문 하나를 막으면 적은 다른 성문으로 몰린다.',
     goal: '성 예배당의 종을 울려 옛 기사단의 맹세를 깨운다.',
     outro: '예배당 종이 울리자 갑옷 유령이 무릎을 꿇었다. 기사단의 기록에, 대종의 종추를 벼린 화산 대장간이 적혀 있다.',
     map: [
-      '_......T...^^SSSS.__',
-      '.==================S',
-      '.==================S',
-      '.==================S',
-      '.==================S',
-      '_====P..#..P..#..P..',
-      '_====###############',
-      '.==================C',
-      '.==================C',
-      '.==================C',
-      '.==================C',
-      '__.T..#....P..#..___',
+      '####################',
+      'T======##=====#====#',
+      'T==========P==#====#',
+      'T==#===============#',
+      'S==#===##=P========C',
+      'S=============#====C',
+      'S=============#====C',
+      'S==#===##===P======C',
+      'T==#===============#',
+      'T==========P==#====#',
+      'T======##=====#====#',
+      '####################',
     ],
+    chokes: [{ name: '안쪽 북문', tiles: [{ x: 14, y: 3 }, { x: 14, y: 4 }] }, { name: '안쪽 남문', tiles: [{ x: 14, y: 7 }, { x: 14, y: 8 }] }],
     startGold: 460,
     finalRound: 7,
     wave: {
@@ -868,7 +878,7 @@ export const CHAPTERS: Chapter[] = [
     },
     bosses: [
       { kind: 'ghostknight', round: 4, delay: 4, lane: 0 },
-      { kind: 'stoneking', round: 7, delay: 6, lane: 1 },
+      { kind: 'stoneking', round: 7, delay: 6, lane: 0 },
     ],
   },
   {
