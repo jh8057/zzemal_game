@@ -6,6 +6,7 @@ extends SceneTree
 ## 봇: 고른 대상 = HP가 가장 낮은 적. Q 스킬이 준비되면 쓰고, 아니면 평타.
 ##     방패병은 기사 HP가 절반 아래면 도발, 아군 HP가 30% 아래이고 노림받으면 방어.
 ## --forge=heavy_strike: 벼린 스킬로 싸운다. 출정 흉내에서는 첫 모닥불에서 벼린 것으로 친다.
+## --dungeon=chapel: 그 출정지의 적 묶음과 고유 규칙(차오르는 물)으로 싸운다.
 ## 타이밍 판정은 perfect / miss 비율로 무작위(나머지 good). 매복도 실제 규칙대로 넣는다.
 
 const UnitFactory = preload("res://actors/unit_factory.gd")
@@ -15,6 +16,7 @@ const Combo = preload("res://battle/logic/combo.gd")
 const Ambush = preload("res://battle/logic/ambush.gd")
 const Rewards = preload("res://map/rewards.gd")
 const RelicEffects = preload("res://battle/logic/relic_effects.gd")
+const Dungeons = preload("res://map/dungeons.gd")
 const Forge = preload("res://battle/logic/forge.gd")
 const DataDBScript = preload("res://core/data_db.gd")
 
@@ -26,6 +28,7 @@ var p_perfect := 0.3
 var p_miss := 0.25
 var n := 300
 var weapon := "rusty_blade"
+var dungeon := {}  # 출정지 데이터
 var oath := {}   # 걸어 둔 맹세의 효과 합계
 var relic := {}  # 가진 유물의 효과 합계
 
@@ -42,6 +45,11 @@ func _init() -> void:
 			p_miss = float(a.trim_prefix("--miss="))
 	for f in DataDBScript.FILES:
 		T[f] = DataDBScript.load_json("res://data/%s.json" % f)
+	dungeon = T["dungeons"][Dungeons.FIRST]
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--dungeon="):
+			dungeon = T["dungeons"][a.trim_prefix("--dungeon=")]
+	T["encounters"] = Dungeons.encounters(T["encounters"], dungeon)
 	_read_forge()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--oaths="):
@@ -82,6 +90,8 @@ func _enemies(kind: String, depth: int, mods: Dictionary, clears: int = 0) -> Ar
 ## 한 전투. 반환: {win, hp: {uid: hp}, turns}
 func battle(kind: String, depth: int, hp: Dictionary = {}, clears: int = 0) -> Dictionary:
 	var mods := relic.duplicate()
+	if dungeon.has("tide"):
+		mods["tide"] = dungeon["tide"]
 	if kind in ["ambush", "mimic"]:
 		mods["enemy_first"] = 1.0
 	var allies := _party(hp)

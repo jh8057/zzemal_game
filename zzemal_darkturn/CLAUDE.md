@@ -79,6 +79,7 @@
 - 적: 이동 없음. 의도(다음 스킬·대상)는 머리 위 글자로만 보여 줌(붉은 선은 사용자 지시로 삭제). 글자 끝 숫자는 지금 상태 기준 예상 피해(`skill_effects.preview_hits`, 2026-12-23 AI 제안·임시). 60% 확률로 HP 비율이 가장 낮은 아군을 노림. enrage 적(해골 기사·텅 빈 왕·미믹)은 HP 40% 아래에서 공격 1.3배 한 번.
 - 매복(`battle/logic/ambush.gd`, `config.ambush`): 일반 30%·정예 45%·보스 100%·습격전 50%. 정해진 차례 수(3~6) 또는 적이 하나 남았을 때(2차례 이후). 연출 `battle/view/ambush_fx.gd`: 불 꺼짐·배경음 끊김·땅울림·심장 소리·붉은 맥동·땅 갈라짐·아군 움찔 → 느리게 기어 나와 포효(모델 1.15배) → 전장이 원래보다 어둡게 남음.
 - 맵 의외성(`config.surprise`): 보물 상자 30% 미믹, 모닥불 25% 습격(둘 다 적이 먼저 움직임). 모닥불은 쉰다(35% 회복)·벼린다(스킬 하나를 이번 출정 동안 강화, 15% 회복)·불침번(습격 없음, 두 칸 안의 방 보임) 중 하나를 고르고, 습격은 고른 일이 이루어진 뒤에 온다(2027-01-02, AI 제안·임시, `data/forge.json`, `docs/결정 기록/2027-01-02 모닥불에서 할 일 고르기.md`). 이벤트 risk 효과(확률·결과를 선택지에 표시).
+- 출정지 두 곳(2027-01-03, AI 제안·임시): 지하묘지를 한 번 정복하면 거점에서 '가라앉은 예배당'을 고를 수 있다. 던전마다 모습·적 묶음·골드 배율·고유 규칙이 `data/dungeons.json`에 있다. 예배당의 `차오르는 물`: 차례 여섯 번마다 한 단계(최대 3), 단계마다 아군·적이 주는 피해 +10%, 3단계에는 차례마다 HP −4(1 아래로는 안 내려감). 확률 없음. `docs/결정 기록/2027-01-03 가라앉은 예배당.md`
 - 적 미리 보기(2026-12-24, AI 제안·임시): 전투·정예 방의 적 묶음은 출정할 때 봉지 방식으로 정해 두고(`rewards.assign_encounters`), 맵에서 옆 방을 고르면 적 이름을 보여 준다. 미믹·습격·이벤트 전투·매복은 미리 알리지 않는다.
 - 행동 예상 피해(2026-12-25, AI 제안·임시): 아군 차례에 피해 스킬 칸마다 고른 적이 입을 피해를 `좋음 36 · 완벽 54`로, 쓰러뜨릴 수 있으면 `처치`로 적는다. 복사한 전투에서 실제 규칙을 돌려 구한다(`battle/logic/attack_preview.gd`).
 - 동료와 함께한 기록(2026-12-27, AI 제안·임시): 동료마다 함께 싸운 전투·함께한 정복 수를 저장하고, 편성 설명과 묘비에 보여 준다. 동료가 쓰러지면 보상·정복·전멸 화면에 작별 글이 나온다(`meta_state.add_service`·`service_text`). 능력치 효과는 없다.
@@ -159,16 +160,16 @@ res://
                  input_setup.gd(InputMap 액션 등록) — 모두 autoload
   battle/
     battle_flow.gd  턴 진행 제어(대상 고르기·행동·타이밍 고리·매복 → logic 호출 → EventBus 알림). 화면 노드 참조 금지
-    logic/       timeline, battle_state(고정 자리·대상·상태), skill_effects(피해 배율·상태), combo, timing_ring, attack_preview(행동 예상 피해), ambush, damage, enemy_ai, relic_effects
+    logic/       timeline, battle_state(고정 자리·대상·상태), skill_effects(피해 배율·상태), combo, timing_ring, attack_preview(행동 예상 피해), ambush, damage, enemy_ai, relic_effects, forge, tide(차오르는 물)
     view/        battle_scene, unit_view, target_view(대상 고리·예고 원판), ambush_fx(매복 연출), attack_fx(투사체·궤적), battle_text(글자 연출), models
-  map/           map_generator·dungeon_run·rewards(로직), map_screen·reward_screen·event_screen·rest_screen(화면), campfire(모닥불 규칙)
+  map/           map_generator·dungeon_run·dungeons(출정지)·rewards(로직), map_screen·reward_screen·event_screen·rest_screen(화면), campfire(모닥불 규칙)
   hub/           meta_state·save_system·oaths(로직), hub_screen·hub_panels·skill_panel(화면)
   actors/        unit.gd(전투 데이터 객체), unit_factory.gd(멤버+장비+유물 → Unit)
-  fx/            lowpoly, dungeon_set(배경·조명·안개), grim_props(핏자국·뼈·쇠사슬), camera_rig, vfx, flicker_light, sfx(autoload: 합성 효과음)
+  fx/            lowpoly, dungeon_set(배경·조명·안개), chapel_set(예배당 전투장), grim_props(핏자국·뼈·쇠사슬), camera_rig, vfx, flicker_light, sfx(autoload: 합성 효과음)
   ui/            theme_setup, list_menu(공용 선택 목록), screen_base, message_screen, vignette,
                  key_help(조작법), timeline_bar, overhead_bars(머리 위 HP·의도), action_bar(대상·행동 칸), timing_view(타이밍 고리),
                  unit_tooltip(유닛 정보)
-  data/          units, enemies, skills, relics, items, encounters, events, story, oaths, config (.json)
+  data/          units, enemies, skills, relics, items, encounters, dungeons, events, story, oaths, config (.json)
   tests/         로직 단위 테스트 (가능하면 GUT 없이 간단한 assert 스크립트)
   docs/          README.md(기록 목록), 작업 기록/(날짜별 대화·작업), 결정 기록/(중요 결정) — AGENTS.md 규칙
 ```
@@ -211,7 +212,7 @@ res://
 
 ### 6.4-1 상태
 - taunt·staggered·barrier·guard = 자기 차례 시작에 해제 / blessed·marked·evade = 다음 타격에 소모 / enraged = 계속.
-- 피해 배율 순서(`battle/logic/skill_effects.gd`): 타이밍 × 치명타 × 비틀거림 × 표식 × 방벽 × 방어 × 유물 피해 감소.
+- 피해 배율 순서(`battle/logic/skill_effects.gd`): 타이밍 × 치명타 × 비틀거림 × 표식 × 방벽 × 방어 × 유물 피해 감소 × 차오르는 물.
 
 ### 6.5 적 차례·매복
 - 적: 미리 정한 의도(`EnemyAI.refresh_intent`) 대로 `telegraph_ms` 예고 후 공격. 이동 없음. 소환은 자리가 있으면 우선.

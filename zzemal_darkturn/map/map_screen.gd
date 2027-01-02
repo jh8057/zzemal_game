@@ -1,5 +1,5 @@
 extends Control
-## 지하묘지 맵. 방 격자를 복도로 잇고, 가까운 방만 종류가 보인다.
+## 출정지 맵(이름과 색은 dungeons.json). 방 격자를 복도로 잇고, 가까운 방만 종류가 보인다.
 ## 방향키 = 그 방향의 이어진 방 고르기, confirm = 이동(되돌아가기 가능). 마우스 클릭도 가능.
 
 const ThemeSetup = preload("res://ui/theme_setup.gd")
@@ -7,6 +7,7 @@ const Vignette = preload("res://ui/vignette.gd")
 const Icons = preload("res://map/map_icons.gd")
 const Oaths = preload("res://hub/oaths.gd")
 const Rewards = preload("res://map/rewards.gd")
+const Dungeons = preload("res://map/dungeons.gd")
 const Campfire = preload("res://map/campfire.gd")
 
 const ROOM := 26.0           # 방 반 크기(px)
@@ -24,10 +25,12 @@ var _sel := 0
 var _pos := {}
 var _note_ms := 0.0
 var _font: Font
+var _dungeon: Dictionary
 
 
 func _ready() -> void:
 	_run = GameState.run
+	_dungeon = GameState.dungeon()
 	_font = get_theme_default_font()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_choices = _run.next_choices()
@@ -84,7 +87,9 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.026, 0.03))
+	draw_rect(Rect2(Vector2.ZERO, size), _tone("map_color"))
+	if _dungeon.has("tide"):
+		_draw_water()
 	_draw_floor()
 	var cur_pos: Vector2 = _pos.get(_run.current, Vector2(_pos[_run.map["start"]].x - 90, _pos[_run.map["start"]].y))
 	_draw_glow(cur_pos, GLOW)
@@ -102,6 +107,23 @@ func _draw() -> void:
 	_draw_hud()
 
 
+func _tone(key: String, alpha := 1.0) -> Color:
+	var c: Array = _dungeon[key]
+	return Color(c[0], c[1], c[2], alpha)
+
+
+## 물에 잠긴 곳: 느리게 흔들리는 물결 줄.
+func _draw_water() -> void:
+	var t := Time.get_ticks_msec() / 1000.0
+	var c := _tone("glow_color", 0.07)
+	for j in 15:
+		var pts := PackedVector2Array()
+		for i in 41:
+			var x := size.x * i / 40.0
+			pts.append(Vector2(x, 130.0 + j * 30.0 + sin(x * 0.012 + t * 0.6 + j * 1.7) * 7.0))
+		draw_polyline(pts, c, 2.0)
+
+
 func _draw_floor() -> void:
 	var c := Color(1, 0.9, 0.7, 0.025)
 	var step := 48.0
@@ -115,7 +137,7 @@ func _draw_glow(p: Vector2, r: float) -> void:
 	var flick := 1.0 + 0.03 * sin(Time.get_ticks_msec() / 90.0) + 0.02 * sin(Time.get_ticks_msec() / 37.0)
 	for i in 14:
 		var k := 1.0 - i / 14.0
-		draw_circle(p, r * k * flick, Color(1.0, 0.62, 0.25, 0.022 + 0.01 * (1.0 - k)))
+		draw_circle(p, r * k * flick, _tone("glow_color", 0.022 + 0.01 * (1.0 - k)))
 
 
 func _draw_corridor(a: String, b: String) -> void:
@@ -177,8 +199,9 @@ func _label(text: String, p: Vector2, fs: int, col: Color) -> void:
 
 
 func _draw_header() -> void:
-	draw_string(_font, Vector2(32, 52), "망자의 지하묘지", HORIZONTAL_ALIGNMENT_LEFT, -1, 28, ThemeSetup.ACCENT)
-	draw_string(_font, Vector2(34, 80), "가까운 방만 보인다. 지나온 방으로 되돌아갈 수 있다. 오른쪽 끝의 보스를 쓰러뜨리면 정복", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.62, 0.58, 0.52))
+	draw_string(_font, Vector2(32, 52), _dungeon["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, ThemeSetup.ACCENT)
+	var rule := Dungeons.rule_text(_dungeon)
+	draw_string(_font, Vector2(34, 80), rule if rule != "" else "가까운 방만 보인다. 지나온 방으로 되돌아갈 수 있다. 오른쪽 끝의 보스를 쓰러뜨리면 정복", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.62, 0.58, 0.52))
 	_draw_boss_note()
 	var age := Time.get_ticks_msec() - _note_ms
 	if age < 3500.0:
@@ -254,7 +277,7 @@ func _draw_selection(o: Vector2) -> void:
 	draw_string(_font, o + Vector2(0, 30), body, HORIZONTAL_ALIGNMENT_LEFT, size.x - o.x - 50, 15, ThemeSetup.TEXT)
 	if foes != "":
 		draw_string(_font, o + Vector2(0, 54), foes, HORIZONTAL_ALIGNMENT_LEFT, size.x - o.x - 50, 15, Icons.COLOR[t].lightened(0.35))
-	draw_string(_font, o + Vector2(0, 84), "방 %d / %d 탐색" % [_run.visited.size(), _run.map["nodes"].size()] if _run.current != "" else "지하묘지로 들어간다", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.6, 0.56, 0.5))
+	draw_string(_font, o + Vector2(0, 84), "방 %d / %d 탐색" % [_run.visited.size(), _run.map["nodes"].size()] if _run.current != "" else _dungeon["enter"], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.6, 0.56, 0.5))
 
 
 # --- 입력 ---

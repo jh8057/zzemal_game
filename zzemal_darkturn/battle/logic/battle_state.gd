@@ -9,6 +9,7 @@ const FX = preload("res://battle/logic/skill_effects.gd")
 const Combo = preload("res://battle/logic/combo.gd")
 const TimingRing = preload("res://battle/logic/timing_ring.gd")
 const Forge = preload("res://battle/logic/forge.gd")
+const Tide = preload("res://battle/logic/tide.gd")
 
 const CLEAR_ON_TURN := ["taunt", "staggered", "barrier", "guard", "last_stand"]
 
@@ -16,6 +17,7 @@ signal unit_damaged(unit, amount: int, crit: bool)
 signal unit_healed(unit, amount: int)
 signal unit_died(unit)
 signal status_changed(unit)
+signal tide_rose(level: int)
 
 var allies: Array = []
 var enemies: Array = []
@@ -23,6 +25,7 @@ var skills: Dictionary
 var config: Dictionary
 var mods: Dictionary          # 유물·전투 종류 효과 합계 (relic_effects.gd + game_state)
 var timeline
+var tide                      # 차오르는 물(mods.tide, tide.gd). 다른 던전에서는 비어 있다
 var combo := 0                # 이번 차례에 친 평타 수
 var cost_mult := 1.0          # 이번 차례가 끝날 때 다음 차례까지의 간격 배율(질풍 걸음·사신의 낫)
 var perfect_chain := 0        # 이번 전투에서 이어 온 아군 완벽 판정 수(장인의 박자)
@@ -36,6 +39,7 @@ func _init(ally_units: Array, enemy_units: Array, skill_table: Dictionary, cfg: 
 	skills = skill_table
 	config = cfg
 	mods = relic_mods
+	tide = Tide.new(mods.get("tide", {}))
 	timeline = Timeline.new(float(cfg.get("timeline", {}).get("action_cost", 100)))
 	timeline.setup(allies + enemies)
 	for i in allies.size():
@@ -100,7 +104,7 @@ func alive(units: Array) -> Array:
 	return units.filter(func(u): return u.is_alive())
 
 
-## 자기 차례 시작: 상태 해제, 쿨다운 1 감소, 연타·간격 초기화.
+## 자기 차례 시작: 상태 해제, 쿨다운 1 감소, 연타·간격 초기화. 물이 가득하면 HP를 잃는다(쓰러지지는 않음).
 func begin_turn(actor) -> void:
 	for st in CLEAR_ON_TURN:
 		if not Forge.keep_status(actor, st) and actor.statuses.erase(st):
@@ -111,11 +115,16 @@ func begin_turn(actor) -> void:
 			actor.cooldowns.erase(id)
 	combo = 0
 	cost_mult = 1.0
+	var drained := mini(tide.drain(), actor.hp - 1)
+	if drained > 0:
+		apply_damage(actor, drained, false)
 
 
-## 자기 차례 끝: 타임라인 진행.
+## 자기 차례 끝: 타임라인 진행, 물 차오름.
 func end_turn(actor) -> void:
 	timeline.advance(actor, cost_mult)
+	if tide.tick():
+		tide_rose.emit(tide.level)
 
 
 func preview() -> Array:

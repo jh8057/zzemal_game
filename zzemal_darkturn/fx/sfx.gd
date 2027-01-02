@@ -29,6 +29,7 @@ func _ready() -> void:
 	EventBus.ambush_started.connect(func(_s): _ambush_sound())
 	EventBus.ambush_finished.connect(func(): duck(-14.0, 2.5))
 	EventBus.unit_spawned.connect(func(_u): play("roar", 2))
+	EventBus.tide_rose.connect(func(_l): play("rumble", -6))
 	EventBus.unit_died.connect(func(_u): play("death", -4))
 	EventBus.action_resolved.connect(_on_resolved)
 	EventBus.battle_ended.connect(func(v): play("victory" if v else "death", -2))

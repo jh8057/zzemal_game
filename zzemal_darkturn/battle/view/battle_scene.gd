@@ -9,6 +9,8 @@ const TargetView = preload("res://battle/view/target_view.gd")
 const TimingView = preload("res://ui/timing_view.gd")
 const AmbushFx = preload("res://battle/view/ambush_fx.gd")
 const BattleText = preload("res://battle/view/battle_text.gd")
+const TideView = preload("res://battle/view/tide_view.gd")
+const TideBar = preload("res://ui/tide_bar.gd")
 const AttackFx = preload("res://battle/view/attack_fx.gd")
 const UnitTooltip = preload("res://ui/unit_tooltip.gd")
 const DungeonSet = preload("res://fx/dungeon_set.gd")
@@ -29,7 +31,7 @@ func setup(params: Dictionary) -> void:
 
 
 func _ready() -> void:
-	_camera = DungeonSet.build_battle(self)
+	_camera = DungeonSet.build_battle(self, GameState.dungeon()["look"])
 	var data := GameState.build_battle(_kind)
 	var state = BattleState.new(data["allies"], data["enemies"], GameState.battle_skills(), DataDB.config(), data["mods"])
 	_flow = BattleFlow.new()
@@ -39,6 +41,8 @@ func _ready() -> void:
 	for u in state.all_units():
 		_add_view(u, false)
 	EventBus.unit_spawned.connect(_add_view.bind(true))
+	if state.tide.active():
+		add_child(TideView.new())
 	add_child(AmbushFx.new())
 	var marks = TargetView.new()
 	add_child(marks)
@@ -90,7 +94,11 @@ func screen_pos(u) -> Vector2:
 func _build_hud(state) -> void:
 	var hud := CanvasLayer.new()
 	add_child(hud)
-	hud.add_child(Vignette.new())
+	var vignette := Vignette.new()
+	if GameState.dungeon()["look"] == "chapel":
+		vignette.material.set_shader_parameter("edge", Vector3(0.0, 0.05, 0.08))
+		vignette.material.set_shader_parameter("strength", 0.72)
+	hud.add_child(vignette)
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -113,6 +121,10 @@ func _build_hud(state) -> void:
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		top.add_child(t)
 	top.add_child(TimelineBar.new())
+	if state.tide.active():
+		var tide_bar = TideBar.new()
+		tide_bar.tide = state.tide
+		top.add_child(tide_bar)
 
 	var bottom := CenterContainer.new()
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)

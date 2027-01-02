@@ -11,6 +11,7 @@ const Oaths = preload("res://hub/oaths.gd")
 const RelicEffects = preload("res://battle/logic/relic_effects.gd")
 const Ambush = preload("res://battle/logic/ambush.gd")
 const Campfire = preload("res://map/campfire.gd")
+const Dungeons = preload("res://map/dungeons.gd")
 const Forge = preload("res://battle/logic/forge.gd")
 
 var meta
@@ -90,14 +91,29 @@ func member_max_hp(uid: String) -> int:
 
 # --- 런 ---
 
-func depart() -> void:
+## 지금 갈 수 있는 출정지 id.
+func open_dungeons() -> Array:
+	return Dungeons.unlocked(DataDB.table("dungeons"), meta.clears)
+
+
+## 이번 출정지의 데이터(이름·모습·고유 규칙).
+func dungeon() -> Dictionary:
+	return DataDB.table("dungeons")[run.dungeon]
+
+
+func encounters() -> Dictionary:
+	return Dungeons.encounters(DataDB.table("encounters"), dungeon())
+
+
+func depart(dungeon_id: String = Dungeons.FIRST) -> void:
 	meta.runs += 1
 	var max_hps := {}
 	for uid in meta.party:
 		max_hps[uid] = member_max_hp(uid)
 	var map: Dictionary = MapGenerator.generate(cfg("map"), rng)
-	Rewards.assign_encounters(map["nodes"], DataDB.table("encounters"), int(cfg("map").get("normal2_from", 3)), rng, meta.clears)
 	run = DungeonRun.new(map, meta.party, max_hps, int(cfg("map").get("sight", 1)))
+	run.dungeon = dungeon_id
+	Rewards.assign_encounters(map["nodes"], encounters(), int(cfg("map").get("normal2_from", 3)), rng, meta.clears_in(dungeon_id))
 	run.oaths = active_oaths()
 	for uid in meta.party:
 		run.heal_mult[uid] = UnitFactory.heal_mult_of(meta.members[uid], DataDB.table("items"))
@@ -130,7 +146,7 @@ func choose_node(id: String) -> void:
 		"battle", "elite", "boss":
 			goto("battle", {"kind": kind})
 		"event":
-			var ids: Array = DataDB.table("events").keys()
+			var ids: Array = Dungeons.events(DataDB.table("events"), run.dungeon)
 			goto("event", {"event_id": ids[rng.randi() % ids.size()]})
 		"rest":
 			goto("rest")
@@ -182,15 +198,17 @@ func build_battle(kind: String) -> Dictionary:
 	var group: Array = room.get("group", []) if room.get("type", "") == kind else []
 	if group.is_empty():
 		var key := Rewards.encounter_key(kind, depth, int(cfg("map").get("normal2_from", 3)))
-		var pool: Array = DataDB.table("encounters").get(key, [["ghoul"]])
+		var pool: Array = encounters().get(key, [["ghoul"]])
 		group = pool[rng.randi() % pool.size()]
+	if dungeon().has("tide"):
+		mods["tide"] = dungeon()["tide"]
 	var enemies: Array = []
 	for i in group.size():
 		enemies.append(UnitFactory.build_enemy(group[i], DataDB.table("enemies"), i + 1, mods))
 	# 주인공은 보스에게서 얻은 유물을 몸에 지닌다(모습만)
 	allies[0].trophies = meta.relics.filter(func(k): return DataDB.table("relics")[k].has("boss"))
 	_battle_allies = allies
-	var ambush := Ambush.roll(kind, depth, DataDB.config(), DataDB.table("encounters"), rng)
+	var ambush := Ambush.roll(kind, depth, DataDB.config(), encounters(), rng)
 	return {"allies": allies, "enemies": enemies, "mods": mods, "ambush": ambush}
 
 
@@ -214,7 +232,7 @@ func _on_battle_ended(victory: bool) -> void:
 
 
 func _offer_reward(kind: String, title: String, body: String) -> void:
-	var gold := Rewards.roll_gold(kind, cfg("rewards"), rng)
+	var gold := roundi(Rewards.roll_gold(kind, cfg("rewards"), rng) * float(dungeon().get("gold_mult", 1.0)))
 	meta.gold += gold
 	run.gold_earned += gold
 	var rcfg: Dictionary = cfg("rewards")
@@ -298,7 +316,7 @@ func _bury_fallen() -> String:
 		if meta.members.has(uid):
 			var m: Dictionary = meta.members[uid]
 			lines.append("%s %s, 여기 잠들다. %s" % [DataDB.unit(m["class_id"]).get("class", ""), m["name"], MetaState.service_text(m)])
-			meta.bury(uid, meta.runs, "%d구역" % (int(run.node(run.current).get("depth", 0)) + 1))
+			meta.bury(uid, meta.runs, "%s %d구역" % [dungeon()["name"], int(run.node(run.current).get("depth", 0)) + 1])
 	if not lines.is_empty():
 		lines.append("지니던 장비는 거점 창고로 돌아갔다.")
 	return "\n".join(lines)
@@ -310,17 +328,21 @@ func _conquer() -> void:
 	meta.add_service(run.party, "clears")
 	var table: Dictionary = DataDB.table("oaths")
 	var before: Array = Oaths.unlocked(table, meta.clears)
-	meta.clears += 1
+	var known := open_dungeons()
+	meta.add_clear(run.dungeon)
 	var opened: Array = Oaths.unlocked(table, meta.clears).filter(func(id): return not id in before)
-	var next_boss: String = Rewards.boss_group(DataDB.table("encounters"), meta.clears)[0]
+	var next_boss: String = Rewards.boss_group(encounters(), meta.clears_in(run.dungeon))[0]
 	var body: String = boss_data()["defeat"] + "\n획득 골드 %d · 유물 %d개는 다음 출정에도 함께한다."
-	body += "\n다음 출정의 보스: " + DataDB.table("enemies")[next_boss]["name"]
+	body += "\n%s의 다음 보스: " % dungeon()["name"] + DataDB.table("enemies")[next_boss]["name"]
 	if not run.oaths.is_empty():
 		var reward := Oaths.gold(run.oaths, table)
 		meta.fulfil_oaths(run.oaths, reward)
 		body += "\n맹세를 지켰다: %s · 골드 +%d" % [Oaths.names(run.oaths, table), reward]
 	if not opened.is_empty():
 		body += "\n거점에 새 맹세가 열렸다: %s" % Oaths.names(opened, table)
+	for id in open_dungeons():
+		if not id in known:
+			body += "\n새 출정지가 열렸다: " + DataDB.table("dungeons")[id]["name"]
 	run.conquest = body
 
 
