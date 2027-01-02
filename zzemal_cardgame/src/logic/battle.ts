@@ -1,5 +1,5 @@
 // 싸움 하나의 규칙. 화면을 모른다. 상태를 직접 바꾸고, 일어난 일을 onEvent로 알린다.
-import type { Card, CardEffect, Content, FoeEffect, Monster, Move, RelicRule } from './content.ts';
+import type { Bond, Card, CardEffect, Content, FoeEffect, Monster, Move, Passive, RelicRule } from './content.ts';
 import { shuffle } from './rng.ts';
 
 export interface Inst { uid: number; id: string; discount: number; trailDiscount?: number }
@@ -41,6 +41,7 @@ export interface Battle {
   seen: string[];    // 이 싸움에서 실제로 겪은 기술 "괴물.기술"
   result: null | 'won' | 'lost'; killer: string | null;
   relics?: string[]; // 이번 모험에서 가진 유물
+  bonds?: Record<string, number>; // 전설마다 열린 유대 단계 수
   stats?: BattleStats;
   mulliganOpen?: boolean; // 첫 행동 전 한 번만
   practiceDamage?: number[]; // 연습 전용 턴별 피해
@@ -70,8 +71,18 @@ export function moveKey(c: Content, b: Battle): string {
   return p[b.foe.step % p.length];
 }
 export const currentMove = (c: Content, b: Battle): Move => monsterOf(c, b).moves[moveKey(c, b)];
-/** 수풀: 둘 이상이면 맨 뒤 동료가 숨는다 */
-export const isHidden = (b: Battle, i: number): boolean => b.line.length >= 2 && i === b.line.length - 1;
+/** 이긴 횟수로 열린 유대 단계 수(0이면 아직 없음) */
+export const bondLevel = (c: Content, wins: number): number => c.bondSteps.filter((s) => wins >= s.wins).length;
+const bondsOf = (c: Content, b: Battle, id: string): Bond[] => (c.cards[id].bonds ?? []).slice(0, b.bonds?.[id] ?? 0);
+/** 카드와 열린 유대 단계가 함께 주는 특성의 수치 */
+const trait = (c: Content, b: Battle, id: string, key: keyof Passive): number =>
+  bondsOf(c, b, id).reduce((n, x) => n + (x.passive?.[key] ?? 0), c.cards[id].passive?.[key] ?? 0);
+const has = (c: Content, b: Battle, key: keyof Passive) => b.line.some((u) => trait(c, b, u.id, key) > 0);
+const effects = (c: Content, b: Battle, id: string, when: 'play' | 'rest'): CardEffect[] =>
+  [c.cards[id], ...bondsOf(c, b, id)].flatMap((x) => x[when] ?? []);
+/** 수풀: 둘 이상이면 맨 뒤 동료가 숨는다. 그늘과 가까워지면 셋 이상일 때 맨 뒤 둘이 숨는다 */
+export const isHidden = (c: Content, b: Battle, i: number): boolean =>
+  b.line.length >= 2 && i >= b.line.length - (b.line.length >= 3 && has(c, b, 'hideTwo') ? 2 : 1);
 /** 가진 유물이 주는 규칙의 수치. 없으면 0 */
 export const relic = (c: Content, b: Battle, key: keyof RelicRule): number =>
   (b.relics ?? []).reduce((n, id) => n + (c.relics[id].rule[key] ?? 0), 0);
@@ -89,8 +100,6 @@ export function attackOf(c: Content, b: Battle, i: number): number {
   return n;
 }
 
-const has = (c: Content, b: Battle, key: 'allVanguard' | 'growAnyway') => b.line.some((u) => c.cards[u.id].passive?.[key]);
-
 function draw(c: Content, b: Battle, n: number, on: OnEvent): void {
   for (; n > 0 && b.deck.length && b.hand.length < c.rules.maxHand; n--) {
     const i = b.deck.shift()!;
@@ -99,12 +108,12 @@ function draw(c: Content, b: Battle, n: number, on: OnEvent): void {
   }
 }
 
-export function startBattle(c: Content, foe: string, deck: readonly string[], hp: number, maxHp: number, seed: number, relics: string[] = [], discounts: Record<string, number> = {}): Battle {
+export function startBattle(c: Content, foe: string, deck: readonly string[], hp: number, maxHp: number, seed: number, relics: string[] = [], discounts: Record<string, number> = {}, bonds: Record<string, number> = {}): Battle {
   const m = foe === c.practice.id ? c.practice : c.monsters[foe];
   const b: Battle = {
     rng: seed | 0, nextUid: 1, turn: 0, mana: 0, manaMax: 0, hp, maxHp, ward: 0, deck: [], hand: [], line: [],
     foe: { id: foe, hp: m.hp, maxHp: m.hp, step: 0, phase: 1, dizzy: false },
-    minions: [], embers: 0, attacked: false, seen: [], result: null, killer: null, relics, strikes: 0, mulliganOpen: true, stats: { damage:{},received:{},growth:{},maxBurst:0 },
+    minions: [], embers: 0, attacked: false, seen: [], result: null, killer: null, relics, bonds, strikes: 0, mulliganOpen: true, stats: { damage:{},received:{},growth:{},maxBurst:0 },
   };
   if (foe === c.practice.id) b.practiceDamage = [];
   const applied = new Set<string>();
@@ -223,6 +232,8 @@ function hurtUnit(c: Content, b: Battle, u: Unit, n: number, on: OnEvent): numbe
   on({ t: 'hit', who: who.uid, n: real }, b);
   const spikes = c.cards[who.id].passive?.spikes;
   if (spikes && b.line[0] === who) hurtFoe(b, spikes, on, who.id);
+  const sparks = b.line[0] === who ? trait(c, b, who.id, 'frontEmber') : 0;
+  if (sparks) addEmbers(b, sparks, on);
   return over;
 }
 
@@ -243,7 +254,8 @@ function bury(c: Content, b: Battle, on: OnEvent): void {
 function recall(c: Content, b: Battle, u: Unit, on: OnEvent): void {
   if (b.hand.length >= c.rules.maxHand) return; // 손이 가득하면 대열에 남는다
   on({ t: 'recall', uid: u.uid }, b);
-  b.hand.push({ uid: u.uid, id: u.id, discount: u.discount + 1, ...(u.trailDiscount ? {trailDiscount: u.trailDiscount} : {}) });
+  const cheaper = has(c, b, 'recallCheaper') ? 1 : 0;
+  b.hand.push({ uid: u.uid, id: u.id, discount: u.discount + 1 + cheaper, ...(u.trailDiscount ? {trailDiscount: u.trailDiscount} : {}) });
   setLine(c, b, b.line.filter((x) => x !== u), on);
 }
 
@@ -269,7 +281,7 @@ function apply(c: Content, b: Battle, e: CardEffect, self: Unit | undefined, tar
     case 'burst': {
       const n = b.embers * e.n;
       if (b.stats) b.stats.maxBurst = Math.max(b.stats.maxBurst,b.embers);
-      b.embers = Math.min(b.embers, relic(c, b, 'emberKeep'));
+      b.embers = Math.max(Math.min(b.embers, relic(c, b, 'emberKeep')), has(c, b, 'burstHalf') ? Math.floor(b.embers / 2) : 0);
       on({ t: 'burst', n }, b);
       return hurtFoe(b, n, on, source);
     }
@@ -289,6 +301,7 @@ function apply(c: Content, b: Battle, e: CardEffect, self: Unit | undefined, tar
       target.attacks++;
       return setLine(c, b, [target, ...b.line.filter((u) => u !== target)], on);
     case 'toBack': if (self && self.hp > 0) setLine(c, b, [...b.line.filter((u) => u !== self), self], on); return;
+    case 'againAhead': if (at > 0) b.line[at - 1].attacks++; return;
     case 'reverse':
       for (const u of b.line) u.attacks++;
       return setLine(c, b, [...b.line].reverse(), on);
@@ -326,7 +339,7 @@ export function play(c: Content, b: Battle, uid: number, at: number, on: OnEvent
     setLine(c, b, [...b.line.slice(0, at), self, ...b.line.slice(at)], NONE);
   }
   on({ t: k.type === 'legend' ? 'legend' : 'play', id: i.id, uid }, b);
-  for (const e of k.play ?? []) apply(c, b, e, self, target, on, i.id);
+  for (const e of effects(c, b, i.id, 'play')) apply(c, b, e, self, target, on, i.id);
   return true;
 }
 
@@ -390,7 +403,7 @@ export function endTurn(c: Content, b: Battle, on: OnEvent = NONE): boolean {
   b.mulliganOpen = false;
   for (const u of [...b.line]) {
     const k = c.cards[u.id];
-    for (const e of [...(k.end ?? []), ...(u.struck ? [] : k.rest ?? [])]) apply(c, b, e, u, undefined, on, u.id);
+    for (const e of [...(k.end ?? []), ...(u.struck ? [] : effects(c, b, u.id, 'rest'))]) apply(c, b, e, u, undefined, on, u.id);
   }
   if (b.result) return true;
   const anyway = has(c, b, 'growAnyway');
@@ -398,13 +411,15 @@ export function endTurn(c: Content, b: Battle, on: OnEvent = NONE): boolean {
     const k = c.cards[u.id];
     if (k.grow && (!u.struck || anyway)) buff(b, u, k.grow, k.grow, on, 'grow');
   }
-  if (!b.attacked && b.line.some((u) => u.attacks > 0)) b.ward += relic(c, b, 'calmWard');
+  const calm = !b.attacked && b.line.some((u) => u.attacks > 0);
+  if (calm) b.ward += relic(c, b, 'calmWard');
   b.foe.dizzy = false;
   if (b.practiceDamage) {
     b.practiceDamage[b.turn - 1] ??= 0;
     if (b.turn >= c.practice.turns) b.result = 'won';
   } else foeTurn(c, b, on);
   if (!b.result) beginTurn(c, b, on);
+  if (calm) for (const u of b.line) if (u.attacks > 0 && trait(c, b, u.id, 'calmAgain')) u.attacks++;
   return true;
 }
 
@@ -433,14 +448,16 @@ function foeAct(c: Content, b: Battle, e: FoeEffect, name: string, on: OnEvent):
   if (b.result) return;
   switch (e.do) {
     case 'strike': {
+      const wall = b.line.length > 0 && trait(c, b, b.line[0].id, 'frontWall') > 0;
       const over = b.line.length ? hurtUnit(c, b, b.line[0], e.n, on) : e.n;
+      if (wall) return bury(c, b, on);
       // 넘친 피해는 이미 방패를 거쳤으니 다시 줄이지 않는다
       if (over > 0) hurtMe(b, b.line.length ? over + b.ward : over, name, on);
       return bury(c, b, on);
     }
     case 'direct': return hurtMe(b, e.n, name, on);
     case 'sweep':
-      b.line.filter((_, i) => !isHidden(b, i)).forEach((u) => hurtUnit(c, b, u, e.n, on));
+      b.line.filter((_, i) => !isHidden(c, b, i)).forEach((u) => hurtUnit(c, b, u, e.n, on));
       return bury(c, b, on);
     case 'snipe':
       if (b.line.length) hurtUnit(c, b, b.line[b.line.length - 1], e.n, on); else hurtMe(b, e.n, name, on);

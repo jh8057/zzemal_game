@@ -1,4 +1,4 @@
-// 난이도 확인: node scripts/simulate.ts [판 수] [fire|wind|root]. 덱 셋 × 괴물, 그리고 숲 챕터 완주율.
+// 난이도 확인: node scripts/simulate.ts [판 수] [fire|wind|root] [대표 전설의 유대 단계 0~3]. 덱 셋 × 괴물, 그리고 숲 챕터 완주율.
 import { content as c } from '../src/data.ts';
 import { startBattle } from '../src/logic/battle.ts';
 import { botBattle, type BotKind } from '../src/logic/bot.ts';
@@ -9,6 +9,7 @@ import { random } from '../src/logic/rng.ts';
 const N = Number(process.argv[2] ?? 60);
 const only = process.argv[3]; // fire·wind·root 가운데 하나만 돌려 나눠 실행할 수 있다
 const recipes = c.recipes.filter((r) => !only || r.clan === only);
+const bond = Number(process.argv[4] ?? 0);
 const LEAD: Record<string, string> = { fire: 'ember', wind: 'shade', root: 'stump' };
 const kinds: BotKind[] = ['random', 'novice', 'expert'];
 const label = { random: '무작위', novice: '초행', expert: '경험자' };
@@ -27,7 +28,7 @@ for (const m of Object.values(c.monsters)) for (const { clan } of recipes) {
     let won = 0, turns = 0, hp = 0;
     for (let i = 0; i < N; i++) {
       const s = { rng: i * 7919 + 13 };
-      const b = botBattle(c, startBattle(c, m.id, start(clan, 1).deck, c.rules.heroHp, c.rules.heroHp, s.rng), kind, () => random(s));
+      const b = botBattle(c, startBattle(c, m.id, start(clan, 1).deck, c.rules.heroHp, c.rules.heroHp, s.rng, [], {}, { [LEAD[clan]]: bond }), kind, () => random(s));
       if (b.result === 'won') { won++; turns += b.turn; hp += b.hp; }
     }
     return `${label[kind]} ${pct(won, N)}${won ? ` (${(turns / won).toFixed(1)}턴/${Math.round(hp / won)})` : ''}`;
@@ -69,7 +70,7 @@ for (const { clan } of recipes) for (const kind of kinds) {
       else if (a.phase === 'map') {
         const id = choose(a, s, thorough);
         travel(c, a, id); enter(c, a, id);
-      } else if (a.phase === 'battle') { botBattle(c, a.battle!, kind, () => random(s)); if (!a.battle!.result) { a.battle!.result = 'lost'; } settle(c, a); }
+      } else if (a.phase === 'battle') { a.battle!.bonds = { [LEAD[clan]]: bond }; botBattle(c, a.battle!, kind, () => random(s)); if (!a.battle!.result) { a.battle!.result = 'lost'; } settle(c, a); }
       else if (a.phase === 'camp') rest(c, a);
       else if (a.phase === 'event') {
         const event = c.events[a.trailEvent!];

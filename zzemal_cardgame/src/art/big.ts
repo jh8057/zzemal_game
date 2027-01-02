@@ -35,7 +35,30 @@ const LEGEND: Record<string, string> = {
     <path d="M132 72C140 52 162 48 176 60C186 70 198 78 206 88C208 98 200 104 188 104C176 107 160 112 146 108C130 100 126 86 132 72Z" fill="#a0623a"/><path d="M178 72C192 77 208 87 206 95C202 104 186 105 172 100C168 90 170 78 178 72Z" fill="#e8b070"/><path d="M174 101C184 98 194 100 202 97" stroke="#2a2018" stroke-width="2.600" fill="none"/>
     <path d="M194 79C202 80 208 85 207 90C200 91 194 87 194 79Z" fill="${INK}"/><circle cx="168" cy="72" r="3.200" fill="#d99a3a"/><circle cx="168.500" cy="72" r="1.700" fill="${INK}"/><path d="M160 65L175 68" stroke="#3a1c2a" stroke-width="4" stroke-linecap="round"/><path d="M150 62l10 24M156 60l8 16" stroke="#c9b08a" stroke-width="2"/></g>`,
 };
-export const legendArt = (id: string): string => `<svg viewBox="0 0 210 172" class="legend-art" aria-hidden="true">${LEGEND[id]}</svg>`;
+const fire = (x: number, y: number, k = 1): string => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M0 0C-12 -2 -13 -14 -4 -21C-4 -15 2 -17 1 -28C12 -20 14 -3 0 0Z" fill="#f08a2e"/><path d="M0 -1C-6 -3 -5 -9 0 -14C6 -9 6 -2 0 -1Z" fill="#ffe07a"/></g>`;
+/** 유대 단계마다 더해지는 모습. back은 몸 뒤, front는 몸 앞에 그린다 */
+const BOND: Record<string, { back?: string; front?: string }[]> = {
+  ember: [
+    { front: `${fire(19, 78, 1.4)}${fire(52, 98, 0.8)}${fire(66, 92, 0.9)}` },
+    { back: `${fire(116, 60, 1)}${fire(110, 76, 1.1)}${fire(104, 92, 1.1)}`, front: '<path d="M146 64L149 82L143 94L144 104L132 114L124 124L104 127L84 127L100 116L108 104L120 98L122 86L132 80L134 68Z" fill="#ffc63d"/><path d="M58 112l8 8 -4 10 6 8M112 122l8 8 -4 10 7 8" stroke="#ffb52e" stroke-width="4" fill="none"/>' },
+    { back: `<path d="M116 92C112 60 98 26 70 2C98 6 126 18 142 40C132 40 130 50 132 58C124 58 120 66 122 76Z" fill="#a33a28"/><path d="M114 88C112 58 98 28 70 2M118 76C118 56 112 38 98 20" stroke="#f08a2e" stroke-width="3.500" fill="none"/>${fire(30, 24, 0.8)}${fire(56, 46, 0.8)}`, front: `${fire(136, 34, 0.9)}${fire(150, 34, 1.15)}${fire(163, 36, 0.8)}` },
+  ],
+  shade: [
+    { front: '<path d="M88 82a13 13 0 1 0 14 20a16 16 0 0 1 -14 -20Z" fill="#f4d65e"/><path d="M44 166C34 160 32 150 38 142C40 150 46 154 54 154ZM112 166C102 160 102 150 108 142C110 150 116 152 122 152Z" fill="#6a4a96"/>' },
+    { back: '<path d="M60 104C44 84 44 50 62 26C70 14 84 8 96 8C84 24 84 42 88 56C92 74 88 92 76 104Z" fill="#40467a"/><path d="M96 8C82 8 70 16 63 28C70 26 76 28 82 34C84 24 88 16 96 8Z" fill="#aeb9dd"/>' },
+    { back: '<path d="M70 114C40 134 10 130 3 104C-1 92 4 80 12 76C14 94 30 100 46 94C58 92 68 96 74 102Z" fill="#40467a"/><path d="M12 76C3 79 0 92 3 104C8 100 14 102 22 106C14 98 10 88 12 76Z" fill="#aeb9dd"/>', front: '<path d="M124 62C130 78 142 90 156 92L148 108C136 110 122 104 114 94C104 104 88 106 72 100C82 98 88 92 90 84C78 88 66 86 56 78C78 78 104 74 124 62Z" fill="#8a5ac0"/><path d="M124 62C130 78 142 90 156 92L153 98C138 98 124 86 118 66Z" fill="#c9a6ee"/><circle cx="143" cy="98" r="6" fill="#f4d65e"/>' },
+  ],
+  stump: [
+    { front: '<path d="M22 82C16 70 24 56 38 58C42 46 58 46 64 56C76 50 90 56 90 68C78 74 66 70 58 76C46 74 34 82 22 82Z" fill="#7ab82e"/><g fill="#ffd1e0"><circle cx="38" cy="66" r="4.500"/><circle cx="56" cy="60" r="4.500"/><circle cx="76" cy="64" r="4.500"/></g>' },
+    { front: '<path d="M100 88L112 74L134 78L140 98L128 114L106 110Z" fill="#8fabb0"/><path d="M112 74l6 18 -12 18M118 92l22 6" stroke="#4a5a60" stroke-width="3" fill="none"/><path d="M146 58L158 46L176 54L172 63L156 66Z" fill="#8fabb0"/><path d="M22 124L36 116L52 122L52 140L36 146L22 140Z" fill="#8fabb0"/><path d="M36 116l2 14 -2 16M38 130l14 -4" stroke="#4a5a60" stroke-width="3" fill="none"/>' },
+    { back: '<path d="M92 60C96 44 92 32 84 22L94 18L100 30L112 16L120 22C110 34 110 46 114 60Z" fill="#6b4529"/><path d="M38 30C28 20 38 8 56 11C64 3 84 3 96 8C108 2 132 3 140 11C158 10 166 24 154 34C142 42 130 38 122 32C112 40 98 38 92 32C78 42 48 42 38 30Z" fill="#5f9a2c"/><path d="M46 21C54 12 70 12 78 17C88 9 106 10 112 16C122 9 138 12 144 19C130 24 118 21 110 24C100 20 90 24 82 26C72 22 58 26 46 21Z" fill="#a5d64a"/>', front: '<g fill="#ffb347"><circle cx="60" cy="29" r="4.500"/><circle cx="106" cy="29" r="4.500"/><circle cx="142" cy="29" r="4.500"/></g>' },
+  ],
+};
+/** bond: 열린 유대 단계 수(0~3). 앞 단계의 모습 위에 쌓인다 */
+export const legendArt = (id: string, bond = 0): string => {
+  const looks = BOND[id].slice(0, bond), all = (k: 'back' | 'front') => looks.map((x) => x[k] ?? '').join('');
+  return `<svg viewBox="0 0 210 172" class="legend-art" aria-hidden="true">${all('back')}${LEGEND[id]}${all('front')}</svg>`;
+};
 
 const eye = (x: number, y: number, r: number, c = '#f4d35e') => `<circle class="eye" cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
 const MONSTER: Record<string, string> = {

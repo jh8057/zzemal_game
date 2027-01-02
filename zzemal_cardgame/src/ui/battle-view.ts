@@ -55,7 +55,7 @@ export class BattleView {
         ${b.embers ? `<span class="embers" title="쌓인 불씨">${emberIcon}${b.embers}</span>` : ''}</div>
       <div class="sign ${known ? 'known' : ''}"><b>${mv.sign}</b><span>${b.practiceDamage ? '공격하지 않아요' : known ? `${mv.name}: ${mv.note}` : '처음 보는 낌새예요'}</span>${b.foe.dizzy ? '<em>지쳐서 받는 피해 1.5배</em>' : ''}${rage ? `<em>사나워짐: 매 차례 나에게 ${rage}</em>` : ''}</div>
       ${b.line.map((u, i) => `<div class="unit ${c.cards[u.id].type} ${c.cards[u.id].clan} ${mine && u.attacks > 0 ? 'ready' : ''} ${u.uid === this.striker ? 'chosen' : ''}" data-uid="${u.uid}" data-card="${u.id}" style="left:${slotX(i) - 62}px">
-          <div class="pic">${c.cards[u.id].type === 'legend' ? legendArt(u.id) : smallArt(u.id)}</div>${isHidden(b, i) ? `<div class="bush">${bushArt()}</div>` : ''}
+          <div class="pic">${c.cards[u.id].type === 'legend' ? legendArt(u.id) : smallArt(u.id)}</div>${isHidden(c, b, i) ? `<div class="bush">${bushArt()}</div>` : ''}
           <span class="atk ${attackOf(c, b, i) > c.cards[u.id].atk! ? 'up' : ''}">${attackOf(c, b, i)}</span><span class="hp ${u.hp < u.maxHp ? 'hurt' : u.hp > c.cards[u.id].hp! ? 'up' : ''}">${Math.max(0, u.hp)}</span>
           <strong>${c.cards[u.id].name}</strong>${u.bound ? '<em>거미줄에 묶임</em>' : ''}</div>`).join('')}
       ${b.line.length ? '' : '<p class="empty">여기가 대열이에요. 오른쪽 끝이 맨 앞이에요.</p>'}

@@ -11,7 +11,7 @@ function value(c: Content, b: Battle): number {
   if (b.foe.dizzy) v += 6;
   b.line.forEach((u, i) => {
     v += attackOf(c, b, i) * 1.8 + Math.min(u.hp, 9) * 0.8 + (card(c, u.id).grow ?? 0) * 2 + (card(c, u.id).passive ? 1.5 : 0) + (card(c, u.id).end ? 2 : 0);
-    if (isHidden(b, i)) v += 0.3;
+    if (isHidden(c, b, i)) v += 0.3;
     if (u.bound) v -= attackOf(c, b, i);
   });
   for (const m of b.minions) v -= c.minions[m.id].atk * 3 + m.hp;
