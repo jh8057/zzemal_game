@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import swamp from '../data/swamp.json';
-import { hasSwampMonster, swampMonsterArt } from '../src/art/swamp.ts';
+import { allyArt, hasSmallArt, isAlly } from '../src/art/spells.ts';
+import { hasSwampMonster, swampMonsterArt, swampPropArt } from '../src/art/swamp.ts';
 import { c } from './helpers.ts';
 
 // 늪은 아직 게임에 이어지지 않았다(C13~C16). 여기서는 기획 데이터가 원칙과 어긋나지 않는지만 본다.
@@ -40,5 +41,12 @@ describe('늪 기획 데이터', () => {
       expect(['자리', '순서', '참기', '되돌리기']).toContain(k.judge);
       expect(k.cost).toBeGreaterThan(0); expect(k.cost).toBeLessThanOrEqual(c.rules.maxMana);
     }
+  });
+  it('새 카드와 맵의 물건마다 그림이 있고, 동료는 눈이 있어 카드에 얼굴이 맞는다', () => {
+    for (const k of swamp.cards) {
+      expect(hasSmallArt(k.id), k.id).toBe(true); expect(isAlly(k.id), k.id).toBe(k.type === 'ally');
+      if (k.type === 'ally') expect(allyArt(k.id), k.id).toMatch(/translate\([\d.]+ [\d.]+\) scale\([\d.]+\)"><path d="M-9 -4/); // gallery.ts의 faceArt가 찾는 눈
+    }
+    for (const id of ['vines', 'sluice', 'deep', 'pillar', 'raft']) expect(swampPropArt(id)).not.toContain('undefined');
   });
 });

@@ -24,7 +24,7 @@
 | `data/cards.json` | 룰 수치, 낱말 풀이, 카드, 추천 덱 | Claude |
 | `data/monsters.json` | 챕터 규칙, 괴물, 졸개 | Claude |
 | `data/forest-field.json` | 걸어 다니는 숲의 글자 지도와 자리 | Claude |
-| `src/art/` | 동료 정령(`friends.ts`), 주문(`spells.ts`), 전설·괴물·물건(`big.ts`), 사나운 괴물(`fierce.ts`), 늪(`swamp.ts`), 정령계 풍경(`scenery.ts`), 그림체(`paint.ts`), 화면이 꺼내 쓰는 곳(`gallery.ts`) | Claude |
+| `src/art/` | 동료 정령(`friends.ts`), 주문(`spells.ts`), 전설·괴물·물건(`big.ts`), 사나운 괴물(`fierce.ts`), 늪의 괴물과 물건(`swamp.ts`), 늪의 땅과 배경(`swamp-scenery.ts`), 정령계 풍경(`scenery.ts`), 그림체(`paint.ts`), 화면이 꺼내 쓰는 곳(`gallery.ts`) | Claude |
 | `src/logic/` | 규칙. 화면을 모른다. `battle.ts` 싸움, `adventure.ts` 모험과 덱, `field.ts` 맵 걷기, `bot.ts` 봇 | Codex |
 | `src/ui/` | 화면, 입력, 연출 | Codex |
 | `tests/`, `scripts/` | 테스트, 시뮬레이션 | Codex |

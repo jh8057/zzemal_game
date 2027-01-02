@@ -3,12 +3,12 @@ import { canvas, ink, INK, noise, noiseRandom, smooth, type Rgb } from './paint.
 
 /** 맵 한 칸의 화면 크기(1280×720 기준) */
 export const TILE = 64;
-type Ctx = CanvasRenderingContext2D;
-const mix = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-const css = (c: Rgb, a = 1): string => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
-const shape = (ctx: Ctx, color: string, path: string, x = 0, y = 0, k = 1): void => { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.fillStyle = color; ctx.fill(new Path2D(path)); ctx.restore(); };
+export type Ctx = CanvasRenderingContext2D;
+export const mix = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+export const css = (c: Rgb, a = 1): string => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+export const shape = (ctx: Ctx, color: string, path: string, x = 0, y = 0, k = 1): void => { ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.fillStyle = color; ctx.fill(new Path2D(path)); ctx.restore(); };
 /** 붓으로 한 번 그은 자국: 가운데가 굵고 끝이 뾰족하다 */
-function dash(ctx: Ctx, x: number, y: number, a: number, len: number, w: number): void {
+export function dash(ctx: Ctx, x: number, y: number, a: number, len: number, w: number): void {
   const c = Math.cos(a), s = Math.sin(a);
   ctx.beginPath(); ctx.moveTo(x, y);
   ctx.quadraticCurveTo(x + c * len * 0.5 - s * w, y + s * len * 0.5 + c * w, x + c * len, y + s * len);
@@ -16,8 +16,21 @@ function dash(ctx: Ctx, x: number, y: number, a: number, len: number, w: number)
 }
 
 export const CHUNK = 8;
+/** 챕터마다 다른 땅의 색. 글자 지도의 뜻(# . , : ~ =)은 모든 챕터가 같다 */
+export interface Land {
+  grass: [Rgb, Rgb, Rgb]; glade: Rgb; path: [Rgb, Rgb, Rgb]; wood: [Rgb, Rgb]; bank: Rgb;
+  water: [Rgb, Rgb, Rgb, Rgb]; // 바탕, 물결, 반짝임, 물가
+  blade: [string, string, string]; bud: string[]; pebble: [string, string]; spark: [string, string, string];
+  plank: [string, string, string]; rail: [string, string];
+}
+export const FOREST_LAND: Land = {
+  grass: [[40, 38, 104], [48, 66, 138], [60, 122, 160]], glade: [128, 212, 200], path: [[126, 108, 178], [170, 150, 212], [226, 212, 246]], wood: [[12, 10, 36], [26, 20, 64]], bank: [88, 70, 160],
+  water: [[28, 56, 170], [36, 122, 220], [150, 240, 246], [20, 24, 104]],
+  blade: ['#ffc0ee', '#9ff5d8', '#6a9cf0'], bud: ['#ff8a5a', '#9ff5d0', '#d8f07a', '#8ad4ff'], pebble: ['#f4eaff', '#9a88cc'], spark: ['#ffe9a0', '#a8e8ff', '#6a5cc0'],
+  plank: ['#c4ecff', '#84b0ec', '#5c74c8'], rail: ['#3a3488', '#ffb35a'],
+};
 /** 땅 한 조각(8×8칸). 색면의 경계를 또렷하게 끊고 먹선으로 두른다 */
-export function groundChunk(rows: string[], cx: number, cy: number, bridges: boolean): HTMLCanvasElement {
+export function groundChunk(rows: string[], cx: number, cy: number, bridges: boolean, land: Land = FOREST_LAND): HTMLCanvasElement {
   const per = 40, size = CHUNK * per, k = TILE;
   const [el, ctx] = canvas(size, size), im = ctx.createImageData(size, size), d = im.data;
   const kind = (x: number, y: number, set: string) => (set.includes(rows[y]?.[x] ?? '#') ? 1 : 0);
@@ -32,20 +45,20 @@ export function groundChunk(rows: string[], cx: number, cy: number, bridges: boo
     const wood = field(wu, wv, '#'), path = field(wu, wv, ':'), water = field(wu, wv, '~=');
     // 넓은 붓 자국: 가로로 누운 얼룩을 두세 단계로 끊는다
     const n = noise(u * 0.75, v * 1.5) * 0.65 + noise(u * 2.3, v * 4.6) * 0.35, m = noise(u * 0.4 + 9, v * 0.8 + 4) * 0.6 + noise(u * 1.8, v * 5) * 0.4;
-    let c: Rgb = mix([40, 38, 104], [48, 66, 138], smooth(0.44, 0.44 + E, n));
-    c = mix(c, [60, 122, 160], smooth(0.62, 0.62 + E, n));
-    c = mix(c, [128, 212, 200], smooth(0.735, 0.735 + E, n) * 0.85);
+    let c: Rgb = mix(land.grass[0], land.grass[1], smooth(0.44, 0.44 + E, n));
+    c = mix(c, land.grass[2], smooth(0.62, 0.62 + E, n));
+    c = mix(c, land.glade, smooth(0.735, 0.735 + E, n) * 0.85);
     const way = smooth(0.42, 0.42 + E * 1.6, path), rimP = smooth(0.34, 0.34 + E, path) * (1 - way);
     c = mix(c, INK, rimP * 0.75);
-    c = mix(c, mix(mix([126, 108, 178], [170, 150, 212], smooth(0.42, 0.42 + E, m)), [226, 212, 246], smooth(0.62, 0.62 + E, m)), way);
+    c = mix(c, mix(mix(land.path[0], land.path[1], smooth(0.42, 0.42 + E, m)), land.path[2], smooth(0.62, 0.62 + E, m)), way);
     const dark = smooth(0.4, 0.4 + E * 2, wood);
-    c = mix(c, mix([12, 10, 36], [26, 20, 64], smooth(0.5, 0.5 + E, n)), dark);
+    c = mix(c, mix(land.wood[0], land.wood[1], smooth(0.5, 0.5 + E, n)), dark);
     c = mix(c, INK, smooth(0.36, 0.4, wood) * (1 - dark) * 0.7);
     const wet = smooth(0.46, 0.46 + E, water), bank = smooth(0.3, 0.3 + E, water) * (1 - wet);
-    c = mix(c, [88, 70, 160], bank);
-    let sea: Rgb = mix([28, 56, 170], [36, 122, 220], smooth(0.45, 0.45 + E, m));
-    sea = mix(sea, [150, 240, 246], smooth(0.68, 0.68 + E * 0.7, m));
-    sea = mix(sea, [20, 24, 104], 1 - smooth(0.52, 0.62, water));
+    c = mix(c, land.bank, bank);
+    let sea: Rgb = mix(land.water[0], land.water[1], smooth(0.45, 0.45 + E, m));
+    sea = mix(sea, land.water[2], smooth(0.68, 0.68 + E * 0.7, m));
+    sea = mix(sea, land.water[3], 1 - smooth(0.52, 0.62, water));
     c = mix(c, sea, wet);
     const o = (py * size + px) * 4;
     d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
@@ -59,23 +72,23 @@ export function groundChunk(rows: string[], cx: number, cy: number, bridges: boo
     if (t === '.' || t === ',') {
       if (q < 0.5) { // 풀 포기: 먹으로 뿌리를 누르고 밝은 잎을 세운다
         o.fillStyle = css(INK, 0.8); for (const a of [-2.3, -1.6, -0.9]) dash(o, x, y + 1, a, 15 + r() * 6, 4.2);
-        o.fillStyle = q < 0.1 ? '#ffc0ee' : q < 0.3 ? '#9ff5d8' : '#6a9cf0'; for (const a of [-2.2, -1.6, -1]) dash(o, x, y, a, 12 + r() * 6, 2.6);
-      } else if (q < 0.56) { o.fillStyle = css(INK, 0.85); o.beginPath(); o.ellipse(x, y, 5.5, 5, 0, 0, 7); o.fill(); o.fillStyle = ['#ff8a5a', '#9ff5d0', '#d8f07a', '#8ad4ff'][Math.floor(r() * 4)]; o.beginPath(); o.ellipse(x - 0.6, y - 1, 3.4, 3, 0, 0, 7); o.fill(); }
+        o.fillStyle = q < 0.1 ? land.blade[0] : q < 0.3 ? land.blade[1] : land.blade[2]; for (const a of [-2.2, -1.6, -1]) dash(o, x, y, a, 12 + r() * 6, 2.6);
+      } else if (q < 0.56) { o.fillStyle = css(INK, 0.85); o.beginPath(); o.ellipse(x, y, 5.5, 5, 0, 0, 7); o.fill(); o.fillStyle = land.bud[Math.floor(r() * 4)]; o.beginPath(); o.ellipse(x - 0.6, y - 1, 3.4, 3, 0, 0, 7); o.fill(); }
     } else if (t === ':' && q < 0.36) {
       const s = 4 + r() * 8; o.fillStyle = css(INK, 0.8); o.beginPath(); o.ellipse(x + 1, y + 2, s + 1.5, s * 0.6 + 1.5, 0, 0, 7); o.fill();
-      o.fillStyle = r() < 0.4 ? '#f4eaff' : '#9a88cc'; o.beginPath(); o.ellipse(x, y, s, s * 0.55, 0, 0, 7); o.fill();
-    } else if (t === '#' && q < 0.4) { const s = 0.8 + r() * 1.8; o.fillStyle = q < 0.08 ? '#ffe9a0' : q < 0.2 ? '#a8e8ff' : '#6a5cc0'; o.fillRect(x - s / 2, y - s * 2, s, s * 4); o.fillRect(x - s * 2, y - s / 2, s * 4, s); }
+      o.fillStyle = r() < 0.4 ? land.pebble[0] : land.pebble[1]; o.beginPath(); o.ellipse(x, y, s, s * 0.55, 0, 0, 7); o.fill();
+    } else if (t === '#' && q < 0.4) { const s = 0.8 + r() * 1.8; o.fillStyle = q < 0.08 ? land.spark[0] : q < 0.2 ? land.spark[1] : land.spark[2]; o.fillRect(x - s / 2, y - s * 2, s, s * 4); o.fillRect(x - s * 2, y - s / 2, s * 4, s); }
   }
   if (bridges) for (let y = 0; y < CHUNK; y++) for (let x = 0; x < CHUNK; x++) if (rows[cy * CHUNK + y]?.[cx * CHUNK + x] === '=') {
     const at = (dy: number) => rows[cy * CHUNK + y + dy]?.[cx * CHUNK + x] === '=', X0 = x * k, Y = y * k;
     for (let p = 0; p < 3; p++) {
       const w = k / 3, X = X0 + p * w, m = noise(cx * 80 + x * 3.3 + p * 1.7, 3);
       o.fillStyle = css(INK); o.fillRect(X, Y, w + 1, k);
-      o.fillStyle = m > 0.62 ? '#c4ecff' : m > 0.4 ? '#84b0ec' : '#5c74c8'; o.fillRect(X + 1.5, Y, w - 3, k);
+      o.fillStyle = m > 0.62 ? land.plank[0] : m > 0.4 ? land.plank[1] : land.plank[2]; o.fillRect(X + 1.5, Y, w - 3, k);
       o.fillStyle = 'rgba(255,255,255,.6)'; o.fillRect(X + 1.5, Y, 2.5, k);
       o.fillStyle = css(INK, 0.7); for (let g = 0; g < 2; g++) dash(o, X + 5 + r() * (w - 9), Y + r() * k * 0.5, 1.57, 14 + r() * 20, 2);
     }
-    for (const side of [-1, 1]) if (!at(side)) { const yy = side < 0 ? Y : Y + k - 11; o.fillStyle = css(INK); o.fillRect(X0, yy - 2, k, 15); o.fillStyle = '#3a3488'; o.fillRect(X0, yy + 1, k, 9); o.fillStyle = '#ffb35a'; o.fillRect(X0, yy + 1, k, 2.5); }
+    for (const side of [-1, 1]) if (!at(side)) { const yy = side < 0 ? Y : Y + k - 11; o.fillStyle = css(INK); o.fillRect(X0, yy - 2, k, 15); o.fillStyle = land.rail[0]; o.fillRect(X0, yy + 1, k, 9); o.fillStyle = land.rail[1]; o.fillRect(X0, yy + 1, k, 2.5); }
   }
   return out;
 }
@@ -87,12 +100,12 @@ export const FLORA: Record<Flora, { w: number; h: number; n: number }> = {
   bush: { w: 116, h: 78, n: 4 }, fern: { w: 90, h: 58, n: 2 }, rock: { w: 88, h: 64, n: 2 }, tall: { w: 72, h: 54, n: 3 },
 };
 /** 정령계의 잎은 원소의 빛을 띤다: 물, 바람, 밤, 땅, 불 */
-const LEAVES: [Rgb, Rgb, Rgb][] = [
+export const LEAVES: [Rgb, Rgb, Rgb][] = [
   [[30, 44, 130], [44, 108, 204], [150, 226, 255]], [[18, 76, 110], [36, 158, 160], [176, 255, 218]], [[72, 30, 128], [150, 62, 196], [255, 166, 236]],
   [[28, 82, 84], [72, 158, 92], [220, 244, 120]], [[112, 34, 92], [222, 82, 84], [255, 208, 110]],
 ];
 /** 수정 하나: 밝은 면과 어두운 면을 나눈 길쭉한 결정 */
-function crystal(ctx: Ctx, x: number, y: number, a: number, len: number, w: number, tone: [Rgb, Rgb, Rgb]): void {
+export function crystal(ctx: Ctx, x: number, y: number, a: number, len: number, w: number, tone: [Rgb, Rgb, Rgb]): void {
   ctx.save(); ctx.translate(x, y); ctx.rotate(a);
   for (const [c, p] of [[tone[1], [[-w, 0], [-w * 0.9, -len * 0.72], [0, -len], [w * 0.9, -len * 0.66], [w, 0]]], [tone[0], [[w * 0.15, 0], [w * 0.25, -len * 0.6], [0, -len], [w * 0.9, -len * 0.66], [w, 0]]], [tone[2], [[-w * 0.9, -len * 0.72], [0, -len], [w * 0.25, -len * 0.6], [-w * 0.35, -len * 0.5]]]] as [Rgb, [number, number][]][]) {
     ctx.fillStyle = css(c); ctx.beginPath(); for (const [u, v] of p) ctx.lineTo(u, v); ctx.fill();
@@ -100,7 +113,7 @@ function crystal(ctx: Ctx, x: number, y: number, a: number, len: number, w: numb
   ctx.restore();
 }
 /** 잎 뭉치: 물결치는 가장자리의 덩어리 하나 */
-function clump(ctx: Ctx, x: number, y: number, rx: number, ry: number, color: string, r: () => number, lobes = 9): void {
+export function clump(ctx: Ctx, x: number, y: number, rx: number, ry: number, color: string, r: () => number, lobes = 9): void {
   ctx.fillStyle = color; ctx.beginPath();
   const p = r() * 6;
   for (let i = 0; i <= lobes; i++) {

@@ -89,7 +89,7 @@
     { "id": "otter", "name": "자리 바꾸는 맞바람", "clan": "wind", "type": "ally", "cost": 3, "atk": 2, "hp": 4, "judge": "자리", "text": "내 턴이 끝날 때마다 맨 앞 동료와 맨 뒤 동료가 자리를 바꿔요." },
     { "id": "skim", "name": "물수제비", "clan": "wind", "type": "spell", "cost": 3, "judge": "되돌리기", "text": "이번 턴에 공격한 동료를 모두 되돌려요. 되돌린 동료 하나마다 괴물에게 피해 2." },
     { "id": "crake", "name": "때 기다리는 진흙알", "clan": "root", "type": "ally", "cost": 2, "atk": 0, "hp": 4, "judge": "참기", "text": "공격하지 않고 턴을 끝낸 것이 두 번째가 되면 공격력 +5. 한 번만 일어나요." },
-    { "id": "tangle", "name": "뿌리로 얽기", "clan": "root", "type": "spell", "cost": 2, "judge": "참기", "text": "아직 공격하지 않은 동료 하나마다 괴물에게 피해 3. 그 동료들은 이번 턴에 공격할 수 없어요." },
+    { "id": "tangle", "name": "뿌리로 얽기", "clan": "root", "type": "spell", "cost": 2, "judge": "참기", "text": "공격하지 않은 동료마다 피해 3. 그 동료들은 이번 턴에 공격하지 못해요." },
     { "id": "beaver", "name": "둑이 된 흙더미", "clan": "root", "type": "ally", "cost": 3, "atk": 1, "hp": 5, "judge": "자리", "text": "바로 뒤 동료는 공격해도 공격하지 않은 것으로 쳐요." },
     { "id": "snail", "name": "터지는 물주머니꽃", "clan": "road", "type": "ally", "cost": 1, "atk": 0, "hp": 3, "judge": "자리", "text": "괴물 차례에 쓰러지면 카드 2장을 뽑아요." },
     { "id": "raft", "name": "뗏목 엮기", "clan": "road", "type": "spell", "cost": 1, "judge": "순서", "text": "맨 앞 동료를 맨 뒤로 보내고 체력 +3." },
